@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { UploadCloud, X, Loader2, Image as ImageIcon, Video, CheckCircle2 } from 'lucide-react';
+import { UploadCloud, X, Loader2, Image as ImageIcon, Video, CheckCircle2, Sparkles } from 'lucide-react';
 
 interface ImageUploadPickerProps {
   bucket?: 'product-images' | 'banners' | 'uploads';
@@ -279,6 +279,159 @@ interface MultiImageUploadProps {
   maxImages?: number;
 }
 
+// Helper: Extract natural dimensions of a file (Image or Video)
+function getMediaDimensions(file: File): Promise<{ width: number; height: number; ratio: number }> {
+  return new Promise((resolve) => {
+    if (file.type.startsWith('video/')) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      const objUrl = URL.createObjectURL(file);
+      video.onloadedmetadata = () => {
+        URL.revokeObjectURL(objUrl);
+        const w = video.videoWidth || 1080;
+        const h = video.videoHeight || 1350;
+        resolve({ width: w, height: h, ratio: w / h });
+      };
+      video.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve({ width: 1080, height: 1350, ratio: 1080 / 1350 });
+      };
+      video.src = objUrl;
+    } else {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const w = img.naturalWidth || 1080;
+        const h = img.naturalHeight || 1350;
+        resolve({ width: w, height: h, ratio: w / h });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve({ width: 1080, height: 1350, ratio: 1080 / 1350 });
+      };
+      img.src = objUrl;
+    }
+  });
+}
+
+// Helper: Extract dimensions from an existing image/video URL
+function getUrlDimensions(url: string, isVideo = false): Promise<{ width: number; height: number; ratio: number }> {
+  return new Promise((resolve) => {
+    if (isVideo) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => {
+        const w = video.videoWidth || 1080;
+        const h = video.videoHeight || 1350;
+        resolve({ width: w, height: h, ratio: w / h });
+      };
+      video.onerror = () => resolve({ width: 1080, height: 1350, ratio: 1080 / 1350 });
+      video.src = url;
+    } else {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const w = img.naturalWidth || 1080;
+        const h = img.naturalHeight || 1350;
+        resolve({ width: w, height: h, ratio: w / h });
+      };
+      img.onerror = () => resolve({ width: 1080, height: 1350, ratio: 1080 / 1350 });
+      img.src = url;
+    }
+  });
+}
+
+// Helper: Clamp master dimensions while strictly preserving aspect ratio
+function clampMasterDimensions(width: number, height: number, maxDim = 1440) {
+  if (width <= maxDim && height <= maxDim) {
+    return { width, height };
+  }
+  if (width > height) {
+    const scale = maxDim / width;
+    return { width: maxDim, height: Math.max(1, Math.round(height * scale)) };
+  } else {
+    const scale = maxDim / height;
+    return { width: Math.max(1, Math.round(width * scale)), height: maxDim };
+  }
+}
+
+// Helper: Auto-adjust (smart center-crop & resize) any image to match master dimensions exactly
+async function normalizeImageToMaster(
+  file: File,
+  targetWidth: number,
+  targetHeight: number,
+  quality = 0.92
+): Promise<File> {
+  // If it's an animated GIF or SVG, do not flatten
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return resolve(file);
+
+      // High-quality bicubic smoothing
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      const targetRatio = targetWidth / targetHeight;
+      const imgRatio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+
+      let drawWidth: number;
+      let drawHeight: number;
+      let offsetX: number;
+      let offsetY: number;
+
+      if (imgRatio > targetRatio) {
+        // Source image is wider than target master: match height, crop equal parts left/right
+        drawHeight = targetHeight;
+        drawWidth = img.naturalWidth * (targetHeight / img.naturalHeight);
+        offsetX = -(drawWidth - targetWidth) / 2;
+        offsetY = 0;
+      } else {
+        // Source image is taller than target master: match width, crop equal parts top/bottom
+        drawWidth = targetWidth;
+        drawHeight = img.naturalHeight * (targetWidth / img.naturalWidth);
+        offsetX = 0;
+        offsetY = -(drawHeight - targetHeight) / 2;
+      }
+
+      ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return resolve(file);
+          const cleanName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+          const normalizedFile = new File([blob], cleanName, {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          });
+          resolve(normalizedFile);
+        },
+        'image/jpeg',
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(file);
+    };
+
+    img.src = objUrl;
+  });
+}
+
 export function MultiImageUploadPicker({
   bucket = 'product-images',
   folder = 'products',
@@ -287,6 +440,7 @@ export function MultiImageUploadPicker({
   maxImages = 8,
 }: MultiImageUploadProps) {
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
@@ -309,11 +463,32 @@ export function MultiImageUploadPicker({
     try {
       setUploading(true);
       setError(null);
+      setUploadStatus('Analyzing master dimensions...');
       const newImages = [...images];
+
+      // Determine master dimensions from existing first image if already present
+      let masterWidth = 1080;
+      let masterHeight = 1350;
+      let hasMaster = false;
+
+      if (newImages.length > 0) {
+        try {
+          const firstPath = newImages[0].path;
+          const firstUrl = getMediaUrl(firstPath);
+          const firstIsVideo = isVideo(firstPath) || newImages[0].media_type === 'video';
+          const dims = await getUrlDimensions(firstUrl, firstIsVideo);
+          const clamped = clampMasterDimensions(dims.width, dims.height);
+          masterWidth = clamped.width;
+          masterHeight = clamped.height;
+          hasMaster = true;
+        } catch (e) {
+          console.warn('[Master Dimension Resolution Warning]:', e);
+        }
+      }
 
       for (let i = 0; i < files.length; i++) {
         if (newImages.length >= maxImages) break;
-        const file = files[i];
+        let file = files[i];
 
         const isFileVideo = file.type.startsWith('video/');
         const isFileImage = file.type.startsWith('image/');
@@ -326,6 +501,30 @@ export function MultiImageUploadPicker({
           continue;
         }
 
+        // If this is the FIRST media of the product: Establish it as the Master Benchmark
+        if (!hasMaster) {
+          setUploadStatus(`Setting Master Frame from File #1 (${file.name})...`);
+          const dims = await getMediaDimensions(file);
+          const clamped = clampMasterDimensions(dims.width, dims.height);
+          masterWidth = clamped.width;
+          masterHeight = clamped.height;
+          hasMaster = true;
+
+          // If File #1 is a large image, optimize to clamped master dimensions
+          if (isFileImage && !isFileGif) {
+            file = await normalizeImageToMaster(file, masterWidth, masterHeight);
+          }
+        } else {
+          // Subsequent media: Automatically adjust (center-crop & scale) to match Master Frame!
+          if (isFileImage && !isFileGif) {
+            setUploadStatus(
+              `Auto-adjusting #${newImages.length + 1} (${file.name}) to match Master #${1} (${masterWidth}×${masterHeight})...`
+            );
+            file = await normalizeImageToMaster(file, masterWidth, masterHeight);
+          }
+        }
+
+        setUploadStatus(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);
         const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
         const filePath = `${folder}/${Date.now()}-${sanitizedName}`;
 
@@ -352,6 +551,7 @@ export function MultiImageUploadPicker({
       setError(err?.message || 'Error uploading files');
     } finally {
       setUploading(false);
+      setUploadStatus(null);
     }
   };
 
@@ -379,9 +579,23 @@ export function MultiImageUploadPicker({
         )}
       </div>
 
+      {uploadStatus && (
+        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs font-semibold animate-pulse">
+          <Loader2 className="w-4 h-4 animate-spin shrink-0 text-primary" />
+          <span>{uploadStatus}</span>
+        </div>
+      )}
+
       {error && (
         <p className="text-xs text-danger font-semibold">{error}</p>
       )}
+
+      <div className="flex items-center gap-2 text-3xs text-muted bg-[#F0F7F2] p-2.5 rounded-xl border border-[#CFE0D5]">
+        <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+        <span>
+          <strong>Smart Master Frame:</strong> Pehli image/video (#1) master ratio aur resolution set karti hai. Uske baad upload hone wali sabhi photos automatically #1 ke ratio aur resolution me center-crop ho kar save hoti hain.
+        </span>
+      </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {images.map((img, idx) => {
@@ -412,12 +626,21 @@ export function MultiImageUploadPicker({
               )}
 
               {/* Badges */}
-              <div className="absolute top-1 left-1 flex items-center gap-1">
+              <div className="absolute top-1 left-1 flex flex-wrap items-center gap-1 max-w-[85%]">
                 <span className="px-1.5 py-0.5 rounded bg-black/70 text-white text-3xs font-mono font-bold">
                   #{idx + 1}
                 </span>
+                {idx === 0 ? (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                    Master Frame
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                    Auto-Fitted
+                  </span>
+                )}
                 {videoItem && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-3xs font-bold uppercase flex items-center gap-0.5">
+                  <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-3xs font-bold uppercase flex items-center gap-0.5">
                     <Video className="w-2.5 h-2.5" />
                     <span>Video</span>
                   </span>
