@@ -77,6 +77,11 @@ export function ProductDetailView({
   const [showStickyBar, setShowStickyBar] = useState(false);
   const mainActionsRef = useRef<HTMLDivElement>(null);
 
+  // Scroll restoration: Always scroll to the very top when viewing any product
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [product?.id, product?.slug]);
+
   useEffect(() => {
     const target = mainActionsRef.current;
     if (!target) return;
@@ -626,6 +631,10 @@ export function ProductDetailView({
                 </div>
                 <h2 className="text-base sm:text-lg font-black text-text max-w-sm">{product.name}</h2>
                 <p className="text-3xs sm:text-xs text-muted mt-1">Authentic Sheikhpura In-House Wash</p>
+                <span className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-800 text-3xs font-bold uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  <span>Studio Photos Pending Upload</span>
+                </span>
               </div>
             )}
 
