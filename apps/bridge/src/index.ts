@@ -36,6 +36,17 @@ const server = app.listen(config.PORT, async () => {
 
     // 2. Start background anti-ban queue worker
     queueWorker.start();
+
+    // 3. Self-keepalive pinger to keep Render free container awake 24/7
+    const selfUrl = config.SELF_URL || 'https://toland-whatsapp-bridge.onrender.com';
+    setInterval(async () => {
+      try {
+        const res = await fetch(`${selfUrl}/health`);
+        console.log(`[TOLAND Bridge KeepAlive] Self-ping status: ${res.status}`);
+      } catch (e: any) {
+        console.warn(`[TOLAND Bridge KeepAlive] Self-ping warning:`, e?.message);
+      }
+    }, 7 * 60 * 1000); // Ping every 7 minutes (Render sleeps after 15 minutes)
   } catch (err) {
     console.error('[TOLAND Bridge] Failed to initialize services on startup:', err);
   }

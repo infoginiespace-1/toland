@@ -17,3 +17,7 @@ services:
         value: toland_bridge_secret_dev
       - key: WHATSAPP_SESSION_ID
         value: default
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SELF_URL
+        value: https://toland-whatsapp-bridge.onrender.com

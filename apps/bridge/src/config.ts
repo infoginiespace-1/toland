@@ -10,6 +10,9 @@ const envSchema = z.object({
   WHATSAPP_SESSION_ID: z.string().default('default'),
   WHATSAPP_CLOUD_API_TOKEN: z.string().optional(),
   WHATSAPP_CLOUD_API_PHONE_NUMBER_ID: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
+  SELF_URL: z.string().default('https://toland-whatsapp-bridge.onrender.com'),
 });
 
 export const config = envSchema.parse(process.env);

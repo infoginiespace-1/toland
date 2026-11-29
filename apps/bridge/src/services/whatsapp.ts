@@ -14,6 +14,43 @@ import { WhatsAppProvider, SendResult } from '../providers/types';
 
 const logger = pino({ level: 'info' });
 
+// Deep recursive unwrapper for modern WhatsApp messages (ephemeral, viewOnce, interactive buttons)
+export function extractMessageContent(rawMessage: proto.IMessage | null | undefined): string {
+  if (!rawMessage) return '';
+
+  let message: any = rawMessage;
+
+  // Recursively unwrap ephemeral, viewOnce, documentWithCaption, etc.
+  for (let i = 0; i < 5; i++) {
+    if (message?.ephemeralMessage?.message) {
+      message = message.ephemeralMessage.message;
+    } else if (message?.viewOnceMessage?.message) {
+      message = message.viewOnceMessage.message;
+    } else if (message?.viewOnceMessageV2?.message) {
+      message = message.viewOnceMessageV2.message;
+    } else if (message?.documentWithCaptionMessage?.message) {
+      message = message.documentWithCaptionMessage.message;
+    } else {
+      break;
+    }
+  }
+
+  return (
+    message.conversation ||
+    message.extendedTextMessage?.text ||
+    message.imageMessage?.caption ||
+    message.videoMessage?.caption ||
+    message.documentMessage?.caption ||
+    message.buttonsResponseMessage?.selectedDisplayText ||
+    message.buttonsResponseMessage?.selectedButtonId ||
+    message.listResponseMessage?.title ||
+    message.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    message.templateButtonReplyMessage?.selectedDisplayText ||
+    message.templateButtonReplyMessage?.selectedId ||
+    ''
+  ).trim();
+}
+
 export class BaileysWhatsAppService implements WhatsAppProvider {
   public name = 'baileys';
   private sock: WASocket | null = null;
@@ -21,6 +58,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
   private reconnectAttempts = 0;
   private clearCredsFn: (() => Promise<void>) | null = null;
   private messageStore = new Map<string, proto.IMessage>();
+  private lastAutoReplyMap = new Map<string, number>();
 
   constructor() {}
 
@@ -270,9 +308,17 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           }
         }
 
-        if (type !== 'notify') return;
+        // Allow 'notify' and fresh unhandled messages from 'append' (within 90s)
+        if (type !== 'notify' && type !== 'append') return;
+
         for (const msg of messages) {
           if (!msg.message || msg.key.fromMe) continue;
+
+          // If 'append', only process newly arrived fresh messages, skip old history
+          if (type === 'append') {
+            const msgTimestamp = Number(msg.messageTimestamp || 0) * 1000;
+            if (msgTimestamp > 0 && Date.now() - msgTimestamp > 90000) continue;
+          }
 
           const remoteJid = msg.key.remoteJid || '';
           if (remoteJid.includes('@g.us') || remoteJid.includes('broadcast') || remoteJid === 'status@broadcast') continue;
@@ -280,23 +326,16 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           // Resolve actual phone from remoteJidAlt if multi-device @lid JID is used
           const altJid = (msg.key as any).remoteJidAlt || '';
           const preferredJid = altJid.includes('@s.whatsapp.net') ? altJid : remoteJid;
-          const senderPhone = preferredJid.includes('@s.whatsapp.net')
-            ? preferredJid.replace('@s.whatsapp.net', '').replace(/[^0-9]/g, '')
-            : preferredJid.replace(/@.+$/, '');
-          const replyTarget = preferredJid.includes('@lid') ? preferredJid : senderPhone;
+          const cleanDigits = preferredJid.replace(/[^0-9]/g, '');
+          const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
+          const replyTarget = remoteJid;
 
-          const text =
-            msg.message.conversation ||
-            msg.message.extendedTextMessage?.text ||
-            msg.message.imageMessage?.caption ||
-            msg.message.videoMessage?.caption ||
-            msg.message.buttonsResponseMessage?.selectedDisplayText ||
-            msg.message.listResponseMessage?.title ||
-            '';
-
+          // Extract text using deep recursive unwrapper (handles ephemeral, viewOnce, interactive buttons)
+          const text = extractMessageContent(msg.message);
           if (!text) continue;
+
           const pushName = msg.pushName || undefined;
-          console.log(`[Baileys] Inbound message from ${senderPhone}: "${text}"`);
+          console.log(`[Baileys] Inbound message from ${senderPhone} (${replyTarget}): "${text}"`);
 
           // 1. Record inbound message in database
           try {
@@ -334,7 +373,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
             continue;
           }
 
-          // 3. Auto-reply rules evaluation
+          // 3. Auto-reply rules evaluation & Gemini AI Fallback
           await this.processAutoReply(replyTarget, senderPhone, text, pushName);
         }
       });
@@ -346,7 +385,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
     }
   }
 
-  // Auto-reply processor matching keywords (exact, contains, regex) against wa_autoreply_rules
+  // Auto-reply processor matching keywords against wa_autoreply_rules with Gemini AI fallback
   private async processAutoReply(
     replyTarget: string,
     senderPhone: string,
@@ -356,7 +395,18 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
     try {
       const settingsRes = await query('SELECT autoreply_enabled FROM public.wa_settings LIMIT 1');
       const isEnabled = settingsRes.rows[0]?.autoreply_enabled ?? true;
-      if (!isEnabled) return;
+      if (!isEnabled) {
+        console.log('[Baileys AutoReply] Skipped: autoreply_enabled is false in wa_settings.');
+        return;
+      }
+
+      // Anti-spam cooldown: max 1 auto-reply per phone every 20 seconds
+      const now = Date.now();
+      const lastSent = this.lastAutoReplyMap.get(senderPhone) || 0;
+      if (now - lastSent < 20000) {
+        console.log(`[Baileys AutoReply] Cooldown active for ${senderPhone}. Skipping duplicate trigger.`);
+        return;
+      }
 
       const rulesRes = await query(
         `SELECT r.keyword, r.match_type, r.reply_template_key, t.body
@@ -367,6 +417,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
       );
 
       const normalizedText = text.toLowerCase().trim();
+      let matched = false;
 
       for (const rule of rulesRes.rows) {
         const keyword = (rule.keyword || '').trim();
@@ -388,6 +439,9 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
         }
 
         if (matches) {
+          matched = true;
+          this.lastAutoReplyMap.set(senderPhone, now);
+
           // Resolve buyer name from CRM or WhatsApp pushName
           let buyerName = pushName || 'Valued Customer';
           try {
@@ -415,7 +469,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
             .replace(/\{\{\s*name\s*\}\}/gi, buyerName)
             .replace(/\{\{\s*phone\s*\}\}/gi, senderPhone);
 
-          console.log(`[Baileys] Auto-reply matched (${rule.match_type}: "${rule.keyword}") for ${senderPhone}`);
+          console.log(`[Baileys AutoReply] Rule matched (${rule.match_type}: "${rule.keyword}") for ${senderPhone}`);
 
           if (this.isConnected()) {
             await this.sendPresence(replyTarget, 'composing');
@@ -424,11 +478,10 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
 
             await query(
               `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, metadata, created_at)
-               VALUES ('outbound', $1, $2, 2, $3, $4, $5, $6::jsonb, NOW())`,
+               VALUES ('outbound', $1, $2, 2, NULL, $3, $4, $5::jsonb, NOW())`,
               [
                 senderPhone,
                 resolvedBody,
-                rule.reply_template_key || null,
                 sendRes.success ? 'sent' : 'queued',
                 sendRes.success ? new Date() : null,
                 JSON.stringify({
@@ -437,23 +490,155 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
                 }),
               ]
             );
-          } else {
-            await query(
-              `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, metadata, created_at)
-               VALUES ('outbound', $1, $2, 2, $3, 'queued', $4::jsonb, NOW())`,
-              [
-                senderPhone,
-                resolvedBody,
-                rule.reply_template_key || null,
-                JSON.stringify({ auto_reply_rule: rule.keyword }),
-              ]
-            );
           }
           break;
         }
       }
+
+      // If no explicit keyword rule matched, trigger Gemini AI Natural Assistant!
+      if (!matched) {
+        this.lastAutoReplyMap.set(senderPhone, now);
+        await this.processGeminiAiAutoReply(replyTarget, senderPhone, text, pushName);
+      }
     } catch (err) {
       console.error('[Baileys] Error processing auto-reply:', err);
+    }
+  }
+
+  // Natural Gemini AI Auto-Reply fallback using live order & catalog context
+  private async processGeminiAiAutoReply(
+    replyTarget: string,
+    senderPhone: string,
+    text: string,
+    pushName?: string
+  ): Promise<void> {
+    try {
+      let buyerName = pushName || 'Valued Customer';
+      let orderContext = 'No recent order found.';
+      const last10 = senderPhone.replace(/\D/g, '').slice(-10);
+
+      if (last10.length === 10) {
+        try {
+          const crmRes = await query(
+            `SELECT name FROM public.customers_crm WHERE phone LIKE $1 LIMIT 1`,
+            [`%${last10}`]
+          );
+          if (crmRes.rows[0]?.name) buyerName = crmRes.rows[0].name;
+
+          const orderRes = await query(
+            `SELECT order_no, status, total, payment_method, city, notes 
+             FROM public.orders 
+             WHERE phone LIKE $1 
+             ORDER BY created_at DESC 
+             LIMIT 1`,
+            [`%${last10}`]
+          );
+          const o = orderRes.rows[0];
+          if (o) {
+            orderContext = `Latest Order: #${o.order_no}, Status: ${o.status}, Total: ₹${o.total} (${o.payment_method}), City: ${o.city || 'N/A'}. Notes: ${o.notes || 'None'}.`;
+          }
+        } catch (dbErr) {
+          console.warn('[Baileys AutoReply] DB context lookup warning:', dbErr);
+        }
+      }
+
+      const geminiKey =
+        config.GEMINI_API_KEY ||
+        process.env.GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        '';
+
+      let aiReplyText = '';
+
+      if (geminiKey) {
+        const systemPrompt = `
+You are the official WhatsApp AI Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Sheikhpura, Bihar, India.
+
+Key Brand Facts:
+- We manufacture premium jeans in-house at our Sheikhpura factory.
+- Fits: Slim Fit, Regular Straight, Relaxed Comfort.
+- Washes: Raw Indigo, Mid-Blue Whiskered, Vintage Tint, Deep Black.
+- Pricing: Direct factory pricing ₹699 - ₹999 (MRP ₹1,499+).
+- Free delivery over ₹999 across India. Dispatched within 24 hours.
+- 7-day easy doorstep return & size exchange.
+- Store Link: https://toland-web.vercel.app/products
+- Track Order: https://toland-web.vercel.app/track-order
+- Wholesale (50+ pcs): https://toland-web.vercel.app/b2b
+
+Customer Details:
+- Name: ${buyerName}
+- Phone: ${senderPhone}
+- Context: ${orderContext}
+
+Instructions:
+- Reply in polite, warm, natural Hinglish (conversational Hindi + English).
+- Keep it concise (2-4 lines max), suitable for a WhatsApp message.
+- If asking about order status or delivery, use the provided order context accurately.
+- If asking about sizes, styles, prices, or orders, help them guide with links.
+- If wholesale inquiry, share https://toland-web.vercel.app/b2b.
+- Do not use markdown headers (###), just friendly emojis and bullet points.
+`;
+
+        const models = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+        for (const m of models) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiKey}`;
+            const gRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: systemPrompt }, { text: `Customer says: "${text}"` }] }],
+                generationConfig: { temperature: 0.2, maxOutputTokens: 250 },
+              }),
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const candidate = gData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+              if (candidate) {
+                aiReplyText = candidate;
+                break;
+              }
+            }
+          } catch (e) {
+            console.warn(`[Baileys AutoReply] Gemini error on model ${m}:`, e);
+          }
+        }
+      }
+
+      if (!aiReplyText) {
+        aiReplyText =
+          `Namaste ${buyerName}! 🙏\n\n` +
+          `Welcome to *TOLAND Denim* (Sheikhpura Manufacturing Unit).\n\n` +
+          `• Shop Factory-Direct Jeans: https://toland-web.vercel.app/products\n` +
+          `• Track Your Order: https://toland-web.vercel.app/track-order\n` +
+          `• Bulk Wholesale Rates (50+ pcs): https://toland-web.vercel.app/b2b\n\n` +
+          `Hamari factory support team aapke message ka review kar rahi hai aur jald reply karegi!`;
+      }
+
+      if (this.isConnected()) {
+        await this.sendPresence(replyTarget, 'composing');
+        await new Promise((r) => setTimeout(r, 1200));
+        const sendRes = await this.sendMessage(replyTarget, aiReplyText);
+
+        await query(
+          `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, metadata, created_at)
+           VALUES ('outbound', $1, $2, 2, NULL, $3, $4, $5::jsonb, NOW())`,
+          [
+            senderPhone,
+            aiReplyText,
+            sendRes.success ? 'sent' : 'queued',
+            sendRes.success ? new Date() : null,
+            JSON.stringify({
+              auto_reply_type: 'gemini_ai_fallback',
+              inbound_message: text,
+              provider_message_id: sendRes.messageId || null,
+            }),
+          ]
+        );
+        console.log(`[Baileys AutoReply] Gemini AI auto-reply sent to ${senderPhone}`);
+      }
+    } catch (err) {
+      console.error('[Baileys] Error in processGeminiAiAutoReply:', err);
     }
   }
 
