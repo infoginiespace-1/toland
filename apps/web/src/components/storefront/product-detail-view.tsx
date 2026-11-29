@@ -24,7 +24,6 @@ import {
   Share2,
   Star,
   Play,
-  Pause,
   MessageSquare,
   Sparkles,
   Loader2,
@@ -638,11 +637,10 @@ export function ProductDetailView({
               </div>
             )}
 
-            {/* Bottom Controls Bar: Dots + Slide Count + Auto-Slide Status Badge */}
+            {/* Bottom Controls: Clean Dots & Slide Counter Indicator */}
             {images && images.length > 1 && (
-              <div className="absolute bottom-3 inset-x-3 sm:inset-x-4 z-20 flex items-center justify-between pointer-events-none">
-                {/* Dots & Counter Indicator */}
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs shadow-sm pointer-events-auto">
+              <div className="absolute bottom-3 inset-x-0 z-20 flex items-center justify-center pointer-events-none">
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-xs shadow-sm pointer-events-auto">
                   {images.map((_, dotIdx) => (
                     <button
                       key={dotIdx}
@@ -653,7 +651,7 @@ export function ProductDetailView({
                         setIsPausedByUser(true);
                         setIsAutoPlaying(false);
                       }}
-                      className={`transition-all rounded-full ${
+                      className={`transition-all rounded-full cursor-pointer ${
                         dotIdx === activeImageIndex
                           ? 'w-4 h-1.5 bg-white'
                           : 'w-1.5 h-1.5 bg-white/50 hover:bg-white/80'
@@ -665,31 +663,6 @@ export function ProductDetailView({
                     {activeImageIndex + 1}/{images.length}
                   </span>
                 </div>
-
-                {/* Auto-Slide Status Toggle Badge */}
-                {isAutoSlideAllowed && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleAutoPlay(e);
-                    }}
-                    className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs border border-border text-text shadow-sm hover:bg-white active:scale-95 transition-all cursor-pointer text-3xs font-bold"
-                    title={isPausedByUser ? 'Click to resume auto-slide' : 'Click to pause auto-slide'}
-                  >
-                    {isPausedByUser ? (
-                      <>
-                        <Play className="w-2.5 h-2.5 fill-current text-primary" />
-                        <span>Resume</span>
-                      </>
-                    ) : (
-                      <>
-                        <Pause className="w-2.5 h-2.5 fill-current text-emerald-600 animate-pulse" />
-                        <span className="text-emerald-700 font-extrabold">Auto (Tap to Pause)</span>
-                      </>
-                    )}
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -700,7 +673,6 @@ export function ProductDetailView({
               {images.map((img: any, idx: number) => {
                 const isActive = idx === activeImageIndex;
                 const isThumbVideo = isVideoUrl(img.path, img.media_type);
-                const isThumbGif = (img.path || '').toLowerCase().endsWith('.gif');
 
                 return (
                   <button
@@ -730,13 +702,6 @@ export function ProductDetailView({
                         <div className="w-7 h-7 rounded-full bg-white/95 text-primary flex items-center justify-center shadow-md">
                           <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                         </div>
-                      </div>
-                    )}
-
-                    {/* GIF Tag */}
-                    {isThumbGif && (
-                      <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-purple-700 text-white text-[9px] font-bold uppercase tracking-wider">
-                        GIF
                       </div>
                     )}
                   </button>
