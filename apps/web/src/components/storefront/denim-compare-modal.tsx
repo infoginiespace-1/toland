@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCompare } from '@/context/compare-context';
+import { getMediaUrl } from '@/lib/media';
 import {
   Scale,
   X,
@@ -31,7 +32,7 @@ export function DenimCompareModal() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={it.image || '/icon.svg'}
+                src={it.image ? getMediaUrl(it.image) : '/icon.svg'}
                 alt={it.name}
                 className="w-full h-full object-cover"
               />
@@ -123,7 +124,7 @@ export function DenimCompareModal() {
                           <div className="w-24 h-28 rounded-2xl overflow-hidden border border-border bg-slate-50 mx-auto">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={prod.image || '/icon.svg'}
+                              src={prod.image ? getMediaUrl(prod.image) : '/icon.svg'}
                               alt={prod.name}
                               className="w-full h-full object-cover"
                             />

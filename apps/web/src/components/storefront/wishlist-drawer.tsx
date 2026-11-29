@@ -19,6 +19,7 @@ import {
 import { useWishlist, WishlistItem } from '@/context/wishlist-context';
 import { useCart } from '@/context/cart-context';
 import { createClient } from '@/lib/supabase/client';
+import { getMediaUrl } from '@/lib/media';
 
 interface WishlistDrawerProps {
   isOpen?: boolean;
@@ -432,7 +433,7 @@ export function WishlistDrawer({ isOpen: propIsOpen, onClose: propOnClose }: Wis
                       {item.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={item.image}
+                          src={getMediaUrl(item.image)}
                           alt={item.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCart } from '@/context/cart-context';
 import { createClient } from '@/lib/supabase/client';
+import { getMediaUrl } from '@/lib/media';
 import {
   CreditCard,
   Banknote,
@@ -576,7 +577,7 @@ export default function CheckoutPage() {
                     <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
                       {item.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                        <img src={getMediaUrl(item.image)} alt={item.name} className="w-full h-full object-cover" />
                       ) : (
                         <Layers className="w-5 h-5" />
                       )}

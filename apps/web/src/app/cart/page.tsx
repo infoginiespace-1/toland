@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/cart-context';
+import { getMediaUrl } from '@/lib/media';
 import {
   ShoppingBag,
   Trash2,
@@ -130,7 +131,7 @@ export default function CartPage() {
                 <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
                   {item.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover object-top" />
+                    <img src={getMediaUrl(item.image)} alt={item.name} className="w-full h-full object-cover object-top" />
                   ) : (
                     <Layers className="w-6 h-6 sm:w-8 sm:h-8" />
                   )}

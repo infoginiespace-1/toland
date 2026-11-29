@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { QuickWishlistButton } from '@/components/storefront/quick-wishlist-button';
 import { MobileFilterDrawer } from '@/components/storefront/mobile-filter-drawer';
+import { getMediaUrl } from '@/lib/media';
 import {
   Filter,
   ArrowUpDown,
@@ -586,7 +587,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                           slug: product.slug,
                           price: Number(product.base_price),
                           mrp: product.mrp ? Number(product.mrp) : undefined,
-                          image: product.images?.[0]?.path,
+                          image: product.images?.[0]?.path ? getMediaUrl(product.images[0].path) : undefined,
                           category: product.category?.name,
                         }}
                         className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20"
@@ -599,7 +600,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                         {product.images && product.images.length > 0 ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={product.images[0].path}
+                            src={getMediaUrl(product.images[0].path)}
                             alt={product.name}
                             className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"

@@ -7,6 +7,7 @@ import { useCart } from '@/context/cart-context';
 import { useWishlist } from '@/context/wishlist-context';
 import { useCompare } from '@/context/compare-context';
 import { FitFinderModal } from '@/components/storefront/fit-finder-modal';
+import { getMediaUrl } from '@/lib/media';
 import {
   ShoppingBag,
   Zap,
@@ -212,7 +213,7 @@ export function ProductDetailView({
   }, []);
   const isOutOfStock = (selectedVariant?.stock_qty || 0) <= 0;
   const currentImgObj = images[activeImageIndex] || images[0];
-  const currentImage = currentImgObj?.path || '';
+  const currentImage = currentImgObj?.path ? getMediaUrl(currentImgObj.path) : '';
 
   const isVideoUrl = (path: string, mediaType?: string) => {
     if (mediaType === 'video') return true;
@@ -461,7 +462,7 @@ export function ProductDetailView({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={img.path}
+                      src={getMediaUrl(img.path)}
                       alt={`${product.name} angle ${idx + 1}`}
                       className="w-full h-full object-cover object-center"
                     />

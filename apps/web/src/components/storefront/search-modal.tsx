@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, X, Loader2, ArrowRight, Sparkles, Tag } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getMediaUrl } from '@/lib/media';
 
 interface SearchResult {
   id: string;
@@ -180,7 +181,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                         <div className="w-14 h-14 rounded-xl bg-slate-200 overflow-hidden shrink-0 border border-border">
                           {firstImage ? (
                             <img
-                              src={firstImage}
+                              src={getMediaUrl(firstImage)}
                               alt={product.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />

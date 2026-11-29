@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { CustomerCancelOrderButton } from '@/components/storefront/customer-cancel-order-button';
+import { getMediaUrl } from '@/lib/media';
 import {
   CheckCircle2,
   Clock,
@@ -232,7 +233,7 @@ export default async function OrderTrackingPage({ params }: OrderTrackingPagePro
                     {item.variant?.product?.images?.[0]?.path ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={item.variant.product.images[0].path}
+                        src={getMediaUrl(item.variant.product.images[0].path)}
                         alt={item.variant.product.name}
                         className="w-full h-full object-cover"
                       />

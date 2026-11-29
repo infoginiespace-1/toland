@@ -24,6 +24,7 @@ import {
   Heart,
   Trash2,
 } from 'lucide-react';
+import { getMediaUrl } from '@/lib/media';
 import { createClient } from '@/lib/supabase/client';
 import { useWishlist } from '@/context/wishlist-context';
 
@@ -436,7 +437,7 @@ export default function AccountPage() {
                       {item.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={item.image}
+                          src={getMediaUrl(item.image)}
                           alt={item.name}
                           className="w-full h-full object-cover"
                         />
