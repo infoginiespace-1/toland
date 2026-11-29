@@ -96,54 +96,70 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
 }
 `;
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
+        const modelsToTry = [
+          'gemini-3.1-flash-lite',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-latest',
+          'gemini-1.5-flash',
+        ];
 
-        const geminiRes = await fetch(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: promptText },
+        for (const modelName of modelsToTry) {
+          try {
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+
+            const geminiRes = await fetch(geminiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
                   {
-                    inline_data: {
-                      mime_type: mimeType === 'application/pdf' ? 'application/pdf' : mimeType,
-                      data: base64Data,
-                    },
+                    parts: [
+                      { text: promptText },
+                      {
+                        inline_data: {
+                          mime_type: mimeType === 'application/pdf' ? 'application/pdf' : mimeType,
+                          data: base64Data,
+                        },
+                      },
+                    ],
                   },
                 ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json',
-            },
-          }),
-        });
-
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const candidateText =
-            geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-
-          if (candidateText) {
-            const cleanJsonText = candidateText
-              .replace(/^```json\s*/i, '')
-              .replace(/^```\s*/i, '')
-              .replace(/```\s*$/i, '')
-              .trim();
-
-            const parsed: ExtractedInvoiceData = JSON.parse(cleanJsonText);
-            return NextResponse.json({
-              success: true,
-              data: parsed,
-              source: 'gemini-1.5-flash',
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: 'application/json',
+                },
+              }),
             });
+
+            if (geminiRes.ok) {
+              const geminiData = await geminiRes.json();
+              const candidateText =
+                geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+              if (candidateText) {
+                const cleanJsonText = candidateText
+                  .replace(/^```json\s*/i, '')
+                  .replace(/^```\s*/i, '')
+                  .replace(/```\s*$/i, '')
+                  .trim();
+
+                const parsed: ExtractedInvoiceData = JSON.parse(cleanJsonText);
+                parsed.is_simulated = false;
+
+                return NextResponse.json({
+                  success: true,
+                  data: parsed,
+                  source: modelName,
+                  message: 'Successfully extracted real invoice data via Google Gemini Vision AI',
+                });
+              }
+            } else {
+              const errDetail = await geminiRes.text();
+              console.warn(`[Gemini Model ${modelName} Warning]:`, errDetail);
+            }
+          } catch (modelErr: any) {
+            console.warn(`[Gemini Model ${modelName} Error]:`, modelErr?.message);
           }
-        } else {
-          const errDetail = await geminiRes.text();
-          console.warn('[Gemini Vision API Warning]:', errDetail);
         }
       } catch (geminiError: any) {
         console.error('[Gemini OCR Execution Error]:', geminiError);
