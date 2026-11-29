@@ -201,49 +201,49 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 w-full max-w-full overflow-x-clip min-w-0">
-      <div className="flex items-center justify-between pb-4 border-b border-border">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-8 w-full max-w-full overflow-x-clip min-w-0 pb-24 lg:pb-8">
+      <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-border">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-text tracking-tight">Express Checkout</h1>
-          <p className="text-xs text-muted mt-1">Direct from Sheikhpura manufacturing facility</p>
+          <h1 className="text-xl sm:text-3xl font-black text-text tracking-tight">Express Checkout</h1>
+          <p className="text-3xs sm:text-xs text-muted mt-0.5 sm:mt-1">Direct from Sheikhpura manufacturing facility</p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-          <Lock className="w-3.5 h-3.5 text-success" />
+        <div className="flex items-center gap-1 sm:gap-1.5 text-3xs sm:text-xs font-semibold text-muted shrink-0">
+          <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-success" />
           <span>256-Bit SSL Encrypted</span>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-start">
         {/* Left 2 Cols: Shipping Details & Payment Options */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-4 sm:space-y-6">
           {/* Error Banner */}
           {errorMessage && (
-            <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 text-danger text-xs font-bold flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-danger/10 border border-danger/30 text-danger text-xs font-bold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {/* 1. Contact & Shipping Address Card */}
-          <div className="p-6 rounded-2xl bg-surface-alt border border-border space-y-4 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-border">
+          <div className="p-3.5 sm:p-6 rounded-2xl bg-surface-alt border border-border space-y-3.5 sm:space-y-4 shadow-xs">
+            <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2 pb-3 border-b border-border">
               <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-primary" />
-                <h2 className="text-sm font-bold uppercase tracking-wider text-text">1. Delivery Address</h2>
+                <Truck className="w-4 h-4 text-primary shrink-0" />
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-text">1. Delivery Address</h2>
               </div>
               {savedAddress && (
                 <button
                   type="button"
                   onClick={handleUseSavedAddress}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#E3EFE7] text-primary text-2xs font-bold hover:bg-primary/20 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E3EFE7] text-primary text-3xs sm:text-2xs font-bold hover:bg-primary/20 transition-colors cursor-pointer self-start xs:self-auto"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3 h-3 text-primary shrink-0" />
                   <span>Fill Saved Address</span>
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-2xs font-bold uppercase tracking-wider text-muted mb-1">
                   Full Name *
@@ -263,7 +263,7 @@ export default function CheckoutPage() {
                   WhatsApp Phone Number *
                 </label>
                 <div className="flex">
-                  <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-border bg-surface text-xs font-mono font-bold text-muted">
+                  <span className="inline-flex items-center px-2.5 sm:px-3 rounded-l-xl border border-r-0 border-border bg-surface text-xs font-mono font-bold text-muted shrink-0">
                     +91
                   </span>
                   <input
@@ -273,7 +273,7 @@ export default function CheckoutPage() {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="9876543210"
-                    className="w-full px-3.5 py-2.5 rounded-r-xl bg-surface border border-border text-xs font-mono text-text focus:outline-hidden focus:border-primary"
+                    className="w-full min-w-0 px-3.5 py-2.5 rounded-r-xl bg-surface border border-border text-xs font-mono text-text focus:outline-hidden focus:border-primary"
                   />
                 </div>
                 <span className="text-3xs text-muted block mt-1">Live order updates will be sent via WhatsApp.</span>
@@ -368,39 +368,39 @@ export default function CheckoutPage() {
           </div>
 
           {/* 2. Payment Method Card */}
-          <div className="p-6 rounded-2xl bg-surface-alt border border-border space-y-4 shadow-xs">
+          <div className="p-3.5 sm:p-6 rounded-2xl bg-surface-alt border border-border space-y-3.5 sm:space-y-4 shadow-xs">
             <div className="flex items-center gap-2 pb-3 border-b border-border">
-              <CreditCard className="w-4 h-4 text-primary" />
-              <h2 className="text-sm font-bold uppercase tracking-wider text-text">2. Payment Method</h2>
+              <CreditCard className="w-4 h-4 text-primary shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-text">2. Payment Method</h2>
             </div>
 
             <div className="space-y-3">
               {/* Cash On Delivery */}
               <label
-                className={`p-4 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                className={`p-3 sm:p-4 rounded-xl border flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 cursor-pointer transition-all ${
                   formData.paymentMethod === 'cod'
                     ? 'bg-surface border-primary shadow-xs ring-1 ring-primary'
                     : 'bg-surface/50 border-border hover:bg-surface'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-start xs:items-center gap-3 min-w-0">
                   <input
                     type="radio"
                     name="paymentMethod"
                     value="cod"
                     checked={formData.paymentMethod === 'cod'}
                     onChange={() => setFormData({ ...formData, paymentMethod: 'cod' })}
-                    className="accent-primary w-4 h-4"
+                    className="accent-primary w-4 h-4 mt-0.5 xs:mt-0 shrink-0"
                   />
-                  <div>
-                    <div className="text-xs font-bold text-text flex items-center gap-2">
-                      <Banknote className="w-4 h-4 text-primary" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-text flex items-center gap-2 flex-wrap">
+                      <Banknote className="w-4 h-4 text-primary shrink-0" />
                       <span>Cash on Delivery (COD)</span>
                     </div>
                     <div className="text-3xs text-muted mt-0.5">Pay in cash or UPI when your parcel arrives.</div>
                   </div>
                 </div>
-                <span className="text-2xs font-bold uppercase text-success bg-success/10 px-2 py-0.5 rounded">
+                <span className="text-3xs sm:text-2xs font-bold uppercase text-success bg-success/10 px-2 py-0.5 rounded shrink-0 self-start xs:self-auto ml-7 xs:ml-0">
                   No Extra Charge
                 </span>
               </label>
@@ -413,33 +413,34 @@ export default function CheckoutPage() {
                     : 'bg-surface/50 border-border hover:bg-surface'
                 }`}
               >
-                <label className="p-4 flex items-center justify-between cursor-pointer">
-                  <div className="flex items-center gap-3">
+                <label className="p-3 sm:p-4 flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 cursor-pointer">
+                  <div className="flex items-start xs:items-center gap-3 min-w-0">
                     <input
                       type="radio"
                       name="paymentMethod"
                       value="upi"
                       checked={formData.paymentMethod === 'upi'}
                       onChange={() => setFormData({ ...formData, paymentMethod: 'upi' })}
-                      className="accent-primary w-4 h-4"
+                      className="accent-primary w-4 h-4 mt-0.5 xs:mt-0 shrink-0"
                     />
-                    <div>
-                      <div className="text-xs font-bold text-text flex items-center gap-2">
-                        <QrCode className="w-4 h-4 text-emerald-600" />
-                        <span>Direct Instant UPI QR (GPay / PhonePe / Paytm)</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-text flex items-center gap-1.5 flex-wrap">
+                        <QrCode className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Instant UPI QR</span>
+                        <span className="text-3xs text-muted font-normal">(GPay / PhonePe / Paytm)</span>
                       </div>
                       <div className="text-3xs text-muted mt-0.5">Scan dynamic QR, 0% gateway charges & direct dispatch.</div>
                     </div>
                   </div>
-                  <span className="text-2xs font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                  <span className="text-3xs sm:text-2xs font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded shrink-0 self-start xs:self-auto ml-7 xs:ml-0">
                     0% Extra Fees
                   </span>
                 </label>
 
                 {/* Expanded UPI Details when selected */}
                 {formData.paymentMethod === 'upi' && (
-                  <div className="p-4 pt-0 border-t border-border/60 bg-emerald-50/40 space-y-4">
-                    <div className="flex flex-col sm:flex-row items-center gap-4 pt-3">
+                  <div className="p-3 sm:p-4 pt-0 border-t border-border/60 bg-emerald-50/40 space-y-3.5">
+                    <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 pt-3">
                       {/* Dynamic QR Code */}
                       <div className="p-2 bg-white rounded-2xl border border-border shadow-xs shrink-0 text-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -448,7 +449,7 @@ export default function CheckoutPage() {
                             `upi://pay?pa=8797186001@ybl&pn=TOLAND%20Denim&am=${total}&cu=INR&tn=TOLAND%20Order`
                           )}`}
                           alt="TOLAND UPI QR Code"
-                          className="w-32 h-32 mx-auto"
+                          className="w-28 h-28 sm:w-32 sm:h-32 mx-auto"
                         />
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mt-1">
                           Amount: ₹{total}
@@ -456,7 +457,7 @@ export default function CheckoutPage() {
                       </div>
 
                       {/* Instructions & VPA */}
-                      <div className="space-y-2 text-xs flex-1">
+                      <div className="space-y-2 text-xs flex-1 w-full min-w-0">
                         <div className="font-bold text-text">How to complete UPI payment:</div>
                         <ol className="text-muted text-[11px] space-y-1 list-decimal list-inside">
                           <li>Open Google Pay, PhonePe, Paytm, or BHIM.</li>
@@ -464,8 +465,8 @@ export default function CheckoutPage() {
                           <li>Enter your 12-digit UTR / Transaction ID to confirm.</li>
                         </ol>
 
-                        <div className="flex items-center gap-2 pt-1">
-                          <span className="font-mono font-bold text-xs bg-white px-2.5 py-1 rounded-lg border border-border">
+                        <div className="flex items-center gap-2 pt-1 flex-wrap">
+                          <span className="font-mono font-bold text-xs bg-white px-2.5 py-1 rounded-lg border border-border truncate">
                             8797186001@ybl
                           </span>
                           <button
@@ -475,7 +476,7 @@ export default function CheckoutPage() {
                               setCopiedUpi(true);
                               setTimeout(() => setCopiedUpi(false), 2000);
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-border text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-border text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                           >
                             {copiedUpi ? (
                               <>
@@ -494,7 +495,7 @@ export default function CheckoutPage() {
                     </div>
 
                     {/* UTR Reference Input */}
-                    <div className="space-y-1">
+                    <div className="space-y-1 pt-1">
                       <label className="block text-2xs font-bold uppercase tracking-wider text-text">
                         12-Digit UPI Transaction / UTR Reference Number *
                       </label>
@@ -504,7 +505,7 @@ export default function CheckoutPage() {
                         value={upiUtr}
                         onChange={(e) => setUpiUtr(e.target.value)}
                         placeholder="e.g. 432109876543 (from payment receipt)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-border text-xs font-mono text-text focus:outline-hidden focus:border-primary font-bold tracking-wider"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-border text-xs font-mono text-text focus:outline-hidden focus:border-primary font-bold tracking-wider"
                       />
                       <p className="text-[10px] text-muted">
                         Find the 12-digit UTR / Ref No. in your Google Pay / PhonePe / Paytm transaction history.
@@ -516,7 +517,7 @@ export default function CheckoutPage() {
 
               {/* Online Payment via Razorpay */}
               <label
-                className={`p-4 rounded-xl border flex items-center justify-between transition-all ${
+                className={`p-3 sm:p-4 rounded-xl border flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 transition-all ${
                   !isRazorpayConfigured
                     ? 'bg-surface/30 border-border/60 opacity-60 cursor-not-allowed'
                     : formData.paymentMethod === 'razorpay'
@@ -524,7 +525,7 @@ export default function CheckoutPage() {
                     : 'bg-surface/50 border-border hover:bg-surface cursor-pointer'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-start xs:items-center gap-3 min-w-0">
                   <input
                     type="radio"
                     name="paymentMethod"
@@ -536,21 +537,21 @@ export default function CheckoutPage() {
                         setFormData({ ...formData, paymentMethod: 'razorpay' });
                       }
                     }}
-                    className="accent-primary w-4 h-4 disabled:opacity-50"
+                    className="accent-primary w-4 h-4 disabled:opacity-50 mt-0.5 xs:mt-0 shrink-0"
                   />
-                  <div>
-                    <div className="text-xs font-bold text-text flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-primary" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-text flex items-center gap-2 flex-wrap">
+                      <CreditCard className="w-4 h-4 text-primary shrink-0" />
                       <span>Online Gateway (Cards / Netbanking)</span>
                     </div>
                     <div className="text-3xs text-muted mt-0.5">
                       {!isRazorpayConfigured
-                        ? 'Gateway maintenance in progress. Please use Instant UPI QR or COD below.'
+                        ? 'Gateway maintenance in progress. Please use Instant UPI QR or COD.'
                         : 'Pay securely via credit/debit card, netbanking, or UPI.'}
                     </div>
                   </div>
                 </div>
-                <span className={`text-2xs font-bold uppercase px-2 py-0.5 rounded ${
+                <span className={`text-3xs sm:text-2xs font-bold uppercase px-2 py-0.5 rounded shrink-0 self-start xs:self-auto ml-7 xs:ml-0 ${
                   !isRazorpayConfigured
                     ? 'bg-amber-100 text-amber-800'
                     : 'text-primary bg-primary/10'
@@ -563,15 +564,15 @@ export default function CheckoutPage() {
         </div>
 
         {/* Right Col: Items Overview & Order Finalization */}
-        <div className="space-y-6">
-          <div className="p-6 rounded-2xl bg-surface-alt border border-border space-y-4 shadow-sm">
+        <div className="space-y-4 sm:space-y-6">
+          <div className="p-3.5 sm:p-6 rounded-2xl bg-surface-alt border border-border space-y-3.5 sm:space-y-4 shadow-sm">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Order Review</h2>
 
             {/* Item list */}
-            <div className="space-y-3 max-h-60 overflow-y-auto pr-1 divide-y divide-border/60">
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1 divide-y divide-border/60">
               {items.map((item) => (
-                <div key={item.variantId} className="pt-3 first:pt-0 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div key={item.variantId} className="pt-2.5 first:pt-0 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
                       {item.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -580,14 +581,14 @@ export default function CheckoutPage() {
                         <Layers className="w-5 h-5" />
                       )}
                     </div>
-                    <div className="truncate">
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold text-text truncate">{item.name}</div>
-                      <div className="text-3xs text-muted font-mono">
+                      <div className="text-3xs text-muted font-mono truncate">
                         Size: {item.size} · Qty: {item.qty}
                       </div>
                     </div>
                   </div>
-                  <div className="font-mono font-bold text-text shrink-0">
+                  <div className="font-mono font-bold text-text shrink-0 text-right">
                     ₹{item.price * item.qty}
                   </div>
                 </div>
@@ -595,7 +596,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Financials */}
-            <div className="space-y-2 pt-4 border-t border-border text-xs">
+            <div className="space-y-2 pt-3 sm:pt-4 border-t border-border text-xs">
               <div className="flex justify-between text-muted">
                 <span>Subtotal</span>
                 <span className="font-mono text-text">₹{subtotal}</span>
@@ -622,14 +623,14 @@ export default function CheckoutPage() {
 
               <div className="pt-3 border-t border-border flex justify-between items-baseline">
                 <span className="font-bold text-text">Total Amount</span>
-                <span className="text-2xl font-black text-text font-mono">₹{total}</span>
+                <span className="text-xl sm:text-2xl font-black text-text font-mono">₹{total}</span>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 rounded-xl bg-primary text-white hover:bg-primary-hover text-sm font-black uppercase tracking-wide shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3.5 sm:py-4 rounded-xl bg-primary text-white hover:bg-primary-hover text-xs sm:text-sm font-black uppercase tracking-wide shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <span>Placing Your Order...</span>
@@ -649,6 +650,28 @@ export default function CheckoutPage() {
               <div>Ships from TOLAND, Sheikhpura, Barbigha (Bihar).</div>
             </div>
           </div>
+        </div>
+
+        {/* Mobile Sticky Bottom Checkout Action Bar */}
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-border px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-lg flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-3xs text-muted uppercase tracking-wider block font-bold">Total Amount</span>
+            <span className="text-lg font-black text-slate-900 font-mono leading-tight">₹{total}</span>
+          </div>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wide shadow-md flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <span>Placing...</span>
+            ) : (
+              <>
+                <span>Confirm Order</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
         </div>
       </form>
     </div>

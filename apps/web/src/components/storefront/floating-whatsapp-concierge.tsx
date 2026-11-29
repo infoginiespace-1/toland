@@ -18,7 +18,7 @@ export function FloatingWhatsAppConcierge() {
   const [isOpen, setIsOpen] = useState(false);
   const [customMsg, setCustomMsg] = useState('');
 
-  if (pathname.startsWith('/admin')) {
+  if (pathname.startsWith('/admin') || pathname.startsWith('/checkout')) {
     return null;
   }
 
