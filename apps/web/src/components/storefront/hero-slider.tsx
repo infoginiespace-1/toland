@@ -84,7 +84,7 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
 
   return (
     <div
-      className="relative w-full aspect-[16/10] sm:aspect-[16/10] lg:aspect-[4/5] xl:aspect-[1/1] max-h-[320px] sm:max-h-none rounded-2xl overflow-hidden border border-border shadow-card bg-surface-alt group select-none"
+      className="relative w-full aspect-video sm:aspect-video lg:aspect-[16/9] rounded-2xl overflow-hidden border border-border shadow-card bg-surface-alt group select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >

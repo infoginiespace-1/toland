@@ -572,8 +572,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     key={product.id}
                     className="group rounded-2xl bg-surface-alt border border-border hover:border-primary/70 hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden shadow-2xs"
                   >
-                    {/* Visual Container */}
-                    <div className="relative aspect-[3/4] max-h-[220px] sm:max-h-none sm:aspect-4/5 bg-surface border-b border-border overflow-hidden">
+                    {/* Visual Container (Universal 1:1 Square Standard) */}
+                    <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
                       {discount > 0 && (
                         <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-3xs font-extrabold uppercase bg-danger text-white shadow-xs pointer-events-none">
                           {discount}% OFF
@@ -602,7 +602,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                           <img
                             src={getMediaUrl(product.images[0].path)}
                             alt={product.name}
-                            className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"
                           />
                         ) : (

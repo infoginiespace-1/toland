@@ -469,9 +469,9 @@ export function ProductDetailView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
         {/* Left: Product Imagery / Visual Showcase */}
         <div className="space-y-3 sm:space-y-4">
-          {/* Main Visual Display (Supports High-Res Images, GIFs, & Autoplay Videos) */}
+          {/* Main Visual Display (Universal 1:1 Square Studio Canvas) */}
           <div
-            className="relative aspect-[5/6] sm:aspect-[4/5] min-h-[440px] max-h-[520px] sm:max-h-[580px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
+            className="relative aspect-square max-h-[500px] sm:max-h-[560px] rounded-2xl sm:rounded-3xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
             onClick={toggleAutoPlay}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -566,7 +566,7 @@ export function ProductDetailView({
 
             {currentImage ? (
               isCurrentVideo ? (
-                <div className="relative w-full h-full flex items-center justify-center bg-[#EAEAEA] dark:bg-slate-900 overflow-hidden">
+                <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-slate-900 overflow-hidden">
                   {isCurrentLandscape && (
                     <video
                       src={currentImage}
@@ -591,12 +591,12 @@ export function ProductDetailView({
                     className={`relative z-10 w-full h-full ${
                       isCurrentLandscape
                         ? 'object-contain object-center'
-                        : 'object-cover object-top sm:object-center'
+                        : 'object-contain object-center'
                     }`}
                   />
                 </div>
               ) : (
-                <div className="relative w-full h-full flex items-center justify-center bg-[#EAEAEA] dark:bg-slate-900 overflow-hidden">
+                <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-slate-900 overflow-hidden">
                   {isCurrentLandscape && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -619,7 +619,7 @@ export function ProductDetailView({
                     className={`relative z-10 w-full h-full transition-all duration-300 ${
                       isCurrentLandscape
                         ? 'object-contain object-center p-1 sm:p-2'
-                        : 'object-cover object-top sm:object-center group-hover:scale-105 duration-500'
+                        : 'object-contain object-center group-hover:scale-105 duration-500'
                     }`}
                   />
                 </div>
@@ -711,7 +711,7 @@ export function ProductDetailView({
                       setIsPausedByUser(true);
                       setIsAutoPlaying(false);
                     }}
-                    className={`relative w-12 h-12 sm:w-auto sm:aspect-square shrink-0 rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${
+                    className={`relative w-14 h-14 sm:w-auto sm:aspect-square shrink-0 rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-all cursor-pointer bg-white ${
                       isActive
                         ? 'border-primary ring-2 ring-primary/20 shadow-sm scale-102'
                         : 'border-border hover:border-primary/50 opacity-70 hover:opacity-100'
@@ -721,7 +721,7 @@ export function ProductDetailView({
                     <img
                       src={getMediaUrl(img.path)}
                       alt={`${product.name} angle ${idx + 1}`}
-                      className="w-full h-full object-cover object-top sm:object-center"
+                      className="w-full h-full object-contain sm:object-cover object-center"
                     />
 
                     {/* Video Demo Badge Overlay */}

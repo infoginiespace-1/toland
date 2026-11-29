@@ -88,8 +88,35 @@ export function ImageUploadPicker({
       setError(null);
 
       let fileToUpload = file;
-      if (isFileImage && !isFileGif && (aspectRatio === 'portrait' || bucket === 'product-images')) {
-        fileToUpload = await normalizeImageToMaster(file, BRAND_STANDARD_WIDTH, BRAND_STANDARD_HEIGHT);
+      if (isFileImage && !isFileGif) {
+        if (bucket === 'banners' || aspectRatio === 'video') {
+          // Standard: 16:9 Landscape Banner (1920x1080)
+          fileToUpload = await normalizeImageToMaster(
+            file,
+            BANNER_STANDARD_WIDTH,
+            BANNER_STANDARD_HEIGHT,
+            'cover',
+            0.92
+          );
+        } else if (folder === 'categories' || (bucket as string) === 'categories') {
+          // Standard: 1:1 Square Category/Icon (500x500)
+          fileToUpload = await normalizeImageToMaster(
+            file,
+            CATEGORY_STANDARD_WIDTH,
+            CATEGORY_STANDARD_HEIGHT,
+            'contain',
+            0.92
+          );
+        } else if (aspectRatio === 'square' || bucket === 'product-images' || aspectRatio === 'portrait') {
+          // Standard: 1:1 Square Product Media Canvas (1000x1000)
+          fileToUpload = await normalizeImageToMaster(
+            file,
+            PRODUCT_STANDARD_WIDTH,
+            PRODUCT_STANDARD_HEIGHT,
+            'contain',
+            0.92
+          );
+        }
       }
 
       const sanitizedName = fileToUpload.name.replace(/[^a-zA-Z0-9.-]/g, '_');
@@ -347,13 +374,28 @@ function getUrlDimensions(url: string, isVideo = false): Promise<{ width: number
   });
 }
 
-// TOLAND Brand Standard Benchmark (Matching TOLAND MEN'S DENIM MID BLUE: 1000x1200, 5:6 Portrait)
-export const BRAND_STANDARD_WIDTH = 1000;
-export const BRAND_STANDARD_HEIGHT = 1200;
-export const BRAND_STANDARD_RATIO = 1000 / 1200; // 0.8333333333
+// TOLAND Universal Brand Standards
+export const PRODUCT_STANDARD_SIZE = 1000;
+export const PRODUCT_STANDARD_WIDTH = 1000;
+export const PRODUCT_STANDARD_HEIGHT = 1000; // 1:1 Square (High-Clarity 1000x1000px)
+export const PRODUCT_STANDARD_RATIO = 1.0;
+
+export const BANNER_STANDARD_WIDTH = 1920; // 16:9 Landscape Banner (1920x1080px)
+export const BANNER_STANDARD_HEIGHT = 1080;
+export const BANNER_STANDARD_RATIO = 16 / 9;
+
+export const CATEGORY_STANDARD_SIZE = 500; // 1:1 Square Category/Icon (500x500px)
+export const CATEGORY_STANDARD_WIDTH = 500;
+export const CATEGORY_STANDARD_HEIGHT = 500;
+export const CATEGORY_STANDARD_RATIO = 1.0;
+
+// Backward-compatibility alias
+export const BRAND_STANDARD_WIDTH = PRODUCT_STANDARD_WIDTH;
+export const BRAND_STANDARD_HEIGHT = PRODUCT_STANDARD_HEIGHT;
+export const BRAND_STANDARD_RATIO = PRODUCT_STANDARD_RATIO;
 
 // Helper: Clamp master dimensions while strictly preserving aspect ratio
-function clampMasterDimensions(width: number, height: number, maxDim = 1440) {
+function clampMasterDimensions(width: number, height: number, maxDim = 1920) {
   if (width <= maxDim && height <= maxDim) {
     return { width, height };
   }
@@ -366,14 +408,15 @@ function clampMasterDimensions(width: number, height: number, maxDim = 1440) {
   }
 }
 
-// Helper: Auto-adjust and normalize any image to TOLAND Brand Standard (1000x1200)
+// Helper: Auto-adjust and normalize any image to Brand Standards (Square or 16:9 Banner)
 async function normalizeImageToMaster(
   file: File,
-  targetWidth = BRAND_STANDARD_WIDTH,
-  targetHeight = BRAND_STANDARD_HEIGHT,
+  targetWidth = PRODUCT_STANDARD_WIDTH,
+  targetHeight = PRODUCT_STANDARD_HEIGHT,
+  fitMode: 'contain' | 'cover' = 'contain',
   quality = 0.92
 ): Promise<File> {
-  // If it's an animated GIF or SVG, do not flatten
+  // If it's an animated GIF or SVG, do not flatten (preserve animation/vector)
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
     return file;
   }
@@ -390,7 +433,7 @@ async function normalizeImageToMaster(
       const ctx = canvas.getContext('2d');
       if (!ctx) return resolve(file);
 
-      // Fill studio clean background
+      // Fill studio clean neutral background
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, targetWidth, targetHeight);
 
@@ -398,29 +441,29 @@ async function normalizeImageToMaster(
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
 
-      const targetRatio = targetWidth / targetHeight;
-      const imgRatio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+      const imgWidth = img.naturalWidth || targetWidth;
+      const imgHeight = img.naturalHeight || targetHeight;
 
       let drawWidth: number;
       let drawHeight: number;
       let offsetX: number;
       let offsetY: number;
 
-      if (imgRatio > targetRatio) {
-        // Source image is wider than 5:6 portrait (e.g. 16:9 landscape or wide):
-        // Match height to fill frame, center horizontally so standing model is centered with head and shoes fully visible!
-        drawHeight = targetHeight;
-        drawWidth = img.naturalWidth * (targetHeight / img.naturalHeight);
-        offsetX = -(drawWidth - targetWidth) / 2;
-        offsetY = 0;
+      if (fitMode === 'cover') {
+        // Cover mode: Fill frame completely with center crop (used for landscape banners)
+        const scale = Math.max(targetWidth / imgWidth, targetHeight / imgHeight);
+        drawWidth = imgWidth * scale;
+        drawHeight = imgHeight * scale;
+        offsetX = (targetWidth - drawWidth) / 2;
+        offsetY = (targetHeight - drawHeight) / 2;
       } else {
-        // Source image is taller than 5:6 portrait:
-        // Match width, anchor with head preservation (top 10% anchor instead of harsh center crop)
-        drawWidth = targetWidth;
-        drawHeight = img.naturalHeight * (targetWidth / img.naturalWidth);
-        offsetX = 0;
-        // Keep model's head/forehead visible with top-weighted positioning (10% headroom offset)
-        offsetY = Math.max(-(drawHeight - targetHeight), Math.min(0, -(drawHeight - targetHeight) * 0.1));
+        // Contain mode: Fit inside canvas without ANY cutoff, padded with neutral studio white!
+        // Perfect for fashion models: full head, body, jeans, and shoes 100% visible!
+        const scale = Math.min(targetWidth / imgWidth, targetHeight / imgHeight);
+        drawWidth = imgWidth * scale;
+        drawHeight = imgHeight * scale;
+        offsetX = (targetWidth - drawWidth) / 2;
+        offsetY = (targetHeight - drawHeight) / 2;
       }
 
       ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
@@ -497,12 +540,18 @@ export function MultiImageUploadPicker({
           continue;
         }
 
-        // Auto-normalize all image media directly to Brand Standard (1000x1200 Mid Blue Benchmark)
+        // Auto-normalize all image media directly to 1:1 Square Product Master Standard (1000x1000)
         if (isFileImage && !isFileGif) {
           setUploadStatus(
-            `Auto-adjusting #${newImages.length + 1} (${file.name}) to TOLAND Mid Blue Standard (${BRAND_STANDARD_WIDTH}×${BRAND_STANDARD_HEIGHT})...`
+            `Auto-adjusting #${newImages.length + 1} (${file.name}) to 1:1 Square Master Canvas (${PRODUCT_STANDARD_WIDTH}×${PRODUCT_STANDARD_HEIGHT}px)...`
           );
-          file = await normalizeImageToMaster(file, BRAND_STANDARD_WIDTH, BRAND_STANDARD_HEIGHT);
+          file = await normalizeImageToMaster(
+            file,
+            PRODUCT_STANDARD_WIDTH,
+            PRODUCT_STANDARD_HEIGHT,
+            'contain',
+            0.92
+          );
         }
 
         setUploadStatus(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);
@@ -574,7 +623,7 @@ export function MultiImageUploadPicker({
       <div className="flex items-center gap-2 text-3xs text-muted bg-[#F0F7F2] p-2.5 rounded-xl border border-[#CFE0D5]">
         <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
         <span>
-          <strong>Smart Master Frame:</strong> Pehli image/video (#1) master ratio aur resolution set karti hai. Uske baad upload hone wali sabhi photos automatically #1 ke ratio aur resolution me center-crop ho kar save hoti hain.
+          <strong>Universal 1:1 Square Studio Canvas (1000×1000px):</strong> Har photo automatically 1:1 square master canvas me neutral studio white background ke sath fit ho jati hai. Model ka sir (head) ya joote (shoes) kabhi cut nahi honge, aur storefront par sabhi products aur angles ek samaan square ratio me dikhenge.
         </span>
       </div>
 

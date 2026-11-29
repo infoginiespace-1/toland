@@ -201,8 +201,8 @@ export default async function HomePage() {
                   key={product.id}
                   className="group rounded-2xl bg-white border border-border hover:border-slate-300 hover:shadow-card-hover transition-all flex flex-col justify-between overflow-hidden shadow-2xs"
                 >
-                  {/* Image Visual Container */}
-                  <div className="relative aspect-[3/4] max-h-[220px] sm:max-h-none sm:aspect-4/5 bg-surface-alt border-b border-border overflow-hidden">
+                  {/* Image Visual Container (Universal 1:1 Square Standard) */}
+                  <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
                     {/* Badge */}
                     {discountPercent > 0 && (
                       <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase bg-danger text-white shadow-subtle pointer-events-none">
@@ -232,7 +232,7 @@ export default async function HomePage() {
                         <img
                           src={getMediaUrl(product.images[0].path)}
                           alt={product.name}
-                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-105 transition-transform duration-500"
                           loading="lazy"
                         />
                       ) : (
