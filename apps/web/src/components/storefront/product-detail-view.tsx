@@ -345,17 +345,17 @@ export function ProductDetailView({
       {/* Main Product Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
         {/* Left: Product Imagery / Visual Showcase */}
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           {/* Main Visual Display (Supports High-Res Images, GIFs, & Autoplay Videos) */}
-          <div className="relative aspect-4/5 rounded-3xl bg-surface border border-border shadow-md overflow-hidden group">
+          <div className="relative aspect-[4/5] max-h-[350px] sm:max-h-[540px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full">
             {discountPercent > 0 && (
-              <span className="absolute top-4 left-4 z-10 px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-danger text-white shadow-sm">
+              <span className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-3xs sm:text-xs font-extrabold uppercase bg-danger text-white shadow-sm">
                 {discountPercent}% OFF
               </span>
             )}
 
-            <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-surface/90 backdrop-blur-xs text-text border border-border">
+            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5 sm:gap-2">
+              <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-3xs sm:text-xs font-bold uppercase bg-surface/90 backdrop-blur-xs text-text border border-border">
                 {product.category?.name || 'Denim'}
               </span>
               <button
@@ -371,11 +371,11 @@ export function ProductDetailView({
                     category: product.category?.name,
                   })
                 }
-                className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-xs border border-border flex items-center justify-center text-text hover:text-rose-500 shadow-sm transition-transform active:scale-90 cursor-pointer"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 backdrop-blur-xs border border-border flex items-center justify-center text-text hover:text-rose-500 shadow-sm transition-transform active:scale-90 cursor-pointer"
                 aria-label="Save to Wishlist"
               >
                 <Heart
-                  className={`w-4 h-4 transition-colors ${
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
                     isInWishlist(product.id)
                       ? 'fill-rose-500 text-rose-500'
                       : 'text-slate-600'
@@ -398,7 +398,7 @@ export function ProductDetailView({
                     wash: selectedVariant?.wash,
                   })
                 }
-                className={`w-8 h-8 rounded-full border border-border flex items-center justify-center shadow-sm transition-transform active:scale-90 cursor-pointer ${
+                className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-border flex items-center justify-center shadow-sm transition-transform active:scale-90 cursor-pointer ${
                   isCompared(product.id)
                     ? 'bg-primary text-white border-primary'
                     : 'bg-white/95 backdrop-blur-xs text-text hover:text-primary'
@@ -406,7 +406,7 @@ export function ProductDetailView({
                 title={isCompared(product.id) ? 'Remove from Compare' : 'Add to Compare'}
                 aria-label="Compare Denim"
               >
-                <Scale className={`w-4 h-4 ${isCompared(product.id) ? 'text-white' : 'text-slate-600'}`} />
+                <Scale className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isCompared(product.id) ? 'text-white' : 'text-slate-600'}`} />
               </button>
             </div>
 
@@ -419,23 +419,23 @@ export function ProductDetailView({
                   muted
                   playsInline
                   controls
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-center"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={currentImage}
                   alt={product.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 />
               )
             ) : (
-              <div className="w-full h-full p-8 flex flex-col items-center justify-center text-center bg-gradient-to-br from-surface to-surface-alt">
-                <div className="w-32 h-32 rounded-3xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-4 shadow-inner">
-                  <Layers className="w-16 h-16" />
+              <div className="w-full h-full p-6 sm:p-8 flex flex-col items-center justify-center text-center bg-gradient-to-br from-surface to-surface-alt">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-3 sm:mb-4 shadow-inner">
+                  <Layers className="w-12 h-12 sm:w-16 sm:h-16" />
                 </div>
-                <h2 className="text-lg font-black text-text max-w-sm">{product.name}</h2>
-                <p className="text-xs text-muted mt-1">Authentic Sheikhpura In-House Wash</p>
+                <h2 className="text-base sm:text-lg font-black text-text max-w-sm">{product.name}</h2>
+                <p className="text-3xs sm:text-xs text-muted mt-1">Authentic Sheikhpura In-House Wash</p>
               </div>
             )}
           </div>
@@ -453,7 +453,7 @@ export function ProductDetailView({
                     key={img.id || idx}
                     type="button"
                     onClick={() => setActiveImageIndex(idx)}
-                    className={`relative w-16 h-16 sm:w-auto sm:aspect-square shrink-0 rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${
+                    className={`relative w-12 h-12 sm:w-auto sm:aspect-square shrink-0 rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${
                       isActive
                         ? 'border-primary ring-2 ring-primary/20 shadow-sm scale-102'
                         : 'border-border hover:border-primary/50 opacity-70 hover:opacity-100'
@@ -463,7 +463,7 @@ export function ProductDetailView({
                     <img
                       src={img.path}
                       alt={`${product.name} angle ${idx + 1}`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-center"
                     />
 
                     {/* Video Demo Badge Overlay */}

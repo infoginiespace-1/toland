@@ -84,7 +84,7 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
 
   return (
     <div
-      className="relative w-full aspect-[4/5] sm:aspect-[16/10] lg:aspect-[4/5] xl:aspect-[1/1] rounded-2xl overflow-hidden border border-border shadow-card bg-surface-alt group select-none"
+      className="relative w-full aspect-[16/10] sm:aspect-[16/10] lg:aspect-[4/5] xl:aspect-[1/1] max-h-[320px] sm:max-h-none rounded-2xl overflow-hidden border border-border shadow-card bg-surface-alt group select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -122,20 +122,20 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
             )}
 
             {/* Dark Gradient Overlay for Readability */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10 flex flex-col justify-end p-6 sm:p-8 text-white">
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10 flex flex-col justify-end p-4 sm:p-8 text-white">
               {/* Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-mono text-[10px] sm:text-xs font-semibold uppercase tracking-wider w-fit mb-3 border border-white/25">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-mono text-[9px] sm:text-xs font-semibold uppercase tracking-wider w-fit mb-2 sm:mb-3 border border-white/25">
                 <Sparkles className="w-3 h-3 text-emerald-400" />
                 <span>Sheikhpura 811101 · Direct Mill</span>
               </div>
 
               {/* Title & Subtitle */}
-              <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight max-w-md">
+              <h3 className="text-lg sm:text-2xl font-black tracking-tight leading-tight max-w-md line-clamp-2">
                 {slide.title}
               </h3>
 
               {slide.subtitle && (
-                <p className="text-xs sm:text-sm text-white/80 mt-1.5 max-w-sm line-clamp-2 leading-relaxed">
+                <p className="text-[11px] sm:text-sm text-white/80 mt-1 max-w-sm line-clamp-1 sm:line-clamp-2 leading-relaxed">
                   {slide.subtitle}
                 </p>
               )}

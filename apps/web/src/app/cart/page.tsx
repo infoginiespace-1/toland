@@ -127,12 +127,12 @@ export default function CartPage() {
               className="p-3.5 sm:p-5 rounded-2xl bg-surface-alt border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 shadow-2xs"
             >
               <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full sm:w-auto">
-                <div className="w-16 h-20 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
+                <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
                   {item.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                    <img src={item.image} alt={item.name} className="w-full h-full object-cover object-top" />
                   ) : (
-                    <Layers className="w-8 h-8" />
+                    <Layers className="w-6 h-6 sm:w-8 sm:h-8" />
                   )}
                 </div>
 
