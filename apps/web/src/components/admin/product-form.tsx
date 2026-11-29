@@ -60,7 +60,13 @@ export function ProductForm({
   // Form State
   const [name, setName] = useState(initialData?.name || '');
   const [slug, setSlug] = useState(initialData?.slug || '');
-  const [description, setDescription] = useState(initialData?.description || '');
+  const isAutoSlideInitial = initialData?.auto_slide !== undefined
+    ? Boolean(initialData.auto_slide)
+    : !(initialData?.description || '').includes('[DISABLE_AUTO_SLIDE]');
+  const [autoSlide, setAutoSlide] = useState(isAutoSlideInitial);
+  const [description, setDescription] = useState(
+    (initialData?.description || '').replace(/\[DISABLE_AUTO_SLIDE\]/g, '').trim()
+  );
   const [categoryId, setCategoryId] = useState(initialData?.category_id || (categories[0]?.id || ''));
   const [basePrice, setBasePrice] = useState(initialData?.base_price?.toString() || '');
   const [mrp, setMrp] = useState(initialData?.mrp?.toString() || '');
@@ -209,11 +215,16 @@ export function ProductForm({
     try {
       setLoading(true);
 
+      let finalDescription = description.trim();
+      if (!autoSlide) {
+        finalDescription = `${finalDescription}\n\n[DISABLE_AUTO_SLIDE]`.trim();
+      }
+
       const payload = {
         id: initialData?.id,
         name,
         slug,
-        description,
+        description: finalDescription,
         category_id: categoryId || null,
         base_price: Number(basePrice),
         mrp: mrp ? Number(mrp) : Number(basePrice),
@@ -221,6 +232,7 @@ export function ProductForm({
         hsn_code: hsnCode,
         is_active: isActive,
         is_featured: isFeatured,
+        auto_slide: autoSlide,
         meta_title: metaTitle,
         meta_description: metaDescription,
         images,
@@ -724,6 +736,32 @@ export function ProductForm({
                   type="checkbox"
                   checked={isFeatured}
                   onChange={(e) => setIsFeatured(e.target.checked)}
+                  className="w-4 h-4 text-primary rounded focus:ring-primary accent-primary"
+                />
+              </label>
+
+              <label className="flex items-center justify-between p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] cursor-pointer">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-text block">Auto-Slide Images (PDP)</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                        autoSlide ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {autoSlide ? 'Active' : 'Disabled'}
+                    </span>
+                  </div>
+                  <span className="text-3xs text-muted">
+                    {autoSlide
+                      ? 'Images auto-cycle every 3.8s on customer storefront (pauses on tap/click)'
+                      : 'Disabled — images only change on manual customer swipe or thumbnail click'}
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoSlide}
+                  onChange={(e) => setAutoSlide(e.target.checked)}
                   className="w-4 h-4 text-primary rounded focus:ring-primary accent-primary"
                 />
               </label>

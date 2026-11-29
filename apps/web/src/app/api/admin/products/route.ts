@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
       hsn_code = '620342',
       is_active = true,
       is_featured = false,
+      auto_slide = true,
       meta_title,
       meta_description,
       variants = [],
@@ -95,23 +96,44 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Insert product
-    const { data: product, error: productError } = (await (supabase.from('products') as any)
-      .insert({
-        name,
-        slug,
-        description: description || null,
-        category_id: category_id || null,
-        base_price: Number(base_price),
-        mrp: mrp ? Number(mrp) : Number(base_price),
-        gst_percent: Number(gst_percent),
-        hsn_code: hsn_code || '620342',
-        is_active: Boolean(is_active),
-        is_featured: Boolean(is_featured),
-        meta_title: meta_title || null,
-        meta_description: meta_description || null,
-      })
+    const insertPayload: any = {
+      name,
+      slug,
+      description: description || null,
+      category_id: category_id || null,
+      base_price: Number(base_price),
+      mrp: mrp ? Number(mrp) : Number(base_price),
+      gst_percent: Number(gst_percent),
+      hsn_code: hsn_code || '620342',
+      is_active: Boolean(is_active),
+      is_featured: Boolean(is_featured),
+      meta_title: meta_title || null,
+      meta_description: meta_description || null,
+    };
+    if (auto_slide !== undefined) {
+      insertPayload.auto_slide = Boolean(auto_slide);
+    }
+
+    let product: any;
+    let productError: any;
+
+    const { data: res1, error: err1 } = (await (supabase.from('products') as any)
+      .insert(insertPayload)
       .select('*')
       .single()) as any;
+
+    if (err1 && (err1.code === 'PGRST204' || err1.message?.includes('auto_slide'))) {
+      delete insertPayload.auto_slide;
+      const { data: res2, error: err2 } = (await (supabase.from('products') as any)
+        .insert(insertPayload)
+        .select('*')
+        .single()) as any;
+      product = res2;
+      productError = err2;
+    } else {
+      product = res1;
+      productError = err1;
+    }
 
     if (productError || !product) {
       throw productError || new Error('Failed to create product');
@@ -190,6 +212,7 @@ export async function PUT(request: NextRequest) {
       hsn_code,
       is_active,
       is_featured,
+      auto_slide,
       meta_title,
       meta_description,
       variants,
@@ -231,25 +254,47 @@ export async function PUT(request: NextRequest) {
     }
 
     // 1. Update product base record
-    const { data: updatedProduct, error: updateError } = (await (supabase.from('products') as any)
-      .update({
-        name,
-        slug,
-        description: description || null,
-        category_id: category_id || null,
-        base_price: Number(base_price),
-        mrp: mrp ? Number(mrp) : Number(base_price),
-        gst_percent: Number(gst_percent),
-        hsn_code: hsn_code || '620342',
-        is_active: Boolean(is_active),
-        is_featured: Boolean(is_featured),
-        meta_title: meta_title || null,
-        meta_description: meta_description || null,
-        updated_at: new Date().toISOString(),
-      })
+    const updatePayload: any = {
+      name,
+      slug,
+      description: description || null,
+      category_id: category_id || null,
+      base_price: Number(base_price),
+      mrp: mrp ? Number(mrp) : Number(base_price),
+      gst_percent: Number(gst_percent),
+      hsn_code: hsn_code || '620342',
+      is_active: Boolean(is_active),
+      is_featured: Boolean(is_featured),
+      meta_title: meta_title || null,
+      meta_description: meta_description || null,
+      updated_at: new Date().toISOString(),
+    };
+    if (auto_slide !== undefined) {
+      updatePayload.auto_slide = Boolean(auto_slide);
+    }
+
+    let updatedProduct: any;
+    let updateError: any;
+
+    const { data: uRes1, error: uErr1 } = (await (supabase.from('products') as any)
+      .update(updatePayload)
       .eq('id', id)
       .select('*')
       .single()) as any;
+
+    if (uErr1 && (uErr1.code === 'PGRST204' || uErr1.message?.includes('auto_slide'))) {
+      delete updatePayload.auto_slide;
+      const { data: uRes2, error: uErr2 } = (await (supabase.from('products') as any)
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single()) as any;
+      updatedProduct = uRes2;
+      updateError = uErr2;
+    } else {
+      updatedProduct = uRes1;
+      updateError = uErr1;
+    }
 
     if (updateError) {
       throw updateError;

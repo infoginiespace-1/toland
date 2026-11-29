@@ -19,10 +19,12 @@ import {
   ShieldCheck,
   Layers,
   ChevronRight,
+  ChevronLeft,
   X,
   Share2,
   Star,
   Play,
+  Pause,
   MessageSquare,
   Sparkles,
   Loader2,
@@ -52,6 +54,19 @@ export function ProductDetailView({
   const { addToCompare, isCompared } = useCompare();
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  // Auto-Slide & Touch Gesture Controls
+  const isAutoSlideAllowed =
+    product?.auto_slide !== undefined && product?.auto_slide !== null
+      ? Boolean(product.auto_slide)
+      : !(product?.description || '').includes('[DISABLE_AUTO_SLIDE]');
+
+  const [isAutoPlaying, setIsAutoPlaying] = useState(isAutoSlideAllowed);
+  const [isPausedByUser, setIsPausedByUser] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     variants[0]?.id || ''
   );
@@ -228,6 +243,88 @@ export function ProductDetailView({
 
   const isCurrentVideo = isVideoUrl(currentImage, currentImgObj?.media_type);
 
+  // Clean description string to remove internal tag
+  const displayDescription = (product?.description || '')
+    .replace(/\[DISABLE_AUTO_SLIDE\]/g, '')
+    .trim();
+
+  // Auto-Slide Timer: advances every 3.8s when allowed & active
+  useEffect(() => {
+    if (
+      !images ||
+      images.length <= 1 ||
+      !isAutoSlideAllowed ||
+      !isAutoPlaying ||
+      isPausedByUser ||
+      isHovered ||
+      isCurrentVideo
+    ) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      setActiveImageIndex((prev) => (prev + 1) % images.length);
+    }, 3800);
+
+    return () => clearInterval(interval);
+  }, [images, isAutoSlideAllowed, isAutoPlaying, isPausedByUser, isHovered, isCurrentVideo]);
+
+  const toggleAutoPlay = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!isAutoSlideAllowed || images.length <= 1) return;
+    if (isPausedByUser) {
+      setIsPausedByUser(false);
+      setIsAutoPlaying(true);
+    } else {
+      setIsPausedByUser(true);
+      setIsAutoPlaying(false);
+    }
+  };
+
+  const handlePrevImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!images || images.length <= 1) return;
+    setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length);
+    setIsPausedByUser(true);
+    setIsAutoPlaying(false);
+  };
+
+  const handleNextImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!images || images.length <= 1) return;
+    setActiveImageIndex((prev) => (prev + 1) % images.length);
+    setIsPausedByUser(true);
+    setIsAutoPlaying(false);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
+
+    // Detect horizontal swipe (> 35px & horizontal > vertical)
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 35) {
+      if (deltaX < 0) {
+        // Swiped Left -> Next Image
+        setActiveImageIndex((prev) => (prev + 1) % images.length);
+        setIsPausedByUser(true);
+        setIsAutoPlaying(false);
+      } else {
+        // Swiped Right -> Previous Image
+        setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length);
+        setIsPausedByUser(true);
+        setIsAutoPlaying(false);
+      }
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
+  };
+
   const handleAddToCart = () => {
     if (!selectedVariant) return;
     addToCart(
@@ -348,7 +445,14 @@ export function ProductDetailView({
         {/* Left: Product Imagery / Visual Showcase */}
         <div className="space-y-3 sm:space-y-4">
           {/* Main Visual Display (Supports High-Res Images, GIFs, & Autoplay Videos) */}
-          <div className="relative aspect-[4/5] max-h-[350px] sm:max-h-[540px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full">
+          <div
+            className="relative aspect-[4/5] max-h-[350px] sm:max-h-[540px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
+            onClick={toggleAutoPlay}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
             {discountPercent > 0 && (
               <span className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-3xs sm:text-xs font-extrabold uppercase bg-danger text-white shadow-sm">
                 {discountPercent}% OFF
@@ -361,7 +465,8 @@ export function ProductDetailView({
               </span>
               <button
                 type="button"
-                onClick={() =>
+                onClick={(e) => {
+                  e.stopPropagation();
                   toggleWishlist({
                     productId: product.id,
                     name: product.name,
@@ -370,8 +475,8 @@ export function ProductDetailView({
                     mrp: product.mrp,
                     image: currentImage,
                     category: product.category?.name,
-                  })
-                }
+                  });
+                }}
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 backdrop-blur-xs border border-border flex items-center justify-center text-text hover:text-rose-500 shadow-sm transition-transform active:scale-90 cursor-pointer"
                 aria-label="Save to Wishlist"
               >
@@ -386,7 +491,8 @@ export function ProductDetailView({
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={(e) => {
+                  e.stopPropagation();
                   addToCompare({
                     id: product.id,
                     name: product.name,
@@ -397,8 +503,8 @@ export function ProductDetailView({
                     category: product.category?.name,
                     fit: selectedVariant?.fit,
                     wash: selectedVariant?.wash,
-                  })
-                }
+                  });
+                }}
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-border flex items-center justify-center shadow-sm transition-transform active:scale-90 cursor-pointer ${
                   isCompared(product.id)
                     ? 'bg-primary text-white border-primary'
@@ -410,6 +516,28 @@ export function ProductDetailView({
                 <Scale className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isCompared(product.id) ? 'text-white' : 'text-slate-600'}`} />
               </button>
             </div>
+
+            {/* Left & Right Chevron Navigation Controls (Visible on hover & mobile) */}
+            {images && images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrevImage}
+                  className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-text border border-border shadow-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 sm:group-hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer"
+                  aria-label="Previous Image"
+                >
+                  <ChevronLeft className="w-4 h-4 text-slate-800" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextImage}
+                  className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-text border border-border shadow-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 sm:group-hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer"
+                  aria-label="Next Image"
+                >
+                  <ChevronRight className="w-4 h-4 text-slate-800" />
+                </button>
+              </>
+            )}
 
             {currentImage ? (
               isCurrentVideo ? (
@@ -439,6 +567,61 @@ export function ProductDetailView({
                 <p className="text-3xs sm:text-xs text-muted mt-1">Authentic Sheikhpura In-House Wash</p>
               </div>
             )}
+
+            {/* Bottom Controls Bar: Dots + Slide Count + Auto-Slide Status Badge */}
+            {images && images.length > 1 && (
+              <div className="absolute bottom-3 inset-x-3 sm:inset-x-4 z-20 flex items-center justify-between pointer-events-none">
+                {/* Dots & Counter Indicator */}
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs shadow-sm pointer-events-auto">
+                  {images.map((_, dotIdx) => (
+                    <button
+                      key={dotIdx}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImageIndex(dotIdx);
+                        setIsPausedByUser(true);
+                        setIsAutoPlaying(false);
+                      }}
+                      className={`transition-all rounded-full ${
+                        dotIdx === activeImageIndex
+                          ? 'w-4 h-1.5 bg-white'
+                          : 'w-1.5 h-1.5 bg-white/50 hover:bg-white/80'
+                      }`}
+                      aria-label={`Go to image ${dotIdx + 1}`}
+                    />
+                  ))}
+                  <span className="text-[10px] text-white font-mono font-bold ml-1">
+                    {activeImageIndex + 1}/{images.length}
+                  </span>
+                </div>
+
+                {/* Auto-Slide Status Toggle Badge */}
+                {isAutoSlideAllowed && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleAutoPlay(e);
+                    }}
+                    className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs border border-border text-text shadow-sm hover:bg-white active:scale-95 transition-all cursor-pointer text-3xs font-bold"
+                    title={isPausedByUser ? 'Click to resume auto-slide' : 'Click to pause auto-slide'}
+                  >
+                    {isPausedByUser ? (
+                      <>
+                        <Play className="w-2.5 h-2.5 fill-current text-primary" />
+                        <span>Resume</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-2.5 h-2.5 fill-current text-emerald-600 animate-pulse" />
+                        <span className="text-emerald-700 font-extrabold">Auto (Tap to Pause)</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Interactive Thumbnails Gallery */}
@@ -453,7 +636,11 @@ export function ProductDetailView({
                   <button
                     key={img.id || idx}
                     type="button"
-                    onClick={() => setActiveImageIndex(idx)}
+                    onClick={() => {
+                      setActiveImageIndex(idx);
+                      setIsPausedByUser(true);
+                      setIsAutoPlaying(false);
+                    }}
                     className={`relative w-12 h-12 sm:w-auto sm:aspect-square shrink-0 rounded-xl sm:rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${
                       isActive
                         ? 'border-primary ring-2 ring-primary/20 shadow-sm scale-102'
@@ -519,7 +706,7 @@ export function ProductDetailView({
             </a>
 
             <p className="text-xs sm:text-sm text-muted leading-relaxed pt-1">
-              {product.description}
+              {displayDescription}
             </p>
 
             {/* Live Social Proof & Scarcity Badges */}
