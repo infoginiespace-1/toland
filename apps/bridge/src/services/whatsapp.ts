@@ -501,6 +501,17 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
                 }),
               ]
             );
+          } else {
+            // Queue auto-reply so queueWorker dispatches as soon as socket connects
+            await query(
+              `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, metadata, created_at)
+               VALUES ('outbound', $1, $2, 2, NULL, 'queued', $3::jsonb, NOW())`,
+              [
+                senderPhone,
+                resolvedBody,
+                JSON.stringify({ auto_reply_rule: rule.keyword }),
+              ]
+            );
           }
           break;
         }
@@ -538,9 +549,9 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           if (crmRes.rows[0]?.name) buyerName = crmRes.rows[0].name;
 
           const orderRes = await query(
-            `SELECT order_no, status, total, payment_method, city, notes 
+            `SELECT order_no, status, total, payment_method, address_snapshot->>'city' as city, notes 
              FROM public.orders 
-             WHERE phone LIKE $1 
+             WHERE address_snapshot->>'phone' LIKE $1 
              ORDER BY created_at DESC 
              LIMIT 1`,
             [`%${last10}`]
@@ -648,6 +659,16 @@ Instructions:
           ]
         );
         console.log(`[Baileys AutoReply] Gemini AI auto-reply sent to ${senderPhone}`);
+      } else {
+        await query(
+          `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, metadata, created_at)
+           VALUES ('outbound', $1, $2, 2, NULL, 'queued', $3::jsonb, NOW())`,
+          [
+            senderPhone,
+            aiReplyText,
+            JSON.stringify({ auto_reply_type: 'gemini_ai_fallback', inbound_message: text }),
+          ]
+        );
       }
     } catch (err) {
       console.error('[Baileys] Error in processGeminiAiAutoReply:', err);
