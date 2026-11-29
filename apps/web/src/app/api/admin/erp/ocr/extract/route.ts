@@ -59,11 +59,12 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(arrayBuffer);
     const base64Data = buffer.toString('base64');
 
-    const geminiKey =
+    const geminiKey = (
+      request.headers.get('x-gemini-key') ||
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||
-      request.headers.get('x-gemini-key') ||
-      '';
+      ''
+    ).trim();
 
     if (geminiKey) {
       try {
