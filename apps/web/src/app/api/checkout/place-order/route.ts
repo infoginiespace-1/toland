@@ -250,7 +250,7 @@ export async function POST(request: Request) {
       phone: formattedPhone,
       body: waBody,
       priority: isCod ? 1 : 2,
-      template_key: isCod ? 'cod_verification' : 'order_confirmed',
+      template_key: isCod ? null : 'order_confirmed',
       status: 'queued',
       metadata: {
         order_no: createdOrderNo,

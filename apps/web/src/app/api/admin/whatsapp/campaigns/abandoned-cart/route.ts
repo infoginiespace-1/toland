@@ -41,12 +41,13 @@ export async function POST(request: NextRequest) {
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: alreadySent } = await adminDb
       .from('wa_messages')
-      .select('phone')
-      .eq('template_key', 'abandoned_cart_recovery')
+      .select('phone, metadata')
       .gte('created_at', yesterday);
 
     const sentSet = new Set(
-      (alreadySent || []).map((m: any) => String(m.phone || '').replace(/\D/g, '').slice(-10))
+      (alreadySent || [])
+        .filter((m: any) => m.metadata?.campaign_type === 'abandoned_cart_recovery')
+        .map((m: any) => String(m.phone || '').replace(/\D/g, '').slice(-10))
     );
 
     const queuedRecipients: string[] = [];
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
         body: recoveryMessage,
         priority: 2,
         status: 'queued',
-        template_key: 'abandoned_cart_recovery',
+        template_key: null,
         metadata: {
           campaign_type: 'abandoned_cart_recovery',
           customer_id: c.id,

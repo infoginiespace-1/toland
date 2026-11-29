@@ -124,33 +124,40 @@ Instructions:
         `• Wholesale inquiries (50+ pcs): https://toland-web.vercel.app/b2b`;
     }
 
-    // 3. Queue outbound WhatsApp message
-    const { data: queuedMsg, error: insertErr } = await (supabase.from('wa_messages') as any)
-      .insert({
-        direction: 'outbound',
-        phone: normalizedPhone,
-        body: aiReplyText,
-        priority: 1,
-        status: 'queued',
-        template_key: 'ai_smart_reply',
-        metadata: {
-          inbound_query: message,
-          has_order_context: Boolean(latestOrder),
-          order_no: latestOrder?.order_no || null,
-        },
-      })
-      .select('*')
-      .single();
+    // 3. If auto_send is requested (e.g. from an automated webhook rule), queue the message
+    const { auto_send = false } = body;
+    let messageId: string | null = null;
 
-    if (insertErr) throw insertErr;
+    if (auto_send) {
+      const { data: queuedMsg, error: insertErr } = await (supabase.from('wa_messages') as any)
+        .insert({
+          direction: 'outbound',
+          phone: normalizedPhone,
+          body: aiReplyText,
+          priority: 1,
+          status: 'queued',
+          template_key: null,
+          metadata: {
+            inbound_query: message,
+            has_order_context: Boolean(latestOrder),
+            order_no: latestOrder?.order_no || null,
+            ai_generated: true,
+          },
+        })
+        .select('id')
+        .single();
 
-    // Wake bridge worker to deliver reply immediately
-    await triggerBridgeEndpoint('/trigger-queue');
+      if (insertErr) throw insertErr;
+      messageId = queuedMsg?.id || null;
+
+      // Wake bridge worker to deliver reply immediately
+      await triggerBridgeEndpoint('/trigger-queue');
+    }
 
     return NextResponse.json({
       success: true,
       reply: aiReplyText,
-      message_id: queuedMsg.id,
+      message_id: messageId,
     });
   } catch (err: any) {
     console.error('[AI WhatsApp Auto-Reply Route Error]:', err);
