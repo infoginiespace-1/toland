@@ -230,6 +230,26 @@ export function ProductDetailView({
   const currentImgObj = images[activeImageIndex] || images[0];
   const currentImage = currentImgObj?.path ? getMediaUrl(currentImgObj.path) : '';
 
+  // Adaptive Studio Backdrop: Track aspect ratio (wide landscape vs portrait) to prevent cropping on 16:9 GIFs/videos
+  const [landscapeMap, setLandscapeMap] = useState<Record<string, boolean>>({});
+  const isCurrentLandscape = Boolean(currentImage && landscapeMap[currentImage]);
+
+  useEffect(() => {
+    if (!images || images.length === 0) return;
+    images.forEach((imgObj: any) => {
+      const url = getMediaUrl(imgObj.path);
+      if (!url) return;
+      const testImg = new Image();
+      testImg.onload = () => {
+        if (testImg.naturalWidth && testImg.naturalHeight) {
+          const isLand = testImg.naturalWidth / testImg.naturalHeight > 1.05;
+          setLandscapeMap((prev) => ({ ...prev, [url]: isLand }));
+        }
+      };
+      testImg.src = url;
+    });
+  }, [images]);
+
   const isVideoUrl = (path: string, mediaType?: string) => {
     if (mediaType === 'video') return true;
     const lower = (path || '').toLowerCase();
@@ -541,22 +561,63 @@ export function ProductDetailView({
 
             {currentImage ? (
               isCurrentVideo ? (
-                <video
-                  src={currentImage}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  controls
-                  className="w-full h-full object-cover object-top sm:object-center"
-                />
+                <div className="relative w-full h-full flex items-center justify-center bg-[#EAEAEA] dark:bg-slate-900 overflow-hidden">
+                  {isCurrentLandscape && (
+                    <video
+                      src={currentImage}
+                      muted
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 scale-125 pointer-events-none"
+                    />
+                  )}
+                  <video
+                    src={currentImage}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    controls
+                    onLoadedMetadata={(e) => {
+                      const { videoWidth, videoHeight } = e.currentTarget;
+                      if (videoWidth && videoHeight && videoWidth / videoHeight > 1.05) {
+                        setLandscapeMap((prev) => ({ ...prev, [currentImage]: true }));
+                      }
+                    }}
+                    className={`relative z-10 w-full h-full ${
+                      isCurrentLandscape
+                        ? 'object-contain object-center'
+                        : 'object-cover object-top sm:object-center'
+                    }`}
+                  />
+                </div>
               ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={currentImage}
-                  alt={product.name}
-                  className="w-full h-full object-cover object-top sm:object-center group-hover:scale-105 transition-transform duration-500"
-                />
+                <div className="relative w-full h-full flex items-center justify-center bg-[#EAEAEA] dark:bg-slate-900 overflow-hidden">
+                  {isCurrentLandscape && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={currentImage}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 scale-125 pointer-events-none select-none"
+                    />
+                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentImage}
+                    alt={product.name}
+                    onLoad={(e) => {
+                      const { naturalWidth, naturalHeight } = e.currentTarget;
+                      if (naturalWidth && naturalHeight && naturalWidth / naturalHeight > 1.05) {
+                        setLandscapeMap((prev) => ({ ...prev, [currentImage]: true }));
+                      }
+                    }}
+                    className={`relative z-10 w-full h-full transition-all duration-300 ${
+                      isCurrentLandscape
+                        ? 'object-contain object-center p-1 sm:p-2'
+                        : 'object-cover object-top sm:object-center group-hover:scale-105 duration-500'
+                    }`}
+                  />
+                </div>
               )
             ) : (
               <div className="w-full h-full p-6 sm:p-8 flex flex-col items-center justify-center text-center bg-gradient-to-br from-surface to-surface-alt">
