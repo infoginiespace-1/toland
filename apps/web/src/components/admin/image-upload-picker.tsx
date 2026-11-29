@@ -87,15 +87,20 @@ export function ImageUploadPicker({
       setUploading(true);
       setError(null);
 
-      const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      let fileToUpload = file;
+      if (isFileImage && !isFileGif && (aspectRatio === 'portrait' || bucket === 'product-images')) {
+        fileToUpload = await normalizeImageToMaster(file, BRAND_STANDARD_WIDTH, BRAND_STANDARD_HEIGHT);
+      }
+
+      const sanitizedName = fileToUpload.name.replace(/[^a-zA-Z0-9.-]/g, '_');
       const filePath = `${folder}/${Date.now()}-${sanitizedName}`;
 
       const { data, error: uploadError } = await supabase.storage
         .from(bucket)
-        .upload(filePath, file, {
+        .upload(filePath, fileToUpload, {
           cacheControl: '3600',
           upsert: true,
-          contentType: file.type,
+          contentType: fileToUpload.type,
         });
 
       if (uploadError) {
@@ -342,6 +347,11 @@ function getUrlDimensions(url: string, isVideo = false): Promise<{ width: number
   });
 }
 
+// TOLAND Brand Standard Benchmark (Matching TOLAND MEN'S DENIM MID BLUE: 1000x1200, 5:6 Portrait)
+export const BRAND_STANDARD_WIDTH = 1000;
+export const BRAND_STANDARD_HEIGHT = 1200;
+export const BRAND_STANDARD_RATIO = 1000 / 1200; // 0.8333333333
+
 // Helper: Clamp master dimensions while strictly preserving aspect ratio
 function clampMasterDimensions(width: number, height: number, maxDim = 1440) {
   if (width <= maxDim && height <= maxDim) {
@@ -356,11 +366,11 @@ function clampMasterDimensions(width: number, height: number, maxDim = 1440) {
   }
 }
 
-// Helper: Auto-adjust (smart center-crop & resize) any image to match master dimensions exactly
+// Helper: Auto-adjust and normalize any image to TOLAND Brand Standard (1000x1200)
 async function normalizeImageToMaster(
   file: File,
-  targetWidth: number,
-  targetHeight: number,
+  targetWidth = BRAND_STANDARD_WIDTH,
+  targetHeight = BRAND_STANDARD_HEIGHT,
   quality = 0.92
 ): Promise<File> {
   // If it's an animated GIF or SVG, do not flatten
@@ -380,6 +390,10 @@ async function normalizeImageToMaster(
       const ctx = canvas.getContext('2d');
       if (!ctx) return resolve(file);
 
+      // Fill studio clean background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+
       // High-quality bicubic smoothing
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -393,17 +407,20 @@ async function normalizeImageToMaster(
       let offsetY: number;
 
       if (imgRatio > targetRatio) {
-        // Source image is wider than target master: match height, crop equal parts left/right
+        // Source image is wider than 5:6 portrait (e.g. 16:9 landscape or wide):
+        // Match height to fill frame, center horizontally so standing model is centered with head and shoes fully visible!
         drawHeight = targetHeight;
         drawWidth = img.naturalWidth * (targetHeight / img.naturalHeight);
         offsetX = -(drawWidth - targetWidth) / 2;
         offsetY = 0;
       } else {
-        // Source image is taller than target master: match width, crop equal parts top/bottom
+        // Source image is taller than 5:6 portrait:
+        // Match width, anchor with head preservation (top 10% anchor instead of harsh center crop)
         drawWidth = targetWidth;
         drawHeight = img.naturalHeight * (targetWidth / img.naturalWidth);
         offsetX = 0;
-        offsetY = -(drawHeight - targetHeight) / 2;
+        // Keep model's head/forehead visible with top-weighted positioning (10% headroom offset)
+        offsetY = Math.max(-(drawHeight - targetHeight), Math.min(0, -(drawHeight - targetHeight) * 0.1));
       }
 
       ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
@@ -463,28 +480,7 @@ export function MultiImageUploadPicker({
     try {
       setUploading(true);
       setError(null);
-      setUploadStatus('Analyzing master dimensions...');
       const newImages = [...images];
-
-      // Determine master dimensions from existing first image if already present
-      let masterWidth = 1080;
-      let masterHeight = 1350;
-      let hasMaster = false;
-
-      if (newImages.length > 0) {
-        try {
-          const firstPath = newImages[0].path;
-          const firstUrl = getMediaUrl(firstPath);
-          const firstIsVideo = isVideo(firstPath) || newImages[0].media_type === 'video';
-          const dims = await getUrlDimensions(firstUrl, firstIsVideo);
-          const clamped = clampMasterDimensions(dims.width, dims.height);
-          masterWidth = clamped.width;
-          masterHeight = clamped.height;
-          hasMaster = true;
-        } catch (e) {
-          console.warn('[Master Dimension Resolution Warning]:', e);
-        }
-      }
 
       for (let i = 0; i < files.length; i++) {
         if (newImages.length >= maxImages) break;
@@ -501,27 +497,12 @@ export function MultiImageUploadPicker({
           continue;
         }
 
-        // If this is the FIRST media of the product: Establish it as the Master Benchmark
-        if (!hasMaster) {
-          setUploadStatus(`Setting Master Frame from File #1 (${file.name})...`);
-          const dims = await getMediaDimensions(file);
-          const clamped = clampMasterDimensions(dims.width, dims.height);
-          masterWidth = clamped.width;
-          masterHeight = clamped.height;
-          hasMaster = true;
-
-          // If File #1 is a large image, optimize to clamped master dimensions
-          if (isFileImage && !isFileGif) {
-            file = await normalizeImageToMaster(file, masterWidth, masterHeight);
-          }
-        } else {
-          // Subsequent media: Automatically adjust (center-crop & scale) to match Master Frame!
-          if (isFileImage && !isFileGif) {
-            setUploadStatus(
-              `Auto-adjusting #${newImages.length + 1} (${file.name}) to match Master #${1} (${masterWidth}×${masterHeight})...`
-            );
-            file = await normalizeImageToMaster(file, masterWidth, masterHeight);
-          }
+        // Auto-normalize all image media directly to Brand Standard (1000x1200 Mid Blue Benchmark)
+        if (isFileImage && !isFileGif) {
+          setUploadStatus(
+            `Auto-adjusting #${newImages.length + 1} (${file.name}) to TOLAND Mid Blue Standard (${BRAND_STANDARD_WIDTH}×${BRAND_STANDARD_HEIGHT})...`
+          );
+          file = await normalizeImageToMaster(file, BRAND_STANDARD_WIDTH, BRAND_STANDARD_HEIGHT);
         }
 
         setUploadStatus(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);

@@ -446,7 +446,7 @@ export function ProductDetailView({
         <div className="space-y-3 sm:space-y-4">
           {/* Main Visual Display (Supports High-Res Images, GIFs, & Autoplay Videos) */}
           <div
-            className="relative aspect-[4/5] max-h-[350px] sm:max-h-[540px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
+            className="relative aspect-[5/6] sm:aspect-[4/5] min-h-[440px] max-h-[520px] sm:max-h-[580px] rounded-2xl sm:rounded-3xl bg-surface border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
             onClick={toggleAutoPlay}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -548,14 +548,14 @@ export function ProductDetailView({
                   muted
                   playsInline
                   controls
-                  className="w-full h-full object-cover object-center"
+                  className="w-full h-full object-cover object-top sm:object-center"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={currentImage}
                   alt={product.name}
-                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover object-top sm:object-center group-hover:scale-105 transition-transform duration-500"
                 />
               )
             ) : (
@@ -651,7 +651,7 @@ export function ProductDetailView({
                     <img
                       src={getMediaUrl(img.path)}
                       alt={`${product.name} angle ${idx + 1}`}
-                      className="w-full h-full object-cover object-center"
+                      className="w-full h-full object-cover object-top sm:object-center"
                     />
 
                     {/* Video Demo Badge Overlay */}
