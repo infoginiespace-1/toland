@@ -423,19 +423,24 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
         const keyword = (rule.keyword || '').trim();
         if (!keyword) continue;
 
+        // Support comma-separated synonyms (e.g. "HI , HELLO , HYE , GOOD MORNING")
+        const tokens = keyword
+          .split(',')
+          .map((k: string) => k.trim().toLowerCase())
+          .filter(Boolean);
+
         let matches = false;
         if (rule.match_type === 'exact') {
-          matches = normalizedText === keyword.toLowerCase();
+          matches = tokens.some((token: string) => normalizedText === token);
         } else if (rule.match_type === 'regex') {
           try {
-            const re = new RegExp(keyword, 'i');
-            matches = re.test(text);
+            matches = tokens.some((token: string) => new RegExp(token, 'i').test(text));
           } catch (regexErr) {
             console.warn(`[Baileys] Invalid regex in auto-reply rule "${keyword}":`, regexErr);
           }
         } else {
           // 'contains'
-          matches = normalizedText.includes(keyword.toLowerCase());
+          matches = tokens.some((token: string) => normalizedText.includes(token));
         }
 
         if (matches) {

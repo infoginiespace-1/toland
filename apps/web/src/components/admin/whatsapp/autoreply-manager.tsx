@@ -68,17 +68,23 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       const kw = (rule.keyword || '').trim();
       if (!kw) continue;
 
+      // Support comma-separated multi-keywords (e.g. "HI , HELLO , HYE , GOOD MORNING")
+      const tokens = kw
+        .split(',')
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean);
+
       let matched = false;
       if (rule.match_type === 'exact') {
-        matched = norm === kw.toLowerCase();
+        matched = tokens.some((token) => norm === token);
       } else if (rule.match_type === 'regex') {
         try {
-          matched = new RegExp(kw, 'i').test(raw);
+          matched = tokens.some((token) => new RegExp(token, 'i').test(raw));
         } catch {
           matched = false;
         }
       } else {
-        matched = norm.includes(kw.toLowerCase());
+        matched = tokens.some((token) => norm.includes(token));
       }
 
       if (matched) {
@@ -253,9 +259,14 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
                 </pre>
               </div>
             ) : (
-              <div className="font-semibold flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <span>No active rule matched this message. Consider adding a &quot;contains&quot; or &quot;regex&quot; trigger.</span>
+              <div className="space-y-1">
+                <div className="font-semibold flex items-center gap-2 text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>No exact keyword rule matched this message.</span>
+                </div>
+                <p className="text-[11px] text-amber-800 leading-relaxed pl-6">
+                  ✨ <strong>Live WhatsApp Behavior:</strong> Live chat me yeh message drop nahi hoga — yeh automatic <strong>Gemini AI Natural Assistant</strong> ko trigger karega jo customer ka live order context aur product details dekh kar reply bhejega.
+                </p>
               </div>
             )}
           </div>
@@ -406,6 +417,9 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
                   className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] font-mono"
                   required
                 />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  💡 <strong>Tip:</strong> Multiple words comma se separate karke likh sakte hain (e.g. <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">hi, hello, hye, good morning</code>)
+                </p>
               </div>
 
               <div>
