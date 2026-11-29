@@ -21,7 +21,9 @@ import {
   QrCode,
   ExternalLink,
   ShieldCheck,
+  Tag,
 } from 'lucide-react';
+import { PriceTagBarcodeModal } from '@/components/admin/erp/price-tag-barcode-modal';
 
 interface Product {
   id: string;
@@ -617,11 +619,11 @@ export function ProductionManager({
                       <button
                         type="button"
                         onClick={() => setPrintBatch(order)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-semibold text-[#14532D] hover:bg-[#E3EFE7] transition"
-                        title="Master Carton Packing Slip & SKU Labels"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-semibold text-[#14532D] hover:bg-[#E3EFE7] transition shadow-2xs cursor-pointer"
+                        title="Print Garment Price Hang-Tags, Barcodes & Master Carton Slip"
                       >
-                        <QrCode className="w-3.5 h-3.5" />
-                        <span>Carton & Labels</span>
+                        <Tag className="w-3.5 h-3.5 text-primary" />
+                        <span>Price Tags &amp; Barcode</span>
                       </button>
 
                       {order.status !== 'completed' && !isCancelled && (
@@ -718,10 +720,22 @@ export function ProductionManager({
                             </div>
                           </div>
 
+                          {conf.key === 'packing' && (
+                            <button
+                              type="button"
+                              onClick={() => setPrintBatch(order)}
+                              className="mt-2 w-full py-1.5 px-2 rounded-lg text-xs font-bold bg-[#E3EFE7] text-[#14532D] hover:bg-[#CFE0D5] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                              title="Print Batch Price Tags & Barcodes"
+                            >
+                              <Tag className="w-3.5 h-3.5" />
+                              <span>Print Price Tags</span>
+                            </button>
+                          )}
+
                           {stageRecord && order.status !== 'completed' && !isCancelled && (
                             <button
                               onClick={() => handleOpenStageModal(order, stageRecord)}
-                              className={`mt-3 w-full py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition ${
+                              className={`mt-2.5 w-full py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition ${
                                 isCurrent
                                   ? 'bg-[#14532D] text-white hover:bg-[#14532D]/90'
                                   : 'bg-white border border-[#CFE0D5] text-[#14532D] hover:bg-[#F0F7F2]'
@@ -1217,118 +1231,13 @@ export function ProductionManager({
         </div>
       )}
 
-      {/* CARTON PACKING SLIP & BARCODE STICKER PRINT MODAL */}
+      {/* PROFESSIONAL PRICE TAG, BARCODE & CARTON DISPATCH MODAL */}
       {printBatch && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto print:bg-white print:p-0">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-8 shadow-2xl border border-[#CFE0D5] space-y-6 print:shadow-none print:border-none print:max-w-full">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 print:hidden">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-600 uppercase">
-                  Master Carton Slip & Barcode Stickers
-                </span>
-                <select
-                  value={pcsPerCarton}
-                  onChange={(e) => setPcsPerCarton(e.target.value)}
-                  className="px-2 py-1 rounded border border-slate-300 text-xs font-mono"
-                >
-                  <option value="25">25 pcs / Carton</option>
-                  <option value="50">50 pcs / Carton</option>
-                  <option value="100">100 pcs / Bale</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Slip</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintBatch(null)}
-                  className="p-2 text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">TOLAND PACKING & DISPATCH SLIP</h2>
-                <p className="text-xs text-slate-600">
-                  Khetalpura Denim Manufacturing Unit, Barbigha, Bihar
-                </p>
-              </div>
-              <div className="text-right">
-                <div className="font-mono font-black text-base text-[#14532D]">
-                  {printBatch.order_no}
-                </div>
-                <div className="text-xs text-slate-600">
-                  Total Lot: {printBatch.completed_qty || printBatch.planned_qty} pcs ·{' '}
-                  {Math.max(
-                    1,
-                    Math.ceil(
-                      (printBatch.completed_qty || printBatch.planned_qty) /
-                        Math.max(1, Number(pcsPerCarton || 50))
-                    )
-                  )}{' '}
-                  Cartons (@{pcsPerCarton}/box)
-                </div>
-              </div>
-            </div>
-
-            <div className="text-xs space-y-2">
-              <div className="font-bold text-slate-800">
-                Style: {printBatch.product?.name || 'Toland Garment'}
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-                {(printBatch.size_allocations && printBatch.size_allocations.length > 0
-                  ? printBatch.size_allocations
-                  : printBatch.variant
-                  ? [
-                      {
-                        variant_id: printBatch.variant.id,
-                        size: printBatch.variant.size,
-                        sku: printBatch.variant.sku,
-                        planned_qty: printBatch.planned_qty,
-                        completed_qty: printBatch.completed_qty || printBatch.planned_qty,
-                      },
-                    ]
-                  : [
-                      {
-                        variant_id: 'std',
-                        size: 'Assorted',
-                        sku: printBatch.product?.slug?.toUpperCase() || printBatch.order_no,
-                        planned_qty: printBatch.planned_qty,
-                        completed_qty: printBatch.completed_qty || printBatch.planned_qty,
-                      },
-                    ]
-                ).map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-lg border-2 border-dashed border-slate-400 bg-slate-50/50 space-y-1"
-                  >
-                    <div className="flex justify-between font-black text-slate-900">
-                      <span>SIZE: {item.size}</span>
-                      <span>{item.completed_qty || item.planned_qty} PCS</span>
-                    </div>
-                    <div className="font-mono text-[10px] tracking-widest text-slate-700 border-y border-slate-300 py-1 text-center bg-white">
-                      |||| |||| |||| {item.sku || printBatch.order_no}
-                    </div>
-                    <div className="text-[10px] text-slate-500 flex justify-between">
-                      <span>{printBatch.order_no}</span>
-                      <span>QC PASS</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <PriceTagBarcodeModal
+          order={printBatch as any}
+          variants={variants as any}
+          onClose={() => setPrintBatch(null)}
+        />
       )}
     </div>
   );

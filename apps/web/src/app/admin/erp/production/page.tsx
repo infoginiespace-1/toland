@@ -22,18 +22,18 @@ export default async function AdminProductionPage({
       .from('production_orders')
       .select(`
         *,
-        product:products (id, name, slug, is_active, base_price, mrp, images:product_images(id, path)),
-        variant:product_variants (id, product_id, size, fit, wash, sku, stock_qty),
+        product:products (id, name, slug, is_active, base_price, mrp, hsn_code, images:product_images(id, path)),
+        variant:product_variants (id, product_id, size, fit, wash, sku, barcode, stock_qty),
         stages:production_stages (*)
       `)
       .order('created_at', { ascending: false }),
     supabase
       .from('products')
-      .select('id, name, slug, is_active, base_price, mrp, images:product_images(id, path)')
+      .select('id, name, slug, is_active, base_price, mrp, hsn_code, images:product_images(id, path)')
       .order('name', { ascending: true }),
     supabase
       .from('product_variants')
-      .select('id, product_id, size, fit, wash, sku, stock_qty')
+      .select('id, product_id, size, fit, wash, sku, barcode, stock_qty')
       .order('size', { ascending: true }),
     supabase
       .from('boms')

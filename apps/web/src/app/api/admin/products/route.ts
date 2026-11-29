@@ -143,17 +143,20 @@ export async function POST(request: NextRequest) {
 
     // 2. Insert variants
     if (variants && variants.length > 0) {
-      const variantRows = variants.map((v: any, index: number) => ({
-        product_id: productId,
-        sku: v.sku || `${slug.toUpperCase()}-${v.size || index}`,
-        size: v.size || '32',
-        fit: v.fit || 'Regular',
-        color: v.color || 'Indigo',
-        wash: v.wash || 'Raw',
-        price: v.price ? Number(v.price) : Number(base_price),
-        stock_qty: Number(v.stock_qty || 0),
-        barcode: v.barcode || null,
-      }));
+      const variantRows = variants.map((v: any, index: number) => {
+        const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
+        return {
+          product_id: productId,
+          sku: generatedSku,
+          size: v.size || '32',
+          fit: v.fit || 'Regular',
+          color: v.color || 'Indigo',
+          wash: v.wash || 'Raw',
+          price: v.price ? Number(v.price) : Number(base_price),
+          stock_qty: Number(v.stock_qty || 0),
+          barcode: v.barcode || generatedSku,
+        };
+      });
 
       await supabase.from('product_variants').insert(variantRows as any);
     }
@@ -303,17 +306,20 @@ export async function PUT(request: NextRequest) {
     // 2. Refresh variants
     if (variants && variants.length > 0) {
       await supabase.from('product_variants').delete().eq('product_id', id);
-      const variantRows = variants.map((v: any, index: number) => ({
-        product_id: id,
-        sku: v.sku || `${slug.toUpperCase()}-${v.size || index}`,
-        size: v.size || '32',
-        fit: v.fit || 'Regular',
-        color: v.color || 'Indigo',
-        wash: v.wash || 'Raw',
-        price: v.price ? Number(v.price) : Number(base_price),
-        stock_qty: Number(v.stock_qty || 0),
-        barcode: v.barcode || null,
-      }));
+      const variantRows = variants.map((v: any, index: number) => {
+        const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
+        return {
+          product_id: id,
+          sku: generatedSku,
+          size: v.size || '32',
+          fit: v.fit || 'Regular',
+          color: v.color || 'Indigo',
+          wash: v.wash || 'Raw',
+          price: v.price ? Number(v.price) : Number(base_price),
+          stock_qty: Number(v.stock_qty || 0),
+          barcode: v.barcode || generatedSku,
+        };
+      });
       await supabase.from('product_variants').insert(variantRows as any);
     }
 

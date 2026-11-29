@@ -75,3 +75,21 @@ body {
 .group-marquee:hover .animate-marquee-infinite {
   animation-play-state: paused;
 }
+
+/* ERP Manufacturing Barcode & Hang-Tag Print Rules */
+@media print {
+  @page {
+    margin: 8mm;
+    size: auto;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* Hide all dashboard chrome & navigation */
+  aside, nav, header, footer, .print\:hidden {
+    display: none !important;
+  }
+}
