@@ -7,7 +7,7 @@ export interface SendResult {
 
 export interface WhatsAppProvider {
   name: string;
-  sendMessage(phone: string, text: string): Promise<SendResult>;
+  sendMessage(phone: string, text: string, quoted?: any): Promise<SendResult>;
   sendPresence?(phone: string, presence: 'composing' | 'paused' | 'available' | 'unavailable'): Promise<void>;
   isConnected(): boolean;
 }

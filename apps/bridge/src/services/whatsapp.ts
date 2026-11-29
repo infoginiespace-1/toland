@@ -323,12 +323,17 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const remoteJid = msg.key.remoteJid || '';
           if (remoteJid.includes('@g.us') || remoteJid.includes('broadcast') || remoteJid === 'status@broadcast') continue;
 
-          // Resolve actual phone from remoteJidAlt if multi-device @lid JID is used
-          const altJid = (msg.key as any).remoteJidAlt || '';
-          const preferredJid = altJid.includes('@s.whatsapp.net') ? altJid : remoteJid;
+          // Resolve actual phone from senderPn, participantPn, or remoteJidAlt if multi-device @lid JID is used
+          const keyAny = msg.key as any;
+          const pnJid =
+            keyAny.senderPn ||
+            keyAny.participantPn ||
+            keyAny.remoteJidAlt ||
+            '';
+          const preferredJid = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
           const cleanDigits = preferredJid.replace(/[^0-9]/g, '');
           const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
-          const replyTarget = remoteJid;
+          const replyTarget = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
 
           // Extract text using deep recursive unwrapper (handles ephemeral, viewOnce, interactive buttons)
           const text = extractMessageContent(msg.message);
@@ -374,7 +379,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           }
 
           // 3. Auto-reply rules evaluation & Gemini AI Fallback
-          await this.processAutoReply(replyTarget, senderPhone, text, pushName);
+          await this.processAutoReply(replyTarget, senderPhone, text, pushName, msg);
         }
       });
     } catch (err) {
@@ -390,7 +395,8 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
     replyTarget: string,
     senderPhone: string,
     text: string,
-    pushName?: string
+    pushName?: string,
+    incomingMsg?: proto.IWebMessageInfo
   ): Promise<void> {
     try {
       const settingsRes = await query('SELECT autoreply_enabled FROM public.wa_settings LIMIT 1');
@@ -479,7 +485,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           if (this.isConnected()) {
             await this.sendPresence(replyTarget, 'composing');
             await new Promise((r) => setTimeout(r, 1200));
-            const sendRes = await this.sendMessage(replyTarget, resolvedBody);
+            const sendRes = await this.sendMessage(replyTarget, resolvedBody, incomingMsg);
 
             await query(
               `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, metadata, created_at)
@@ -503,7 +509,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
       // If no explicit keyword rule matched, trigger Gemini AI Natural Assistant!
       if (!matched) {
         this.lastAutoReplyMap.set(senderPhone, now);
-        await this.processGeminiAiAutoReply(replyTarget, senderPhone, text, pushName);
+        await this.processGeminiAiAutoReply(replyTarget, senderPhone, text, pushName, incomingMsg);
       }
     } catch (err) {
       console.error('[Baileys] Error processing auto-reply:', err);
@@ -515,7 +521,8 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
     replyTarget: string,
     senderPhone: string,
     text: string,
-    pushName?: string
+    pushName?: string,
+    incomingMsg?: proto.IWebMessageInfo
   ): Promise<void> {
     try {
       let buyerName = pushName || 'Valued Customer';
@@ -623,7 +630,7 @@ Instructions:
       if (this.isConnected()) {
         await this.sendPresence(replyTarget, 'composing');
         await new Promise((r) => setTimeout(r, 1200));
-        const sendRes = await this.sendMessage(replyTarget, aiReplyText);
+        const sendRes = await this.sendMessage(replyTarget, aiReplyText, incomingMsg);
 
         await query(
           `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, metadata, created_at)
@@ -647,15 +654,19 @@ Instructions:
     }
   }
 
-  // Send message implementation
-  public async sendMessage(phone: string, text: string): Promise<SendResult> {
+  // Send message implementation with optional quoted message for @lid context
+  public async sendMessage(
+    phone: string,
+    text: string,
+    quoted?: proto.IWebMessageInfo
+  ): Promise<SendResult> {
     if (!this.sock) {
       return { success: false, error: 'WhatsApp service not connected' };
     }
 
     try {
       const jid = this.formatJid(phone);
-      const res = await this.sock.sendMessage(jid, { text });
+      const res = await this.sock.sendMessage(jid, { text }, quoted ? { quoted } : undefined);
 
       if (res?.key?.id && res.message) {
         this.messageStore.set(res.key.id, res.message);
