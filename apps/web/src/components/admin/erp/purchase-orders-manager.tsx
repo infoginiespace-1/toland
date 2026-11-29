@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { InvoiceOcrScanner, type ExtractedInvoiceData } from './invoice-ocr-scanner';
 import {
   ClipboardList,
   Plus,
@@ -77,6 +78,7 @@ export function PurchaseOrdersManager({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
+  const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
   const [gstAmount, setGstAmount] = useState('0');
   const [expectedDate, setExpectedDate] = useState('');
   const [poNotes, setPoNotes] = useState('');
@@ -156,6 +158,72 @@ export function PurchaseOrdersManager({
 
   const calculateFormTotal = () => calculateSubtotal() + Number(gstAmount || 0);
 
+  const handleOcrExtracted = (data: ExtractedInvoiceData) => {
+    // 1. Auto-match supplier
+    if (data.supplier_name) {
+      const extName = data.supplier_name.toLowerCase();
+      const extGst = (data.supplier_gstin || '').toLowerCase();
+
+      const matched = suppliers.find((s) => {
+        const sName = s.name.toLowerCase();
+        const sGst = (s.gst_number || '').toLowerCase();
+        return (
+          (extGst && sGst && sGst === extGst) ||
+          sName.includes(extName) ||
+          extName.includes(sName)
+        );
+      });
+
+      if (matched) {
+        setSupplierId(matched.id);
+      }
+    }
+
+    // 2. Set invoice / challan number
+    if (data.supplier_invoice_no) {
+      setSupplierInvoiceNo(data.supplier_invoice_no);
+    }
+
+    // 3. Set invoice date
+    if (data.invoice_date) {
+      setExpectedDate(data.invoice_date);
+    }
+
+    // 4. Set GST amount
+    if (data.gst_amount !== undefined && data.gst_amount !== null) {
+      setGstAmount(String(data.gst_amount));
+    }
+
+    // 5. Append OCR audit reference to notes
+    const ocrSummary = `AI OCR Extracted: Bill #${data.supplier_invoice_no || 'N/A'}${
+      data.supplier_gstin ? ` · GSTIN: ${data.supplier_gstin}` : ''
+    }`;
+    setPoNotes((prev) => (prev ? `${prev} | ${ocrSummary}` : ocrSummary));
+
+    // 6. Map extracted items to existing Raw Materials
+    if (data.items && data.items.length > 0) {
+      const mapped = data.items.map((extItem) => {
+        const extItemName = (extItem.raw_material_name || '').toLowerCase();
+        const matchedMat =
+          rawMaterials.find((m) => {
+            const mName = m.name.toLowerCase();
+            return (
+              mName.includes(extItemName) ||
+              extItemName.includes(mName) ||
+              (extItem.material_type && m.type?.toLowerCase() === extItem.material_type.toLowerCase())
+            );
+          }) || rawMaterials[0];
+
+        return {
+          raw_material_id: matchedMat ? matchedMat.id : (rawMaterials[0]?.id || ''),
+          qty: String(extItem.qty || 100),
+          unit_price: String(extItem.unit_price || matchedMat?.unit_price || 0),
+        };
+      });
+      setOrderItems(mapped);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -164,6 +232,7 @@ export function PurchaseOrdersManager({
     try {
       const payload = {
         supplier_id: supplierId,
+        supplier_invoice_no: supplierInvoiceNo.trim() || null,
         status: 'ordered',
         gst_amount: Number(gstAmount || 0),
         expected_date: expectedDate || null,
@@ -572,8 +641,11 @@ export function PurchaseOrdersManager({
               </div>
             )}
 
+            {/* AI Invoice / Bilty OCR Auto-Fill Dropzone */}
+            <InvoiceOcrScanner onExtracted={handleOcrExtracted} />
+
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Select Mill / Vendor *
@@ -593,7 +665,20 @@ export function PurchaseOrdersManager({
 
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
-                    Expected Delivery Date
+                    Supplier Bill / Challan No
+                  </label>
+                  <input
+                    type="text"
+                    value={supplierInvoiceNo}
+                    onChange={(e) => setSupplierInvoiceNo(e.target.value)}
+                    placeholder="e.g. INV-2026-9042"
+                    className="w-full px-3 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/50 text-text font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-text mb-1 uppercase tracking-wider">
+                    Expected / Bill Date
                   </label>
                   <input
                     type="date"
