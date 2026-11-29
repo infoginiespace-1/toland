@@ -53,6 +53,26 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
   const [error, setError] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [cartRecoverLoading, setCartRecoverLoading] = useState(false);
+
+  const handleRecoverAbandonedCarts = async () => {
+    try {
+      setCartRecoverLoading(true);
+      setError(null);
+      const res = await fetch('/api/admin/whatsapp/campaigns/abandoned-cart', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to trigger abandoned cart recovery');
+
+      setBannerMsg(data.message || `Queued ${data.queued_count || 0} abandoned cart recovery messages!`);
+      router.refresh();
+    } catch (err: any) {
+      setError(err?.message || 'Error triggering abandoned cart recovery');
+    } finally {
+      setCartRecoverLoading(false);
+    }
+  };
 
   const openCreateModal = () => {
     setName('');
@@ -143,13 +163,30 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
             Bulk outreach engine for seasonal product drops, festive booking drives, and VIP customer retention.
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Launch Campaign
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleRecoverAbandonedCarts}
+            disabled={cartRecoverLoading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-900 rounded-lg hover:bg-amber-500/20 text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+            title="Automatically send 5% discount recovery message to recent abandoned checkout customers"
+          >
+            {cartRecoverLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Send className="w-3.5 h-3.5 text-amber-700" />
+            )}
+            <span>Recover Abandoned Carts</span>
+          </button>
+
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Launch Campaign</span>
+          </button>
+        </div>
       </div>
 
       {/* Banner Notification + Search Bar */}

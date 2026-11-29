@@ -1,0 +1,159 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { triggerBridgeEndpoint } from '@/lib/admin-auth';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { phone, message, sender_name } = body;
+
+    if (!phone || !message) {
+      return NextResponse.json(
+        { error: 'Phone and incoming message text are required' },
+        { status: 400 }
+      );
+    }
+
+    const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
+    const normalizedPhone = `91${cleanPhone}`;
+    const buyerName = sender_name || 'Customer';
+
+    const supabase = createAdminClient();
+
+    // 1. Fetch live customer context (Latest Order status if any)
+    const { data: latestOrder } = (await (supabase.from('orders') as any)
+      .select('order_no, status, total, payment_method, notes, created_at, address_line1, city')
+      .like('phone', `%${cleanPhone}%`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()) as any;
+
+    let orderContextText = 'No recent order found for this phone number.';
+    if (latestOrder) {
+      orderContextText = `Latest Order: #${latestOrder.order_no}, Status: ${latestOrder.status}, Total: ₹${latestOrder.total} (${latestOrder.payment_method}), Delivery City: ${latestOrder.city}. Notes: ${latestOrder.notes || 'None'}.`;
+    }
+
+    // 2. Prepare Gemini Prompt
+    const geminiKey =
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      '';
+
+    let aiReplyText = '';
+
+    if (geminiKey) {
+      const systemInstruction = `
+You are the official AI WhatsApp Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Sheikhpura, Bihar, India.
+
+Key Brand Facts:
+- We manufacture high-quality jeans in-house at our Sheikhpura, Barbigha factory.
+- Fits: Slim Fit, Regular Straight, Relaxed Comfort.
+- Washes: Raw Indigo, Mid-Blue Whiskered, Vintage Tint, Deep Black.
+- Pricing: Direct factory pricing starting ₹699 - ₹999 (MRP ₹1,499+).
+- Shipping: Free delivery over ₹999. Dispatches within 24 hours from Sheikhpura.
+- Return/Exchange: 7-day easy doorstep return and size exchange across India.
+- Store Link: https://toland-web.vercel.app/products
+- Track Link: https://toland-web.vercel.app/track-order
+
+Customer Details:
+- Name: ${buyerName}
+- Phone: ${normalizedPhone}
+- Context: ${orderContextText}
+
+Instructions:
+- Reply in polite, warm, natural Hinglish (conversational Hindi + English).
+- Keep it concise (2-4 lines max), suitable for a WhatsApp message.
+- If they ask about their order status, use the provided order context accurately.
+- If they ask about sizes or fits, give helpful guidance.
+- If they want wholesale (50+ pcs), share https://toland-web.vercel.app/b2b.
+- Do not use markdown headers (###), just clean emojis and bullet points.
+`;
+
+      const modelsToTry = [
+        'gemini-3.1-flash-lite',
+        'gemini-3.5-flash-lite',
+        'gemini-flash-latest',
+      ];
+
+      for (const m of modelsToTry) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiKey}`;
+          const gRes = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: systemInstruction },
+                    { text: `Customer says: "${message}"` },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 300,
+              },
+            }),
+          });
+
+          if (gRes.ok) {
+            const gData = await gRes.json();
+            const textResult = gData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (textResult) {
+              aiReplyText = textResult;
+              break;
+            }
+          }
+        } catch (e) {
+          console.warn(`[Gemini AI Auto-Reply Error with ${m}]:`, e);
+        }
+      }
+    }
+
+    // Fallback if AI key is missing or failed
+    if (!aiReplyText) {
+      aiReplyText =
+        `Namaste ${buyerName}! 🙏\n\n` +
+        `Welcome to *TOLAND Denim* (Sheikhpura Manufacturing Unit).\n` +
+        `Hamari team aapke message ka review kar rahi hai aur jaldi hi reply karegi.\n\n` +
+        `• Products dekhein: https://toland-web.vercel.app/products\n` +
+        `• Order track karein: https://toland-web.vercel.app/track-order\n` +
+        `• Wholesale inquiries (50+ pcs): https://toland-web.vercel.app/b2b`;
+    }
+
+    // 3. Queue outbound WhatsApp message
+    const { data: queuedMsg, error: insertErr } = await (supabase.from('wa_messages') as any)
+      .insert({
+        direction: 'outbound',
+        phone: normalizedPhone,
+        body: aiReplyText,
+        priority: 1,
+        status: 'queued',
+        template_key: 'ai_smart_reply',
+        metadata: {
+          inbound_query: message,
+          has_order_context: Boolean(latestOrder),
+          order_no: latestOrder?.order_no || null,
+        },
+      })
+      .select('*')
+      .single();
+
+    if (insertErr) throw insertErr;
+
+    // Wake bridge worker to deliver reply immediately
+    await triggerBridgeEndpoint('/trigger-queue');
+
+    return NextResponse.json({
+      success: true,
+      reply: aiReplyText,
+      message_id: queuedMsg.id,
+    });
+  } catch (err: any) {
+    console.error('[AI WhatsApp Auto-Reply Route Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

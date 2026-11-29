@@ -13,6 +13,7 @@ import {
   User,
   FileSpreadsheet,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 
 interface WaMessage {
@@ -62,6 +63,7 @@ export function LiveInboxClient({
   const [newChatPhone, setNewChatPhone] = useState('');
   const [showNewChat, setShowNewChat] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [aiDrafting, setAiDrafting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Realtime subscription to public.wa_messages
@@ -176,6 +178,36 @@ export function LiveInboxClient({
         activeThread.name.startsWith('+') ? 'Valued Customer' : activeThread.name
       );
       setReplyText(resolved);
+    }
+  };
+
+  const handleGenerateAiDraft = async () => {
+    if (!activeThread) return;
+    const lastInbound = activeThread.msgs.find((m) => m.direction === 'inbound');
+    const queryText = lastInbound ? lastInbound.body : 'Hello, please help with sizes and order status';
+
+    try {
+      setAiDrafting(true);
+      setSendError(null);
+      const res = await fetch('/api/admin/whatsapp/auto-replies/ai-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: activeThread.phone10,
+          message: queryText,
+          sender_name: activeThread.name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to generate AI reply');
+
+      if (data.reply) {
+        setReplyText(data.reply);
+      }
+    } catch (err: any) {
+      setSendError(err?.message || 'Error generating AI reply');
+    } finally {
+      setAiDrafting(false);
     }
   };
 
@@ -428,6 +460,21 @@ export function LiveInboxClient({
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiDraft}
+                    disabled={aiDrafting || !activeThread}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 text-[11px] font-bold cursor-pointer disabled:opacity-40 transition-colors shrink-0"
+                    title="Generate natural AI reply with Gemini using customer order context"
+                  >
+                    {aiDrafting ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-emerald-600" />
+                    ) : (
+                      <Sparkles className="w-3 h-3 text-emerald-600" />
+                    )}
+                    <span>{aiDrafting ? 'Drafting...' : '✨ AI Draft Reply'}</span>
+                  </button>
                 </div>
 
                 <div className="flex items-end gap-2">

@@ -378,9 +378,13 @@ export function ProductDetailView({
     router.push('/checkout');
   };
 
-  // WhatsApp Inquiry URL
+  // Rich Context-Aware WhatsApp Inquiry URL
+  const productShareUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/products/${product.slug}`
+    : `https://toland-web.vercel.app/products/${product.slug}`;
+
   const waInquiryUrl = `https://wa.me/918797186001?text=${encodeURIComponent(
-    `Hello TOLAND team, I would like to inquire about ${product.name} (SKU: ${selectedVariant?.sku || 'general'}, Size: ${selectedVariant?.size || 'any'}).`
+    `Namaste TOLAND Team! 🙏\n\nMai aapki factory denim dekh raha hu:\n👖 *${product.name}*\n▫️ Fit: ${selectedVariant?.fit || 'Regular'}\n▫️ Wash: ${selectedVariant?.wash || 'Raw'}\n▫️ Waist Size: ${selectedVariant?.size || 'Free Size'}\n▫️ Price: ₹${currentPrice} (MRP: ₹${product.mrp})\n\n🔗 View Product: ${productShareUrl}\n\nKya ye piece Sheikhpura unit me ready stock me dispatch ke liye available hai?`
   )}`;
 
   // Submit Review Handler

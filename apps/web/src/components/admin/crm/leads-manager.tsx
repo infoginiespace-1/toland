@@ -68,6 +68,48 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Visiting Card Scanner state
+  const [cardScanning, setCardScanning] = useState(false);
+  const [cardExtractedMsg, setCardExtractedMsg] = useState<string | null>(null);
+  const cardFileRef = React.useRef<HTMLInputElement>(null);
+
+  const handleCardUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setCardScanning(true);
+    setError(null);
+    setCardExtractedMsg(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/admin/crm/visiting-card', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || 'Failed to scan card');
+
+      const d = resData.data;
+      const combinedName = [d.shop_name, d.person_name ? `(${d.person_name})` : '', d.city ? `- ${d.city}` : '']
+        .filter(Boolean)
+        .join(' ');
+
+      if (combinedName) setName(combinedName);
+      if (d.phone) setPhone(d.phone);
+      setSource('visiting_card_scan');
+      setCardExtractedMsg(`✨ Extracted: ${d.shop_name || d.person_name} · Phone: ${d.phone}${d.city ? ` · ${d.city}` : ''}`);
+    } catch (err: any) {
+      setError(err?.message || 'Error scanning card');
+    } finally {
+      setCardScanning(false);
+      if (cardFileRef.current) cardFileRef.current.value = '';
+    }
+  };
+
   // Quick Action States
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -607,6 +649,49 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
               <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {/* Visiting Card AI Scan Dropzone */}
+            <div className="mt-4 p-3 rounded-xl bg-gradient-to-r from-emerald-50 to-[#F0F7F2] border border-[#CFE0D5] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-700 animate-pulse" />
+                <div>
+                  <span className="text-xs font-bold text-gray-900 block">AI Visiting Card Scanner</span>
+                  <span className="text-[10px] text-gray-500">Upload shop visiting card photo to auto-fill</span>
+                </div>
+              </div>
+              <input
+                type="file"
+                ref={cardFileRef}
+                onChange={handleCardUpload}
+                accept="image/*"
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => cardFileRef.current?.click()}
+                disabled={cardScanning}
+                className="px-3 py-1.5 rounded-lg bg-[#14532D] text-white font-bold text-xs hover:bg-[#14532D]/90 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {cardScanning ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Scanning...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Scan Card</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {cardExtractedMsg && (
+              <div className="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">{cardExtractedMsg}</span>
               </div>
             )}
 

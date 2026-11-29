@@ -213,27 +213,51 @@ export async function POST(request: Request) {
         : `Order placed via Storefront (${paymentMethod.toUpperCase()})`,
     } as any);
 
-    // 6. Queue WhatsApp Order Confirmation Message (Priority 2)
-    const paymentLabel = paymentMethod === 'cod'
+    // 6. Queue WhatsApp Order Confirmation Message (Priority 1 for COD, 2 for prepaid)
+    const isCod = paymentMethod === 'cod';
+    const paymentLabel = isCod
       ? 'Cash on Delivery'
       : paymentMethod === 'upi'
       ? `Instant UPI (UTR: ${upiTransactionId || 'Submitted'})`
       : 'Prepaid';
 
-    const waBody = `Namaste ${customerName}!\n\nYour TOLAND order *${createdOrderNo}* has been confirmed.\n\n` +
-      `Items: ${items.map((i) => `${i.name} (Size: ${i.size}) x${i.qty}`).join(', ')}\n` +
-      `Total: ₹${total} (${paymentLabel})\n\n` +
-      `Delivery Address: ${addressLine1}, ${city}, ${state} - ${pincode}\n\n` +
-      `Your jeans will be packed and dispatched directly from our Sheikhpura factory. Track updates anytime here:\nhttps://toland-web.vercel.app/track-order?q=${createdOrderNo}`;
+    const codConfirmUrl = `https://toland-web.vercel.app/orders/${createdOrderNo}/confirm`;
+
+    let waBody = '';
+    if (isCod) {
+      waBody =
+        `Namaste ${customerName}! 🙏\n\n` +
+        `Aapka TOLAND Cash On Delivery (COD) order *#${createdOrderNo}* receive hua hai.\n\n` +
+        `📦 *Items:* ${items.map((i) => `${i.name} (Size: ${i.size}) x${i.qty}`).join(', ')}\n` +
+        `💵 *Total Payable:* ₹${total} (Cash on Delivery)\n` +
+        `📍 *Address:* ${addressLine1}, ${city}, ${state} - ${pincode}\n\n` +
+        `⚡ *Dispatch Confirmation (Zaroori)*:\n` +
+        `Fake orders se bachne ke liye please niche diye link par click karke confirm karein ya reply me 'YES' likhein:\n` +
+        `👉 *Confirm Now:* ${codConfirmUrl}\n\n` +
+        `Confirm hote hi Sheikhpura unit se 24 ghante me parcel dispatch kar diya jayega!`;
+    } else {
+      waBody =
+        `Namaste ${customerName}!\n\n` +
+        `Your TOLAND order *#${createdOrderNo}* has been confirmed.\n\n` +
+        `Items: ${items.map((i) => `${i.name} (Size: ${i.size}) x${i.qty}`).join(', ')}\n` +
+        `Total: ₹${total} (${paymentLabel})\n\n` +
+        `Delivery Address: ${addressLine1}, ${city}, ${state} - ${pincode}\n\n` +
+        `Your jeans will be packed and dispatched directly from our Sheikhpura factory. Track updates anytime here:\nhttps://toland-web.vercel.app/track-order?q=${createdOrderNo}`;
+    }
 
     await supabase.from('wa_messages').insert({
       direction: 'outbound',
       phone: formattedPhone,
       body: waBody,
-      priority: 2,
-      template_key: 'order_confirmed',
+      priority: isCod ? 1 : 2,
+      template_key: isCod ? 'cod_verification' : 'order_confirmed',
       status: 'queued',
-      metadata: { order_no: createdOrderNo, order_id: createdOrderId },
+      metadata: {
+        order_no: createdOrderNo,
+        order_id: createdOrderId,
+        is_cod: isCod,
+        confirm_url: isCod ? codConfirmUrl : null,
+      },
     } as any);
 
     console.log(`[Checkout API] Successfully created order ${createdOrderNo} and queued WhatsApp notification`);
