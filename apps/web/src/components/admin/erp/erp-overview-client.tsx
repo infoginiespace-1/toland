@@ -23,6 +23,7 @@ import {
   Sparkles,
   Settings,
   QrCode,
+  Ruler,
 } from 'lucide-react';
 
 interface ErpOverviewClientProps {
@@ -331,10 +332,10 @@ export function ErpOverviewClient({
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Transporters & Bilty (LR)
+                Transporters &amp; Bilty (LR)
               </span>
               <span className="text-sm font-black text-gray-900">
-                Logistics & Dispatch Gate Pass
+                Logistics &amp; Dispatch Gate Pass
               </span>
             </div>
           </div>
@@ -354,7 +355,7 @@ export function ErpOverviewClient({
                 Denim Washing Recipes
               </span>
               <span className="text-sm font-black text-gray-900">
-                Chemical Formulations & Drum Cards
+                Chemical Formulations &amp; Drum Cards
               </span>
             </div>
           </div>
@@ -374,7 +375,7 @@ export function ErpOverviewClient({
                 Machine Maintenance Tracker
               </span>
               <span className="text-sm font-black text-gray-900">
-                Sewing Assets & Breakdown Downtime
+                Sewing Assets &amp; Breakdown Downtime
               </span>
             </div>
           </div>
@@ -394,7 +395,7 @@ export function ErpOverviewClient({
                 Bundle QR Tracking
               </span>
               <span className="text-sm font-black text-gray-900">
-                WIP Line Balancing & Scans
+                WIP Line Balancing &amp; Scans
               </span>
             </div>
           </div>
@@ -486,19 +487,19 @@ export function ErpOverviewClient({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
-          href="/admin/erp/transporters"
+          href="/admin/erp/fabric-rolls"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Truck className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+              <Disc className="w-5 h-5" />
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Transporters & Bilty (LR)
+                Fabric Roll Master
               </span>
               <span className="text-sm font-black text-gray-900">
-                Logistics & Dispatch Gate Pass
+                Thaan QR &amp; Lot Shades
               </span>
             </div>
           </div>
@@ -506,19 +507,19 @@ export function ErpOverviewClient({
         </Link>
 
         <Link
-          href="/admin/erp/washing-recipes"
+          href="/admin/erp/warehouse-bins"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <Grid className="w-5 h-5" />
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Denim Washing Recipes
+                Warehouse Bins &amp; Racks
               </span>
               <span className="text-sm font-black text-gray-900">
-                Chemical Formulations & Drum Cards
+                Zone &amp; Shelf Mapping
               </span>
             </div>
           </div>
@@ -526,19 +527,19 @@ export function ErpOverviewClient({
         </Link>
 
         <Link
-          href="/admin/erp/machines"
+          href="/admin/erp/invoices"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <Settings className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+              <FileText className="w-5 h-5" />
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Machine Maintenance Tracker
+                B2B GST Tax Invoices
               </span>
               <span className="text-sm font-black text-gray-900">
-                Sewing Assets & Breakdown Downtime
+                E-Way Bills &amp; Party Ledger
               </span>
             </div>
           </div>
@@ -546,19 +547,19 @@ export function ErpOverviewClient({
         </Link>
 
         <Link
-          href="/admin/erp/bundles"
+          href="/admin/erp/tech-packs"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
-              <QrCode className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
+              <Ruler className="w-5 h-5" />
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Bundle QR Tracking
+                Tech Packs &amp; POM Specs
               </span>
               <span className="text-sm font-black text-gray-900">
-                WIP Line Balancing & Scans
+                Sampling &amp; Gold Seal Approval
               </span>
             </div>
           </div>

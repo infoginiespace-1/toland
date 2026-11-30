@@ -35,6 +35,7 @@ export type AdminModule =
   | 'erp_washing_recipes'
   | 'erp_machines'
   | 'erp_bundles'
+  | 'erp_tech_packs'
   | 'crm_customers'
   | 'crm_leads'
   | 'crm_followups'
@@ -47,8 +48,18 @@ export type AdminModule =
   | 'users';
 
 export const PRIMARY_SUPER_ADMIN_EMAIL = 'dawoodhussain504@gmail.com';
-export const SUPER_ADMIN_EMAILS = [PRIMARY_SUPER_ADMIN_EMAIL];
-export const PROTECTED_OWNER_PHONES: string[] = [];
+export const SUPER_ADMIN_EMAILS = [
+  PRIMARY_SUPER_ADMIN_EMAIL,
+  'dawoods8797@gmail.com',
+  '8797186001@phone.toland.in',
+  'info.giniespace@gmail.com',
+];
+export const PROTECTED_OWNER_PHONES: string[] = [
+  '+918797186001',
+  '8797186001',
+  '+917870819862',
+  '7870819862',
+];
 
 export const ALL_ROLES: AppRole[] = [
   'admin',
@@ -122,6 +133,7 @@ export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
       { key: 'erp_washing_recipes', label: 'Denim Washing Recipes', href: '/admin/erp/washing-recipes', description: 'Standard chemical formulation, enzyme dosage & laundry wash cards' },
       { key: 'erp_machines', label: 'Sewing Machine Assets', href: '/admin/erp/machines', description: 'Machine directory, preventive service schedules & breakdown downtime logs' },
       { key: 'erp_bundles', label: 'Bundle QR Tracking', href: '/admin/erp/bundles', description: 'Cutting bundle tickets, floor station scans & real-time WIP line balancing' },
+      { key: 'erp_tech_packs', label: 'Tech Packs & Specs', href: '/admin/erp/tech-packs', description: 'Garment specs, graded POM measurements, shrinkage & sampling gold seal approval' },
     ],
   },
   {
@@ -199,6 +211,7 @@ export const ROLE_META: Record<
       'erp_washing_recipes',
       'erp_machines',
       'erp_bundles',
+      'erp_tech_packs',
     ],
   },
   sales_crm: {
@@ -272,9 +285,13 @@ export function normalizeRoleValue(raw?: string | null): AppRole {
   return 'customer';
 }
 
-export function isPrimarySuperAdmin(user?: { email?: string | null } | null): boolean {
-  if (!user?.email) return false;
-  return user.email.trim().toLowerCase() === PRIMARY_SUPER_ADMIN_EMAIL;
+export function isPrimarySuperAdmin(user?: { email?: string | null; phone?: string | null; user_metadata?: Record<string, any> | null } | null): boolean {
+  if (!user) return false;
+  const email = (user.email || '').trim().toLowerCase();
+  const phone = (user.phone || user.user_metadata?.phone || '').trim().replace(/\s+/g, '');
+  if (email && SUPER_ADMIN_EMAILS.some((e) => e.toLowerCase() === email)) return true;
+  if (phone && PROTECTED_OWNER_PHONES.some((p) => p === phone)) return true;
+  return false;
 }
 
 export function resolveUserRole(user?: UserAuthLike | null): AppRole {

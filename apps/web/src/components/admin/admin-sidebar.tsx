@@ -43,6 +43,7 @@ import {
   Sparkles,
   Settings,
   QrCode,
+  Ruler,
 } from 'lucide-react';
 import {
   AdminModule,
@@ -81,6 +82,7 @@ const MODULE_ICON_MAP: Record<AdminModule, any> = {
   erp_washing_recipes: Sparkles,
   erp_machines: Settings,
   erp_bundles: QrCode,
+  erp_tech_packs: Ruler,
   crm_customers: Users,
   crm_leads: Contact,
   crm_followups: CalendarClock,
