@@ -404,13 +404,22 @@ export function ProductionManager({
             Multi-size ratio cutting, BOM pre-flight validation, batch reversal & carton packing slip print.
           </p>
         </div>
-        <button
-          onClick={handleOpenCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          New Production Batch
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/erp/bundles"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#CFE0D5] bg-white text-[#14532D] rounded-lg hover:bg-[#F0F7F2] text-sm font-semibold transition shadow-2xs w-fit"
+          >
+            <QrCode className="w-4 h-4" />
+            Bundle QR &amp; Line Balancing
+          </Link>
+          <button
+            onClick={handleOpenCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            New Production Batch
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}

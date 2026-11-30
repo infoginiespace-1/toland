@@ -22,6 +22,7 @@ import {
   Truck,
   Sparkles,
   Settings,
+  QrCode,
 } from 'lucide-react';
 
 interface ErpOverviewClientProps {
@@ -319,7 +320,7 @@ export function ErpOverviewClient({
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           href="/admin/erp/transporters"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
@@ -374,6 +375,26 @@ export function ErpOverviewClient({
               </span>
               <span className="text-sm font-black text-gray-900">
                 Sewing Assets & Breakdown Downtime
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/bundles"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Bundle QR Tracking
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                WIP Line Balancing & Scans
               </span>
             </div>
           </div>
@@ -463,7 +484,7 @@ export function ErpOverviewClient({
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           href="/admin/erp/transporters"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
@@ -518,6 +539,26 @@ export function ErpOverviewClient({
               </span>
               <span className="text-sm font-black text-gray-900">
                 Sewing Assets & Breakdown Downtime
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/bundles"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Bundle QR Tracking
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                WIP Line Balancing & Scans
               </span>
             </div>
           </div>

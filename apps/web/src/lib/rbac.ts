@@ -34,6 +34,7 @@ export type AdminModule =
   | 'erp_transporters'
   | 'erp_washing_recipes'
   | 'erp_machines'
+  | 'erp_bundles'
   | 'crm_customers'
   | 'crm_leads'
   | 'crm_followups'
@@ -120,6 +121,7 @@ export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
       { key: 'erp_transporters', label: 'Transporters & Bilty (LR)', href: '/admin/erp/transporters', description: 'Road carriers, consignment bilty booking & buyer dispatch tracking' },
       { key: 'erp_washing_recipes', label: 'Denim Washing Recipes', href: '/admin/erp/washing-recipes', description: 'Standard chemical formulation, enzyme dosage & laundry wash cards' },
       { key: 'erp_machines', label: 'Sewing Machine Assets', href: '/admin/erp/machines', description: 'Machine directory, preventive service schedules & breakdown downtime logs' },
+      { key: 'erp_bundles', label: 'Bundle QR Tracking', href: '/admin/erp/bundles', description: 'Cutting bundle tickets, floor station scans & real-time WIP line balancing' },
     ],
   },
   {
@@ -196,6 +198,7 @@ export const ROLE_META: Record<
       'erp_transporters',
       'erp_washing_recipes',
       'erp_machines',
+      'erp_bundles',
     ],
   },
   sales_crm: {
