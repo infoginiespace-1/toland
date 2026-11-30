@@ -26,6 +26,11 @@ export type AdminModule =
   | 'erp_qc'
   | 'erp_job_work'
   | 'erp_wholesale'
+  | 'erp_payroll'
+  | 'erp_invoices'
+  | 'erp_fabric_rolls'
+  | 'erp_warehouse_bins'
+  | 'erp_costing'
   | 'crm_customers'
   | 'crm_leads'
   | 'crm_followups'
@@ -103,7 +108,12 @@ export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
       { key: 'erp_b2b_tiers', label: 'B2B Price Tiers', href: '/admin/erp/b2b-tiers', description: 'Wholesale MOQ slab pricing' },
       { key: 'erp_qc', label: 'QC & Defect Lab', href: '/admin/erp/qc', description: 'Fabric roll & stage defect inspections' },
       { key: 'erp_job_work', label: 'Karigar & Job Work', href: '/admin/erp/job-work', description: 'Outwork challans & karigar piece-rate wages' },
+      { key: 'erp_payroll', label: 'Karigar Payroll & Wages', href: '/admin/erp/payroll', description: 'Piece-rate operation logs, attendance register & weekly slips' },
       { key: 'erp_wholesale', label: 'B2B Quotes & Khata', href: '/admin/erp/wholesale', description: 'Wholesale proforma quotes & buyer credit ledger' },
+      { key: 'erp_invoices', label: 'B2B GST Invoices', href: '/admin/erp/invoices', description: 'Tax invoices, e-way bills & party running ledger' },
+      { key: 'erp_fabric_rolls', label: 'Fabric Roll Master', href: '/admin/erp/fabric-rolls', description: 'Thaan roll barcode tracking, lot shade grouping & shrinkage wash tests' },
+      { key: 'erp_warehouse_bins', label: 'Warehouse Bins & Locations', href: '/admin/erp/warehouse-bins', description: 'Zone, rack, shelf & bin storage mapping with capacity levels' },
+      { key: 'erp_costing', label: 'Landed Costing & Output', href: '/admin/erp/costing', description: 'True cost-per-piece breakdown & factory stage throughput' },
     ],
   },
   {
@@ -171,6 +181,12 @@ export const ROLE_META: Record<
       'erp_b2b_tiers',
       'erp_qc',
       'erp_job_work',
+      'erp_payroll',
+      'erp_wholesale',
+      'erp_invoices',
+      'erp_fabric_rolls',
+      'erp_warehouse_bins',
+      'erp_costing',
     ],
   },
   sales_crm: {

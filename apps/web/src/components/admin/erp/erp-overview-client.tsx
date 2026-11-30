@@ -14,6 +14,11 @@ import {
   ClipboardCheck,
   Wrench,
   Receipt,
+  Banknote,
+  FileText,
+  Disc,
+  Grid,
+  Calculator,
 } from 'lucide-react';
 
 interface ErpOverviewClientProps {
@@ -229,7 +234,109 @@ export function ErpOverviewClient({
       </div>
 
       {/* Phase 2 Modules Pulse Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Link
+          href="/admin/erp/payroll"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <Banknote className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Karigar Payroll & Wages
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Piece Rates & Slips
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/invoices"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                B2B GST Invoices
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                HSN 6203 & E-Way Bills
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/fabric-rolls"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+              <Disc className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Fabric Roll Master
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Shade Lots & Shrinkage
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/warehouse-bins"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <Grid className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Warehouse Bins
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Zone & Rack Mapping
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Link
+          href="/admin/erp/costing"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Landed Costing & Marker
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Cost / Pc & Size Ratios
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
         <Link
           href="/admin/erp/qc"
           className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
@@ -242,8 +349,8 @@ export function ErpOverviewClient({
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
                 QC & Defect Lab
               </span>
-              <span className="text-base font-black text-gray-900">
-                {qcPassRate}% Pass Rate ({qcInspections.length} logs)
+              <span className="text-sm font-black text-gray-900">
+                {qcPassRate}% Pass ({qcInspections.length} logs)
               </span>
             </div>
           </div>
@@ -260,10 +367,10 @@ export function ErpOverviewClient({
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Karigar & Job Work
+                Karigar Job Work
               </span>
-              <span className="text-base font-black text-gray-900">
-                {openChallans.length} Open Challans ({karigarPendingPcs} pcs)
+              <span className="text-sm font-black text-gray-900">
+                {openChallans.length} Challans ({karigarPendingPcs} pcs)
               </span>
             </div>
           </div>
@@ -282,8 +389,8 @@ export function ErpOverviewClient({
               <span className="text-[11px] font-bold uppercase text-gray-500 block">
                 B2B Quotes & Khata
               </span>
-              <span className="text-base font-black text-gray-900">
-                ₹{b2bReceivable.toLocaleString('en-IN')} Receivable
+              <span className="text-sm font-black text-gray-900">
+                ₹{b2bReceivable.toLocaleString('en-IN')} Due
               </span>
             </div>
           </div>

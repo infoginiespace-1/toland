@@ -1,0 +1,241 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { verifyApiPermission } from '@/lib/admin-auth';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const auth = await verifyApiPermission(['erp_payroll', 'erp_job_work']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+
+    const [
+      { data: karigars, error: kErr },
+      { data: rates, error: rErr },
+      { data: attendance, error: aErr },
+      { data: wages, error: wErr },
+    ] = await Promise.all([
+      supabase.from('erp_karigars').select('*').order('name', { ascending: true }),
+      supabase.from('erp_karigar_rates').select('*').order('category', { ascending: true }),
+      supabase
+        .from('erp_karigar_attendance')
+        .select(`
+          *,
+          karigar:erp_karigars(id, name, phone, department)
+        `)
+        .order('date', { ascending: false })
+        .limit(200),
+      supabase
+        .from('erp_karigar_wages')
+        .select(`
+          *,
+          karigar:erp_karigars(id, name, phone, department)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(200),
+    ]);
+
+    if (kErr) throw kErr;
+    if (rErr) throw rErr;
+    if (aErr) throw aErr;
+    if (wErr) throw wErr;
+
+    return NextResponse.json({
+      success: true,
+      karigars: karigars || [],
+      rates: rates || [],
+      attendance: attendance || [],
+      wages: wages || [],
+    });
+  } catch (err: any) {
+    console.error('[Admin ERP Payroll GET Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_payroll', 'erp_job_work']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+
+    // 1. Log or Upsert Daily Attendance
+    if (body.action === 'log_attendance') {
+      const { karigar_id, date, status = 'present', overtime_hours = 0, notes } = body;
+      if (!karigar_id || !date) {
+        return NextResponse.json({ error: 'Karigar and date are required' }, { status: 400 });
+      }
+
+      const { data, error } = await supabase
+        .from('erp_karigar_attendance')
+        .upsert(
+          {
+            karigar_id,
+            date,
+            status,
+            overtime_hours: Number(overtime_hours) || 0,
+            notes: notes || null,
+          },
+          { onConflict: 'karigar_id, date' }
+        )
+        .select(`*, karigar:erp_karigars(id, name, phone, department)`)
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, attendance: data });
+    }
+
+    // 2. Log Piece-Rate Wages Entry
+    if (body.action === 'log_wages') {
+      const {
+        karigar_id,
+        week_start_date,
+        week_end_date,
+        pieces_completed,
+        operation_code,
+        rate_per_piece,
+        advance_deducted = 0,
+        notes,
+      } = body;
+
+      if (!karigar_id || !week_start_date || !week_end_date) {
+        return NextResponse.json(
+          { error: 'Karigar and payroll week dates are required' },
+          { status: 400 }
+        );
+      }
+
+      const pieces = Number(pieces_completed) || 0;
+      const rate = Number(rate_per_piece) || 0;
+      const gross = Math.round(pieces * rate * 100) / 100;
+      const advance = Number(advance_deducted) || 0;
+      const net = Math.max(0, gross - advance);
+
+      const { data, error } = await supabase
+        .from('erp_karigar_wages')
+        .insert({
+          karigar_id,
+          week_start_date,
+          week_end_date,
+          pieces_completed: pieces,
+          operation_code: operation_code || 'STITCH_ASSEMBLY',
+          gross_amount: gross,
+          advance_deducted: advance,
+          net_payable: net,
+          payment_status: 'pending',
+          notes: notes || null,
+        })
+        .select(`*, karigar:erp_karigars(id, name, phone, department)`)
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, wage: data });
+    }
+
+    // 3. Create or update operation rate
+    if (body.action === 'create_rate') {
+      const { operation_name, operation_code, category, rate_per_piece, unit = 'piece' } = body;
+      if (!operation_name || !operation_code) {
+        return NextResponse.json({ error: 'Operation name and code are required' }, { status: 400 });
+      }
+
+      const { data, error } = await supabase
+        .from('erp_karigar_rates')
+        .insert({
+          operation_name,
+          operation_code,
+          category: category || 'stitching',
+          rate_per_piece: Number(rate_per_piece) || 0,
+          unit,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, rate: data });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Admin ERP Payroll POST Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_payroll', 'erp_job_work']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+
+    // 1. Update wage payout status
+    if (body.action === 'update_wage_status') {
+      const { id, payment_status, notes } = body;
+      if (!id || !payment_status) {
+        return NextResponse.json({ error: 'Wage ID and status required' }, { status: 400 });
+      }
+
+      const updateData: any = {
+        payment_status,
+        payment_date: payment_status === 'paid' ? new Date().toISOString() : null,
+      };
+      if (notes !== undefined) updateData.notes = notes;
+
+      const { data, error } = await supabase
+        .from('erp_karigar_wages')
+        .update(updateData)
+        .eq('id', id)
+        .select(`*, karigar:erp_karigars(id, name, phone, department)`)
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, wage: data });
+    }
+
+    // 2. Update operation rate
+    if (body.action === 'update_rate') {
+      const { id, rate_per_piece, operation_name, category } = body;
+      if (!id) {
+        return NextResponse.json({ error: 'Rate ID required' }, { status: 400 });
+      }
+
+      const updateData: any = {};
+      if (rate_per_piece !== undefined) updateData.rate_per_piece = Number(rate_per_piece);
+      if (operation_name) updateData.operation_name = operation_name;
+      if (category) updateData.category = category;
+
+      const { data, error } = await supabase
+        .from('erp_karigar_rates')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, rate: data });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Admin ERP Payroll PUT Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

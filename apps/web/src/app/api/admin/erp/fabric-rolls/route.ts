@@ -1,0 +1,233 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { verifyApiPermission } from '@/lib/admin-auth';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const auth = await verifyApiPermission(['erp_fabric_rolls', 'erp_raw_materials']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+
+    const [{ data: rolls, error: rErr }, { data: rawMaterials, error: mErr }] = await Promise.all([
+      supabase
+        .from('erp_fabric_rolls')
+        .select(`
+          *,
+          raw_material:erp_raw_materials(id, name, code, unit, stock_qty)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase
+        .from('erp_raw_materials')
+        .select('id, name, code, category, stock_qty')
+        .eq('category', 'fabric')
+        .order('name', { ascending: true }),
+    ]);
+
+    if (rErr) throw rErr;
+    if (mErr) throw mErr;
+
+    return NextResponse.json({
+      success: true,
+      rolls: rolls || [],
+      rawMaterials: rawMaterials || [],
+    });
+  } catch (err: any) {
+    console.error('[Admin ERP Fabric Rolls GET Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_fabric_rolls', 'erp_raw_materials']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+
+    // 1. Create a single Fabric Roll
+    if (body.action === 'create_roll') {
+      const {
+        roll_no,
+        raw_material_id,
+        mill_name,
+        lot_no,
+        shade,
+        initial_meters,
+        shrinkage_length_percent = 0,
+        shrinkage_width_percent = 0,
+        gsm = 380,
+        width_inches = 58,
+      } = body;
+
+      if (!mill_name || !lot_no || !shade || !initial_meters) {
+        return NextResponse.json(
+          { error: 'Mill name, Lot no, Shade and Initial meters are required' },
+          { status: 400 }
+        );
+      }
+
+      const cleanRollNo =
+        roll_no ||
+        `ROL-${mill_name.slice(0, 3).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const meters = Number(initial_meters) || 0;
+
+      const { data, error } = await supabase
+        .from('erp_fabric_rolls')
+        .insert({
+          roll_no: cleanRollNo,
+          raw_material_id: raw_material_id || null,
+          mill_name,
+          lot_no,
+          shade,
+          initial_meters: meters,
+          current_meters: meters,
+          shrinkage_length_percent: Number(shrinkage_length_percent) || 0,
+          shrinkage_width_percent: Number(shrinkage_width_percent) || 0,
+          gsm: Number(gsm) || 380,
+          width_inches: Number(width_inches) || 58,
+          status: 'in_stock',
+        })
+        .select(`*, raw_material:erp_raw_materials(id, name, code)`)
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, roll: data });
+    }
+
+    // 2. Bulk Add Rolls for a Mill Lot
+    if (body.action === 'bulk_add_lot') {
+      const {
+        raw_material_id,
+        mill_name,
+        lot_no,
+        shade,
+        rolls_count = 5,
+        avg_meters_per_roll = 100,
+        shrinkage_length_percent = 0,
+        shrinkage_width_percent = 0,
+        gsm = 380,
+        width_inches = 58,
+      } = body;
+
+      if (!mill_name || !lot_no || !shade) {
+        return NextResponse.json({ error: 'Mill, Lot and Shade required' }, { status: 400 });
+      }
+
+      const count = Math.min(20, Math.max(1, Number(rolls_count) || 1));
+      const millCode = mill_name.slice(0, 3).toUpperCase();
+      const newRolls = [];
+
+      for (let i = 1; i <= count; i++) {
+        const rollSuffix = Math.floor(1000 + Math.random() * 9000);
+        const rNo = `ROL-${millCode}-${lot_no}-${i}-${rollSuffix}`;
+        const meters = Number(avg_meters_per_roll) || 100;
+        newRolls.push({
+          roll_no: rNo,
+          raw_material_id: raw_material_id || null,
+          mill_name,
+          lot_no,
+          shade,
+          initial_meters: meters,
+          current_meters: meters,
+          shrinkage_length_percent: Number(shrinkage_length_percent) || 0,
+          shrinkage_width_percent: Number(shrinkage_width_percent) || 0,
+          gsm: Number(gsm) || 380,
+          width_inches: Number(width_inches) || 58,
+          status: 'in_stock',
+        });
+      }
+
+      const { data, error } = await supabase
+        .from('erp_fabric_rolls')
+        .insert(newRolls)
+        .select(`*, raw_material:erp_raw_materials(id, name, code)`);
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, rolls: data });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Admin ERP Fabric Rolls POST Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_fabric_rolls', 'erp_raw_materials']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+
+    // 1. Update Roll Status or Meters
+    if (body.action === 'update_roll') {
+      const { id, status, current_meters, shrinkage_length_percent, shrinkage_width_percent } = body;
+      if (!id) return NextResponse.json({ error: 'Roll ID is required' }, { status: 400 });
+
+      const updates: any = {};
+      if (status) updates.status = status;
+      if (current_meters !== undefined) {
+        updates.current_meters = Math.max(0, Number(current_meters));
+        if (updates.current_meters === 0) updates.status = 'consumed';
+      }
+      if (shrinkage_length_percent !== undefined) {
+        updates.shrinkage_length_percent = Number(shrinkage_length_percent);
+      }
+      if (shrinkage_width_percent !== undefined) {
+        updates.shrinkage_width_percent = Number(shrinkage_width_percent);
+      }
+
+      const { data, error } = await supabase
+        .from('erp_fabric_rolls')
+        .update(updates)
+        .eq('id', id)
+        .select(`*, raw_material:erp_raw_materials(id, name, code)`)
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, roll: data });
+    }
+
+    // 2. Batch Update Shrinkage for an entire Lot
+    if (body.action === 'update_lot_shrinkage') {
+      const { lot_no, shrinkage_length_percent, shrinkage_width_percent } = body;
+      if (!lot_no) return NextResponse.json({ error: 'Lot No is required' }, { status: 400 });
+
+      const { data, error } = await supabase
+        .from('erp_fabric_rolls')
+        .update({
+          shrinkage_length_percent: Number(shrinkage_length_percent) || 0,
+          shrinkage_width_percent: Number(shrinkage_width_percent) || 0,
+        })
+        .eq('lot_no', lot_no)
+        .select();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, updatedCount: data?.length || 0 });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err: any) {
+    console.error('[Admin ERP Fabric Rolls PUT Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
