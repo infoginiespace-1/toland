@@ -18,6 +18,7 @@ import {
   X,
   Edit2,
   AlertCircle,
+  MessageSquare,
 } from 'lucide-react';
 
 interface Karigar {
@@ -211,6 +212,28 @@ export function PayrollManager({
       showToast(`Wages marked as ${status}`);
     } catch (err: any) {
       showToast(err.message || 'Error updating wage', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Send WhatsApp Slip to Karigar
+  const handleSendWhatsAppSlip = async (wage: WageEntry) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/erp/payroll', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_whatsapp_slip',
+          wage_id: wage.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to send WhatsApp slip');
+      showToast(`Wage slip sent on WhatsApp to ${data.phone}!`);
+    } catch (err: any) {
+      showToast(err.message || 'Error sending WhatsApp slip', 'error');
     } finally {
       setLoading(false);
     }
@@ -514,6 +537,13 @@ export function PayrollManager({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right space-x-2">
+                        <button
+                          onClick={() => handleSendWhatsAppSlip(w)}
+                          title="Send Wage Slip on WhatsApp"
+                          className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 transition"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5 inline mr-1" /> WA
+                        </button>
                         <button
                           onClick={() => setSelectedWageSlip(w)}
                           title="View Wage Slip"
@@ -960,6 +990,13 @@ export function PayrollManager({
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => handleSendWhatsAppSlip(selectedWageSlip)}
+                disabled={loading}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <MessageSquare className="w-4 h-4" /> Send on WhatsApp
+              </button>
               <button
                 onClick={() => window.print()}
                 className="px-4 py-2 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-xs font-semibold flex items-center gap-1.5"

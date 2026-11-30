@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { verifyApiPermission } from '@/lib/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -167,6 +168,62 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, rate: data });
     }
 
+    // 4. Send WhatsApp Wage Slip to Karigar
+    if (body.action === 'send_whatsapp_slip') {
+      const { wage_id, override_phone } = body;
+      if (!wage_id) {
+        return NextResponse.json({ error: 'Wage ID required' }, { status: 400 });
+      }
+
+      const { data: wage, error: wErr } = await supabase
+        .from('erp_karigar_wages')
+        .select(`*, karigar:erp_karigars(id, name, phone, department)`)
+        .eq('id', wage_id)
+        .single();
+
+      if (wErr || !wage) {
+        return NextResponse.json({ error: 'Wage record not found' }, { status: 404 });
+      }
+
+      const targetPhone = override_phone || wage.karigar?.phone;
+      if (!targetPhone) {
+        return NextResponse.json(
+          { error: 'Karigar does not have a registered phone number. Please enter one.' },
+          { status: 400 }
+        );
+      }
+
+      const digits = String(targetPhone).replace(/\D/g, '');
+      const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+      const slipText = `*TOLAND APPARELS - KARIGAR WAGE SLIP* 🧾\n\n` +
+        `Namaste *${wage.karigar?.name || 'Karigar'}* ji,\n` +
+        `Aapka workshop hisaab tafseel:\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `🗓 *Period:* ${wage.week_start_date} se ${wage.week_end_date}\n` +
+        `🧵 *Operation:* ${wage.operation_code}\n` +
+        `📦 *Pieces Done:* ${wage.pieces_completed} pcs\n` +
+        `💰 *Gross Earnings:* ₹${Number(wage.gross_amount).toFixed(2)}\n` +
+        `🔻 *Advance Deducted:* -₹${Number(wage.advance_deducted).toFixed(2)}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `✅ *NET PAYABLE: ₹${Number(wage.net_payable).toFixed(2)}*\n` +
+        `📌 *Status:* ${String(wage.payment_status).toUpperCase()}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `Toland Denim Manufacturing Unit, Patna, Bihar. 🙏`;
+
+      const adminDb = createAdminClient();
+      await (adminDb.from('wa_messages') as any).insert({
+        direction: 'outbound',
+        phone: normalizedPhone,
+        body: slipText,
+        priority: 1,
+        status: 'queued',
+      });
+
+      await triggerBridgeEndpoint('/trigger-queue');
+      return NextResponse.json({ success: true, phone: normalizedPhone });
+    }
+
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (err: any) {
     console.error('[Admin ERP Payroll POST Error]:', err);
@@ -231,6 +288,62 @@ export async function PUT(request: NextRequest) {
 
       if (error) throw error;
       return NextResponse.json({ success: true, rate: data });
+    }
+
+    // 4. Send WhatsApp Wage Slip to Karigar
+    if (body.action === 'send_whatsapp_slip') {
+      const { wage_id, override_phone } = body;
+      if (!wage_id) {
+        return NextResponse.json({ error: 'Wage ID required' }, { status: 400 });
+      }
+
+      const { data: wage, error: wErr } = await supabase
+        .from('erp_karigar_wages')
+        .select(`*, karigar:erp_karigars(id, name, phone, department)`)
+        .eq('id', wage_id)
+        .single();
+
+      if (wErr || !wage) {
+        return NextResponse.json({ error: 'Wage record not found' }, { status: 404 });
+      }
+
+      const targetPhone = override_phone || wage.karigar?.phone;
+      if (!targetPhone) {
+        return NextResponse.json(
+          { error: 'Karigar does not have a registered phone number. Please enter one.' },
+          { status: 400 }
+        );
+      }
+
+      const digits = String(targetPhone).replace(/\D/g, '');
+      const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+      const slipText = `*TOLAND APPARELS - KARIGAR WAGE SLIP* 🧾\n\n` +
+        `Namaste *${wage.karigar?.name || 'Karigar'}* ji,\n` +
+        `Aapka workshop hisaab tafseel:\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `🗓 *Period:* ${wage.week_start_date} se ${wage.week_end_date}\n` +
+        `🧵 *Operation:* ${wage.operation_code}\n` +
+        `📦 *Pieces Done:* ${wage.pieces_completed} pcs\n` +
+        `💰 *Gross Earnings:* ₹${Number(wage.gross_amount).toFixed(2)}\n` +
+        `🔻 *Advance Deducted:* -₹${Number(wage.advance_deducted).toFixed(2)}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `✅ *NET PAYABLE: ₹${Number(wage.net_payable).toFixed(2)}*\n` +
+        `📌 *Status:* ${String(wage.payment_status).toUpperCase()}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `Toland Denim Manufacturing Unit, Patna, Bihar. 🙏`;
+
+      const adminDb = createAdminClient();
+      await (adminDb.from('wa_messages') as any).insert({
+        direction: 'outbound',
+        phone: normalizedPhone,
+        body: slipText,
+        priority: 1,
+        status: 'queued',
+      });
+
+      await triggerBridgeEndpoint('/trigger-queue');
+      return NextResponse.json({ success: true, phone: normalizedPhone });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

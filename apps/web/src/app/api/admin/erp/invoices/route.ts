@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { verifyApiPermission } from '@/lib/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -242,6 +243,116 @@ export async function POST(request: NextRequest) {
       }
 
       return NextResponse.json({ success: true, ledgerEntry });
+    }
+
+    // 3. Send B2B Tax Invoice via WhatsApp
+    if (body.action === 'send_whatsapp_invoice') {
+      const { invoice_id, recipient_phone } = body;
+      if (!invoice_id || !recipient_phone) {
+        return NextResponse.json(
+          { error: 'Invoice ID and recipient phone are required' },
+          { status: 400 }
+        );
+      }
+
+      const { data: inv, error: invErr } = await supabase
+        .from('erp_b2b_invoices')
+        .select('*')
+        .eq('id', invoice_id)
+        .single();
+
+      if (invErr || !inv) {
+        return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      }
+
+      const digits = String(recipient_phone).replace(/\D/g, '');
+      const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+      const isInterstate = inv.party_state.toLowerCase() !== 'bihar';
+      const taxLine = isInterstate
+        ? `IGST (5%): ₹${Number(inv.igst_amount).toFixed(2)}`
+        : `CGST (2.5%): ₹${Number(inv.cgst_amount).toFixed(2)} | SGST (2.5%): ₹${Number(inv.sgst_amount).toFixed(2)}`;
+
+      const invoiceText =
+        `*TOLAND APPARELS PVT LTD - B2B TAX INVOICE* 📄\n\n` +
+        `Dear *${inv.party_name}*,\n` +
+        `Aapka official GST tax invoice generate ho chuka hai:\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `📑 *Invoice No:* ${inv.invoice_no}\n` +
+        `📅 *Invoice Date:* ${inv.invoice_date}\n` +
+        `🏷 *HSN Code:* 62034200 (Cotton Denim Jeans)\n` +
+        `🏛 *Place of Supply:* ${inv.party_state}\n` +
+        `💵 *Taxable Value:* ₹${Number(inv.taxable_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n` +
+        `📊 *Tax Details:* ${taxLine}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `💰 *GRAND TOTAL: ₹${Number(inv.grand_total).toLocaleString('en-IN')}*\n` +
+        `📌 *Payment Status:* ${inv.status.toUpperCase()}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `🏦 *Bank Details for RTGS/NEFT:*\n` +
+        `Bank: State Bank of India | Current A/C: 409182390192\n` +
+        `IFSC: SBIN0001234 | Branch: Industrial Estate, Patna\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `Goods transport bilty (LR) details dispatch ke baad share ki jayengi. Dhanyawad! 🤝`;
+
+      const adminDb = createAdminClient();
+      await (adminDb.from('wa_messages') as any).insert({
+        direction: 'outbound',
+        phone: normalizedPhone,
+        body: invoiceText,
+        priority: 1,
+        status: 'queued',
+      });
+
+      await triggerBridgeEndpoint('/trigger-queue');
+      return NextResponse.json({ success: true, phone: normalizedPhone });
+    }
+
+    // 4. Send B2B Khata / Ledger Balance via WhatsApp
+    if (body.action === 'send_whatsapp_ledger') {
+      const { party_name, recipient_phone } = body;
+      if (!party_name || !recipient_phone) {
+        return NextResponse.json(
+          { error: 'Party Name and recipient phone are required' },
+          { status: 400 }
+        );
+      }
+
+      const { data: lastLedger } = await supabase
+        .from('erp_party_ledger')
+        .select('*')
+        .eq('party_name', party_name)
+        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const balance = Number(lastLedger?.balance || 0);
+      const digits = String(recipient_phone).replace(/\D/g, '');
+      const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+      const ledgerText =
+        `*TOLAND APPARELS - B2B ACCOUNT KHATA STATEMENT* 📊\n\n` +
+        `Dear *${party_name}*,\n` +
+        `Aapka latest running khata hisaab:\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `📅 *Statement Date:* ${new Date().toISOString().split('T')[0]}\n` +
+        `💰 *Current Outstanding Balance: ₹${balance.toLocaleString('en-IN')}*\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `Aap apna payment UTR share kar sakte hain for credit reconciliation.\n` +
+        `Bank: SBI (A/C: 409182390192, IFSC: SBIN0001234).\n` +
+        `Dhanyawad! 🙏`;
+
+      const adminDb = createAdminClient();
+      await (adminDb.from('wa_messages') as any).insert({
+        direction: 'outbound',
+        phone: normalizedPhone,
+        body: ledgerText,
+        priority: 1,
+        status: 'queued',
+      });
+
+      await triggerBridgeEndpoint('/trigger-queue');
+      return NextResponse.json({ success: true, phone: normalizedPhone });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

@@ -39,6 +39,9 @@ import {
   Disc,
   Grid,
   Calculator,
+  Truck,
+  Sparkles,
+  Settings,
 } from 'lucide-react';
 import {
   AdminModule,
@@ -73,6 +76,9 @@ const MODULE_ICON_MAP: Record<AdminModule, any> = {
   erp_fabric_rolls: Disc,
   erp_warehouse_bins: Grid,
   erp_costing: Calculator,
+  erp_transporters: Truck,
+  erp_washing_recipes: Sparkles,
+  erp_machines: Settings,
   crm_customers: Users,
   crm_leads: Contact,
   crm_followups: CalendarClock,

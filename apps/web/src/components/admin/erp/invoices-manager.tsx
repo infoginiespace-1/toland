@@ -17,6 +17,7 @@ import {
   X,
   ExternalLink,
   ChevronDown,
+  MessageSquare,
 } from 'lucide-react';
 
 interface InvoiceItem {
@@ -317,6 +318,35 @@ export function InvoicesManager({
       if (invData.invoices) setInvoices(invData.invoices);
     } catch (err: any) {
       showToast(err.message || 'Error recording payment', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Send WhatsApp Invoice
+  const handleSendWhatsAppInvoice = async (inv: B2BInvoice) => {
+    const phone = window.prompt(
+      `Enter 10-digit WhatsApp phone number for ${inv.party_name}:`,
+      '9835012345'
+    );
+    if (!phone) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/erp/invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_whatsapp_invoice',
+          invoice_id: inv.id,
+          recipient_phone: phone,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to send WhatsApp invoice');
+      showToast(`Tax invoice details sent on WhatsApp to ${data.phone}!`);
+    } catch (err: any) {
+      showToast(err.message || 'Error sending WhatsApp invoice', 'error');
     } finally {
       setLoading(false);
     }
@@ -633,6 +663,13 @@ export function InvoicesManager({
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                          <button
+                            onClick={() => handleSendWhatsAppInvoice(inv)}
+                            className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 transition"
+                            title="Send via WhatsApp"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 inline mr-1" /> WA
+                          </button>
                           <button
                             onClick={() => setSelectedInvoice(inv)}
                             className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
@@ -1233,6 +1270,13 @@ export function InvoicesManager({
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => handleSendWhatsAppInvoice(selectedInvoice)}
+                disabled={loading}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <MessageSquare className="w-4 h-4" /> Send on WhatsApp
+              </button>
               <button
                 onClick={() => handleExportEWayBill(selectedInvoice)}
                 className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5"

@@ -31,6 +31,9 @@ export type AdminModule =
   | 'erp_fabric_rolls'
   | 'erp_warehouse_bins'
   | 'erp_costing'
+  | 'erp_transporters'
+  | 'erp_washing_recipes'
+  | 'erp_machines'
   | 'crm_customers'
   | 'crm_leads'
   | 'crm_followups'
@@ -114,6 +117,9 @@ export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
       { key: 'erp_fabric_rolls', label: 'Fabric Roll Master', href: '/admin/erp/fabric-rolls', description: 'Thaan roll barcode tracking, lot shade grouping & shrinkage wash tests' },
       { key: 'erp_warehouse_bins', label: 'Warehouse Bins & Locations', href: '/admin/erp/warehouse-bins', description: 'Zone, rack, shelf & bin storage mapping with capacity levels' },
       { key: 'erp_costing', label: 'Landed Costing & Output', href: '/admin/erp/costing', description: 'True cost-per-piece breakdown & factory stage throughput' },
+      { key: 'erp_transporters', label: 'Transporters & Bilty (LR)', href: '/admin/erp/transporters', description: 'Road carriers, consignment bilty booking & buyer dispatch tracking' },
+      { key: 'erp_washing_recipes', label: 'Denim Washing Recipes', href: '/admin/erp/washing-recipes', description: 'Standard chemical formulation, enzyme dosage & laundry wash cards' },
+      { key: 'erp_machines', label: 'Sewing Machine Assets', href: '/admin/erp/machines', description: 'Machine directory, preventive service schedules & breakdown downtime logs' },
     ],
   },
   {
@@ -187,6 +193,9 @@ export const ROLE_META: Record<
       'erp_fabric_rolls',
       'erp_warehouse_bins',
       'erp_costing',
+      'erp_transporters',
+      'erp_washing_recipes',
+      'erp_machines',
     ],
   },
   sales_crm: {

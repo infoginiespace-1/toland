@@ -19,6 +19,9 @@ import {
   Disc,
   Grid,
   Calculator,
+  Truck,
+  Sparkles,
+  Settings,
 } from 'lucide-react';
 
 interface ErpOverviewClientProps {
@@ -316,6 +319,68 @@ export function ErpOverviewClient({
         </Link>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          href="/admin/erp/transporters"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Transporters & Bilty (LR)
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Logistics & Dispatch Gate Pass
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/washing-recipes"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Denim Washing Recipes
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Chemical Formulations & Drum Cards
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/machines"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Machine Maintenance Tracker
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Sewing Assets & Breakdown Downtime
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Link
           href="/admin/erp/costing"
@@ -391,6 +456,68 @@ export function ErpOverviewClient({
               </span>
               <span className="text-sm font-black text-gray-900">
                 ₹{b2bReceivable.toLocaleString('en-IN')} Due
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          href="/admin/erp/transporters"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Transporters & Bilty (LR)
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Logistics & Dispatch Gate Pass
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/washing-recipes"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Denim Washing Recipes
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Chemical Formulations & Drum Cards
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-gray-400" />
+        </Link>
+
+        <Link
+          href="/admin/erp/machines"
+          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase text-gray-500 block">
+                Machine Maintenance Tracker
+              </span>
+              <span className="text-sm font-black text-gray-900">
+                Sewing Assets & Breakdown Downtime
               </span>
             </div>
           </div>
