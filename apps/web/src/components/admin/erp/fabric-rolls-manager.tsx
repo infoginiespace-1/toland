@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Disc,
   Plus,
@@ -18,6 +18,7 @@ import {
   Box,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, FABRIC_ROLL_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface FabricRoll {
   id: string;
@@ -61,6 +62,10 @@ export function FabricRollsManager({
 }: FabricRollsManagerProps) {
   const [activeTab, setActiveTab] = useState<'lots' | 'rolls'>('lots');
   const [rolls, setRolls] = useState<FabricRoll[]>(initialRolls);
+
+  useEffect(() => {
+    setRolls(initialRolls);
+  }, [initialRolls]);
   const [rawMaterials] = useState<RawMaterial[]>(initialRawMaterials);
 
   // Search & Filter
@@ -261,17 +266,23 @@ export function FabricRollsManager({
     }
   };
 
-  // Filtered Rolls
+  // Filtered & Priority-Sorted Rolls (On Cutting Table > In Stock > Consumed > Damaged, latest first inside each)
   const filteredRolls = useMemo(() => {
-    return rolls.filter((r) => {
-      const matchSearch =
-        r.roll_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.mill_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.lot_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.shade.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-      return matchSearch && matchStatus;
-    });
+    return sortByPriorityAndLatest(
+      rolls.filter((r) => {
+        const matchSearch =
+          r.roll_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          r.mill_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          r.lot_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          r.shade.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchStatus = statusFilter === 'all' || r.status === statusFilter;
+        return matchSearch && matchStatus;
+      }),
+      {
+        getStatus: (r) => r.status,
+        priorityMap: FABRIC_ROLL_STATUS_PRIORITY,
+      }
+    );
   }, [rolls, searchTerm, statusFilter]);
 
   return (

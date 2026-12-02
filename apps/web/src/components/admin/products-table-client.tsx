@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, PRODUCT_ACTIVE_PRIORITY } from '@/lib/admin-sort';
 
 interface ProductsTableClientProps {
   products: any[];
@@ -42,23 +43,29 @@ export function ProductsTableClient({
   const [selectedStatus, setSelectedStatus] = useState(initialStatus);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Client-side filtering
-  const filtered = products.filter((p) => {
-    const matchesSearch =
-      !search ||
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.slug.toLowerCase().includes(search.toLowerCase());
+  // Client-side filtering + Active-first / Latest-first sorting
+  const filtered = sortByPriorityAndLatest(
+    products.filter((p) => {
+      const matchesSearch =
+        !search ||
+        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        p.slug.toLowerCase().includes(search.toLowerCase());
 
-    const matchesCategory =
-      !selectedCategory || p.category_id === selectedCategory;
+      const matchesCategory =
+        !selectedCategory || p.category_id === selectedCategory;
 
-    const matchesStatus =
-      selectedStatus === 'all' ||
-      (selectedStatus === 'active' && p.is_active) ||
-      (selectedStatus === 'inactive' && !p.is_active);
+      const matchesStatus =
+        selectedStatus === 'all' ||
+        (selectedStatus === 'active' && p.is_active) ||
+        (selectedStatus === 'inactive' && !p.is_active);
 
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
+      return matchesSearch && matchesCategory && matchesStatus;
+    }),
+    {
+      getStatus: (p) => String(Boolean(p.is_active)),
+      priorityMap: PRODUCT_ACTIVE_PRIORITY,
+    }
+  );
 
   const handleDelete = async (id: string, name: string) => {
     if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Are you sure you want to delete "${name}"? This will also remove its variants and images.`, confirmLabel: 'Delete', danger: true }))) {

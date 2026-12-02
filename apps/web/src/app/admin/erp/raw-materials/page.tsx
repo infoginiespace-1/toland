@@ -10,8 +10,7 @@ export default async function AdminRawMaterialsPage() {
   const { data: materials } = await supabase
     .from('raw_materials')
     .select('*')
-    .order('type', { ascending: true })
-    .order('name', { ascending: true });
+    .order('created_at', { ascending: false });
 
   return (
     <div className="space-y-6">

@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, REVIEW_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface ReviewItem {
   id: string;
@@ -154,18 +155,24 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
   const approvedCount = reviews.filter((r) => r.status === 'approved').length;
   const featuredCount = reviews.filter((r) => r.is_featured).length;
 
-  // Filtered List
-  const filteredReviews = reviews.filter((r) => {
-    if (filterStatus !== 'all' && r.status !== filterStatus) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = r.customer_name?.toLowerCase().includes(q);
-      const matchComment = r.comment?.toLowerCase().includes(q);
-      const matchProduct = r.product?.name?.toLowerCase().includes(q);
-      return matchName || matchComment || matchProduct;
+  // Filtered & Priority-Sorted List (Pending moderation first, latest inside each status)
+  const filteredReviews = sortByPriorityAndLatest(
+    reviews.filter((r) => {
+      if (filterStatus !== 'all' && r.status !== filterStatus) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = r.customer_name?.toLowerCase().includes(q);
+        const matchComment = r.comment?.toLowerCase().includes(q);
+        const matchProduct = r.product?.name?.toLowerCase().includes(q);
+        return matchName || matchComment || matchProduct;
+      }
+      return true;
+    }),
+    {
+      getStatus: (r) => r.status,
+      priorityMap: REVIEW_STATUS_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">

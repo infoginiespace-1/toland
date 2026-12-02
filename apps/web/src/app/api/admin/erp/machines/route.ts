@@ -26,8 +26,7 @@ export async function GET() {
           *,
           assigned_karigar:erp_karigars(id, name, phone, department)
         `)
-        .order('line_number', { ascending: true })
-        .order('machine_code', { ascending: true }),
+        .order('created_at', { ascending: false }),
       supabase
         .from('erp_machine_downtime')
         .select(`

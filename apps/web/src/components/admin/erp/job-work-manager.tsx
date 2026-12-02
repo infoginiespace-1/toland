@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, JOBWORK_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Karigar {
   id: string;
@@ -84,11 +85,19 @@ export function JobWorkManager({
   const [paidAmt, setPaidAmt] = useState('0');
 
   const [printChallan, setPrintChallan] = useState<JobWorkChallan | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const openChallans = challans.filter(
     (c) => c.status === 'issued' || c.status === 'partial_return'
+  );
+  const filteredChallans = sortByPriorityAndLatest(
+    challans.filter((c) => statusFilter === 'all' || c.status === statusFilter),
+    {
+      getStatus: (c) => c.status,
+      priorityMap: JOBWORK_STATUS_PRIORITY,
+    }
   );
   const totalWageEarned = challans.reduce((s, c) => s + Number(c.total_wage || 0), 0);
   const totalWagePaid = challans.reduce((s, c) => s + Number(c.paid_amount || 0), 0);
@@ -292,26 +301,52 @@ export function JobWorkManager({
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setTab('challans')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold ${
-            tab === 'challans' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
-          }`}
-        >
-          Outwork Challans ({challans.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('karigars')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold ${
-            tab === 'karigars' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
-          }`}
-        >
-          Karigar Directory ({karigars.length})
-        </button>
+      {/* Tabs & Status Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('challans')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              tab === 'challans' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
+            }`}
+          >
+            Outwork Challans ({challans.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('karigars')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              tab === 'karigars' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
+            }`}
+          >
+            Karigar Directory ({karigars.length})
+          </button>
+        </div>
+
+        {tab === 'challans' && (
+          <div className="flex items-center gap-1.5 flex-wrap text-xs">
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'issued', label: 'Issued' },
+              { key: 'partial_return', label: 'Partial Return' },
+              { key: 'completed', label: 'Completed' },
+            ].map((st) => (
+              <button
+                key={st.key}
+                type="button"
+                onClick={() => setStatusFilter(st.key)}
+                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  statusFilter === st.key
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-[#F0F7F2] text-muted hover:text-text'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {tab === 'challans' ? (
@@ -330,8 +365,8 @@ export function JobWorkManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#CFE0D5]">
-                {challans.length > 0 ? (
-                  challans.map((c) => (
+                {filteredChallans.length > 0 ? (
+                  filteredChallans.map((c) => (
                     <tr key={c.id} className="hover:bg-[#F0F7F2]/40">
                       <td className="py-3 px-4">
                         <span className="font-mono font-black text-primary block">{c.challan_no}</span>

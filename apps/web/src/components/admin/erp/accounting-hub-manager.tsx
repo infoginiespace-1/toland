@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   BookOpen,
   TrendingUp,
@@ -21,6 +21,7 @@ import { AccountingMigrationBanner } from '@/components/admin/erp/accounting-mig
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import type { TruePnlSummary } from '@/lib/accounting';
 import { askAppConfirm } from '@/components/ui/toast-confirm-provider';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface AccountingHubProps {
   initialData: {
@@ -40,7 +41,12 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
   const [range, setRange] = useState<'all' | 'month' | '30d' | '90d'>('all');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [sortMode, setSortMode] = useState<'latest' | 'doc_date'>('latest');
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    setData(initialData);
+  }, [initialData]);
 
   // Manual Voucher Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -123,7 +129,7 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
 
   const filteredVouchers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (data.vouchers || []).filter((v) => {
+    const matched = (data.vouchers || []).filter((v) => {
       if (typeFilter !== 'all' && v.voucher_type !== typeFilter) return false;
       if (!q) return true;
       return (
@@ -133,7 +139,10 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
         String(v.notes || '').toLowerCase().includes(q)
       );
     });
-  }, [data.vouchers, search, typeFilter]);
+    return sortMode === 'latest'
+      ? sortByLatest(matched, (v) => v.created_at, (v) => v.voucher_date)
+      : sortByLatest(matched, (v) => v.voucher_date, (v) => v.created_at);
+  }, [data.vouchers, search, typeFilter, sortMode]);
 
   const { pnl, liquidity } = data;
 
@@ -359,6 +368,26 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
             <p className="text-xs text-gray-500">Auto-posted entries from Invoices, Expenses, PO Payments, Payroll &amp; Marketplaces.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setSortMode('latest')}
+                className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                  sortMode === 'latest' ? 'bg-[#14532D] text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Latest Entry
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('doc_date')}
+                className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                  sortMode === 'doc_date' ? 'bg-[#14532D] text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Voucher Date
+              </button>
+            </div>
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input

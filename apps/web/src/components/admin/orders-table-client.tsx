@@ -21,6 +21,11 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import {
+  sortByPriorityAndLatest,
+  ORDER_STATUS_PRIORITY,
+  getOrderPriorityRank,
+} from '@/lib/admin-sort';
 
 interface OrdersTableClientProps {
   orders: any[];
@@ -72,29 +77,37 @@ export function OrdersTableClient({ orders }: OrdersTableClientProps) {
     [orders]
   );
 
-  const filtered = orders.filter((o) => {
-    const address = o.address_snapshot || {};
-    const utr = getUpiUtr(o);
-    const matchesSearch =
-      !search ||
-      o.order_no.toLowerCase().includes(search.toLowerCase()) ||
-      (address.name && address.name.toLowerCase().includes(search.toLowerCase())) ||
-      (address.phone && address.phone.includes(search)) ||
-      (address.city && address.city.toLowerCase().includes(search.toLowerCase())) ||
-      (utr && utr.toLowerCase().includes(search.toLowerCase()));
+  const filtered = useMemo(() => {
+    const matching = orders.filter((o) => {
+      const address = o.address_snapshot || {};
+      const utr = getUpiUtr(o);
+      const matchesSearch =
+        !search ||
+        o.order_no.toLowerCase().includes(search.toLowerCase()) ||
+        (address.name && address.name.toLowerCase().includes(search.toLowerCase())) ||
+        (address.phone && address.phone.includes(search)) ||
+        (address.city && address.city.toLowerCase().includes(search.toLowerCase())) ||
+        (utr && utr.toLowerCase().includes(search.toLowerCase()));
 
-    const matchesStatus =
-      statusFilter === 'all'
-        ? true
-        : statusFilter === 'upi_pending'
-        ? o.payment_method === 'upi' &&
-          o.payment_status === 'pending' &&
-          o.status !== 'cancelled' &&
-          o.status !== 'returned'
-        : o.status === statusFilter;
+      const matchesStatus =
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'upi_pending'
+          ? o.payment_method === 'upi' &&
+            o.payment_status === 'pending' &&
+            o.status !== 'cancelled' &&
+            o.status !== 'returned'
+          : o.status === statusFilter;
 
-    return matchesSearch && matchesStatus;
-  });
+      return matchesSearch && matchesStatus;
+    });
+
+    return sortByPriorityAndLatest(matching, {
+      getStatus: (o) => o.status,
+      priorityMap: ORDER_STATUS_PRIORITY,
+      getExtraRank: getOrderPriorityRank,
+    });
+  }, [orders, search, statusFilter]);
 
   const handleQuickVerifyUpi = async (order: any) => {
     const utr = getUpiUtr(order);

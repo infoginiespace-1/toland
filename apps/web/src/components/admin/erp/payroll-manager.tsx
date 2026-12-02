@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Banknote,
   Calendar,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
+import { sortByPriorityAndLatest, PAYROLL_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Karigar {
   id: string;
@@ -84,6 +85,18 @@ export function PayrollManager({
   const [rates, setRates] = useState<OperationRate[]>(initialRates);
   const [attendance, setAttendance] = useState<Attendance[]>(initialAttendance);
   const [wages, setWages] = useState<WageEntry[]>(initialWages);
+
+  useEffect(() => {
+    setRates(initialRates);
+  }, [initialRates]);
+
+  useEffect(() => {
+    setAttendance(initialAttendance);
+  }, [initialAttendance]);
+
+  useEffect(() => {
+    setWages(initialWages);
+  }, [initialWages]);
 
   // Filters & State
   const [searchTerm, setSearchTerm] = useState('');
@@ -302,15 +315,22 @@ export function PayrollManager({
     }
   };
 
-  // Filtered Wages
+  // Filtered & Priority-Sorted Wages (Pending > Carried Forward > Paid, latest first inside each)
   const filteredWages = useMemo(() => {
-    return wages.filter((w) => {
-      const matchesSearch =
-        (w.karigar?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        w.operation_code.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesStatus = statusFilter === 'all' || w.payment_status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
+    return sortByPriorityAndLatest(
+      wages.filter((w) => {
+        const matchesSearch =
+          (w.karigar?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          w.operation_code.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesStatus = statusFilter === 'all' || w.payment_status === statusFilter;
+        return matchesSearch && matchesStatus;
+      }),
+      {
+        getStatus: (w) => w.payment_status,
+        priorityMap: PAYROLL_STATUS_PRIORITY,
+        getDate: (w) => (w as any).created_at || w.week_end_date,
+      }
+    );
   }, [wages, searchTerm, statusFilter]);
 
   return (

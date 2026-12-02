@@ -21,6 +21,7 @@ import {
   Package,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface ActivityItem {
   id: string;
@@ -124,17 +125,19 @@ export function ActivitiesManager({
     }
   };
 
-  const filteredActivities = activities.filter((a) => {
-    if (typeFilter !== 'all' && a.activity_type !== typeFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      const matchDesc = a.description.toLowerCase().includes(q);
-      const matchLead = a.lead?.name.toLowerCase().includes(q) || a.lead?.phone.includes(q);
-      const matchCust = a.customer?.name.toLowerCase().includes(q) || a.customer?.phone.includes(q);
-      return matchDesc || matchLead || matchCust;
-    }
-    return true;
-  });
+  const filteredActivities = sortByLatest(
+    activities.filter((a) => {
+      if (typeFilter !== 'all' && a.activity_type !== typeFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const matchDesc = a.description.toLowerCase().includes(q);
+        const matchLead = a.lead?.name.toLowerCase().includes(q) || a.lead?.phone.includes(q);
+        const matchCust = a.customer?.name.toLowerCase().includes(q) || a.customer?.phone.includes(q);
+        return matchDesc || matchLead || matchCust;
+      }
+      return true;
+    })
+  );
 
   return (
     <div className="space-y-6">

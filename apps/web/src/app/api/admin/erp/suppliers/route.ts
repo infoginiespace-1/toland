@@ -15,7 +15,7 @@ export async function GET() {
     const { data: suppliers, error } = await supabase
       .from('suppliers')
       .select('*')
-      .order('name', { ascending: true });
+      .order('created_at', { ascending: false });
 
     if (error) throw error;
 

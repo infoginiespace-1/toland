@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     let ordQuery = supabase
       .from('erp_marketplace_orders')
       .select('*')
+      .order('created_at', { ascending: false })
       .order('order_date', { ascending: false });
 
     if (channel !== 'all') {
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
     let setQuery = supabase
       .from('erp_marketplace_settlements')
       .select('*')
+      .order('created_at', { ascending: false })
       .order('period_end', { ascending: false });
 
     if (channel !== 'all') {

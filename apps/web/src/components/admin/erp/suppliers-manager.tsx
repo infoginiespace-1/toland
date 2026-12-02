@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface SupplierItem {
   id: string;
@@ -133,12 +134,14 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
     }
   };
 
-  const filtered = suppliers.filter(
-    (s) =>
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      (s.contact_person && s.contact_person.toLowerCase().includes(search.toLowerCase())) ||
-      (s.phone && s.phone.includes(search)) ||
-      (s.gst_number && s.gst_number.toLowerCase().includes(search.toLowerCase()))
+  const filtered = sortByLatest(
+    suppliers.filter(
+      (s) =>
+        s.name.toLowerCase().includes(search.toLowerCase()) ||
+        (s.contact_person && s.contact_person.toLowerCase().includes(search.toLowerCase())) ||
+        (s.phone && s.phone.includes(search)) ||
+        (s.gst_number && s.gst_number.toLowerCase().includes(search.toLowerCase()))
+    )
   );
 
   return (

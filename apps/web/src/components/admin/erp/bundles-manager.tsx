@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Layers,
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { BarcodeSvg } from '@/lib/barcode';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, BUNDLE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 export interface ProductionOperation {
   id: string;
@@ -175,6 +176,18 @@ export function BundlesManager({
   const [bundles, setBundles] = useState<ProductionBundle[]>(initialBundles);
   const [scans, setScans] = useState<BundleScanRecord[]>(initialScans);
   const [metrics, setMetrics] = useState(initialMetrics);
+
+  useEffect(() => {
+    setBundles(initialBundles);
+  }, [initialBundles]);
+
+  useEffect(() => {
+    setScans(initialScans);
+  }, [initialScans]);
+
+  useEffect(() => {
+    setMetrics(initialMetrics);
+  }, [initialMetrics]);
   const [loading, setLoading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -314,23 +327,29 @@ export function BundlesManager({
     }
   };
 
-  // Filtered bundles
+  // Filtered & Priority-Sorted bundles (QC Hold > Cutting/In Progress > Stitched > Completed, latest first inside each)
   const filteredBundles = useMemo(() => {
-    return bundles.filter((b) => {
-      if (filterOrder !== 'all' && b.production_order_id !== filterOrder) return false;
-      if (filterStatus !== 'all' && b.status !== filterStatus) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const bNo = b.bundle_no.toLowerCase();
-        const ordNo = b.production_order?.order_no?.toLowerCase() || '';
-        const pName = b.production_order?.product?.name?.toLowerCase() || '';
-        const size = b.size.toLowerCase();
-        if (!bNo.includes(q) && !ordNo.includes(q) && !pName.includes(q) && !size.includes(q)) {
-          return false;
+    return sortByPriorityAndLatest(
+      bundles.filter((b) => {
+        if (filterOrder !== 'all' && b.production_order_id !== filterOrder) return false;
+        if (filterStatus !== 'all' && b.status !== filterStatus) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const bNo = b.bundle_no.toLowerCase();
+          const ordNo = b.production_order?.order_no?.toLowerCase() || '';
+          const pName = b.production_order?.product?.name?.toLowerCase() || '';
+          const size = b.size.toLowerCase();
+          if (!bNo.includes(q) && !ordNo.includes(q) && !pName.includes(q) && !size.includes(q)) {
+            return false;
+          }
         }
+        return true;
+      }),
+      {
+        getStatus: (b) => b.status,
+        priorityMap: BUNDLE_STATUS_PRIORITY,
       }
-      return true;
-    });
+    );
   }, [bundles, filterOrder, filterStatus, searchQuery]);
 
   // Selected Order for bundle creation preview

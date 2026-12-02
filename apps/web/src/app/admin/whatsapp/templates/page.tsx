@@ -17,7 +17,7 @@ export default async function AdminWhatsAppTemplatesPage() {
   const { data: templates } = await supabase
     .from('wa_templates')
     .select('*')
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false });
 
   const templateList = (templates || []) as any[];
 

@@ -19,6 +19,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, PRODUCT_ACTIVE_PRIORITY } from '@/lib/admin-sort';
 
 interface AutoReplyRule {
   id: string;
@@ -212,15 +213,21 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
     }
   };
 
-  const filteredRules = rules.filter((r) => {
-    if (search) {
-      const q = search.toLowerCase();
-      const matchKey = r.keyword.toLowerCase().includes(q);
-      const matchTpl = r.reply_template_key?.toLowerCase().includes(q);
-      if (!matchKey && !matchTpl) return false;
+  const filteredRules = sortByPriorityAndLatest(
+    rules.filter((r) => {
+      if (search) {
+        const q = search.toLowerCase();
+        const matchKey = r.keyword.toLowerCase().includes(q);
+        const matchTpl = r.reply_template_key?.toLowerCase().includes(q);
+        if (!matchKey && !matchTpl) return false;
+      }
+      return true;
+    }),
+    {
+      getStatus: (r) => String(Boolean(r.is_active)),
+      priorityMap: PRODUCT_ACTIVE_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">

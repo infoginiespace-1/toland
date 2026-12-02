@@ -14,6 +14,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, PRODUCT_ACTIVE_PRIORITY } from '@/lib/admin-sort';
 
 interface TemplateItem {
   id: string;
@@ -147,17 +148,23 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
     }
   };
 
-  const filteredTemplates = templates.filter((t) => {
-    if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      const matchName = t.name.toLowerCase().includes(q);
-      const matchKey = t.key.toLowerCase().includes(q);
-      const matchBody = t.body.toLowerCase().includes(q);
-      if (!matchName && !matchKey && !matchBody) return false;
+  const filteredTemplates = sortByPriorityAndLatest(
+    templates.filter((t) => {
+      if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const matchName = t.name.toLowerCase().includes(q);
+        const matchKey = t.key.toLowerCase().includes(q);
+        const matchBody = t.body.toLowerCase().includes(q);
+        if (!matchName && !matchKey && !matchBody) return false;
+      }
+      return true;
+    }),
+    {
+      getStatus: (t) => String(Boolean(t.is_active)),
+      priorityMap: PRODUCT_ACTIVE_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">

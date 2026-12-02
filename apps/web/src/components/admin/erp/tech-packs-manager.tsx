@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Ruler,
@@ -28,6 +28,7 @@ import {
   Info,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, TECHPACK_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 export interface GradedSpecItem {
   pom_code: string;
@@ -116,6 +117,10 @@ export function TechPacksManager({
   // State
   const [techPacks, setTechPacks] = useState<TechPackItem[]>(initialTechPacks);
   const [selectedTechPack, setSelectedTechPack] = useState<TechPackItem | null>(initialTechPacks[0] || null);
+
+  useEffect(() => {
+    setTechPacks(initialTechPacks);
+  }, [initialTechPacks]);
   const [loading, setLoading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -283,21 +288,27 @@ export function TechPacksManager({
     }
   };
 
-  // Filtered List
+  // Filtered & Priority-Sorted List (Pending Review > Revision Needed > Draft > Approved > Archived, latest first)
   const filteredTechPacks = useMemo(() => {
-    return techPacks.filter((tp) => {
-      if (filterStage !== 'all' && tp.sample_stage !== filterStage) return false;
-      if (filterStatus !== 'all' && tp.approval_status !== filterStatus) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          tp.style_code.toLowerCase().includes(q) ||
-          tp.style_name.toLowerCase().includes(q) ||
-          tp.fit_type.toLowerCase().includes(q)
-        );
+    return sortByPriorityAndLatest(
+      techPacks.filter((tp) => {
+        if (filterStage !== 'all' && tp.sample_stage !== filterStage) return false;
+        if (filterStatus !== 'all' && tp.approval_status !== filterStatus) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            tp.style_code.toLowerCase().includes(q) ||
+            tp.style_name.toLowerCase().includes(q) ||
+            tp.fit_type.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      }),
+      {
+        getStatus: (tp) => tp.approval_status,
+        priorityMap: TECHPACK_STATUS_PRIORITY,
       }
-      return true;
-    });
+    );
   }, [techPacks, filterStage, filterStatus, searchQuery]);
 
   // Current Graded Specs

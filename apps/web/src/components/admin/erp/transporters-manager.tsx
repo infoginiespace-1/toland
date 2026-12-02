@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Truck,
   Plus,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ErpOcrScanner } from './erp-ocr-scanner';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, BILTY_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Transporter {
   id: string;
@@ -84,6 +85,14 @@ export function TransportersManager({
   const [activeTab, setActiveTab] = useState<'bilties' | 'transporters'>('bilties');
   const [transporters, setTransporters] = useState<Transporter[]>(initialTransporters);
   const [bilties, setBilties] = useState<ShipmentBilty[]>(initialBilties);
+
+  useEffect(() => {
+    setTransporters(initialTransporters);
+  }, [initialTransporters]);
+
+  useEffect(() => {
+    setBilties(initialBilties);
+  }, [initialBilties]);
   const [invoices] = useState<InvoiceSummary[]>(initialInvoices);
 
   // Filters
@@ -408,17 +417,23 @@ export function TransportersManager({
     }
   };
 
-  // Filtered Bilties
+  // Filtered & Priority-Sorted Bilties (Booked > In Transit > Delivered > Cancelled, latest first inside each)
   const filteredBilties = useMemo(() => {
-    return bilties.filter((b) => {
-      const matchSearch =
-        b.bilty_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        b.party_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        b.destination_city.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (b.transporter?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = statusFilter === 'all' || b.status === statusFilter;
-      return matchSearch && matchStatus;
-    });
+    return sortByPriorityAndLatest(
+      bilties.filter((b) => {
+        const matchSearch =
+          b.bilty_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          b.party_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          b.destination_city.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (b.transporter?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchStatus = statusFilter === 'all' || b.status === statusFilter;
+        return matchSearch && matchStatus;
+      }),
+      {
+        getStatus: (b) => b.status,
+        priorityMap: BILTY_STATUS_PRIORITY,
+      }
+    );
   }, [bilties, searchTerm, statusFilter]);
 
   return (

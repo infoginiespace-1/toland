@@ -21,8 +21,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from('raw_materials')
       .select('*')
-      .order('type', { ascending: true })
-      .order('name', { ascending: true });
+      .order('created_at', { ascending: false });
 
     if (type && type !== 'all') {
       query = query.eq('type', type);

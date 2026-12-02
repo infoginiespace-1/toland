@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, WHOLESALE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Product {
   id: string;
@@ -261,16 +262,22 @@ export function WholesaleManager({
     .filter((o) => o.status !== 'cancelled')
     .reduce((s, o) => s + Number(o.paid_amount || 0), 0);
 
-  const filtered = orders.filter((o) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      o.quote_no.toLowerCase().includes(q) ||
-      o.buyer_name.toLowerCase().includes(q) ||
-      (o.buyer_company || '').toLowerCase().includes(q) ||
-      o.buyer_phone.toLowerCase().includes(q);
-    const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = sortByPriorityAndLatest(
+    orders.filter((o) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        o.quote_no.toLowerCase().includes(q) ||
+        o.buyer_name.toLowerCase().includes(q) ||
+        (o.buyer_company || '').toLowerCase().includes(q) ||
+        o.buyer_phone.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    {
+      getStatus: (o) => o.status,
+      priorityMap: WHOLESALE_STATUS_PRIORITY,
+    }
+  );
 
   return (
     <div className="space-y-6">

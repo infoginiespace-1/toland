@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, RETURN_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface ReturnHistoryRow {
   id: string;
@@ -99,9 +100,11 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
     }
   });
 
-  const tickets = Array.from(ticketMap.values()).sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  const tickets = sortByPriorityAndLatest(Array.from(ticketMap.values()), {
+    getStatus: (t) => t.currentStatus,
+    priorityMap: RETURN_STATUS_PRIORITY,
+    getDate: (t) => t.createdAt,
+  });
 
   const filteredTickets = tickets.filter((t) => {
     if (filter === 'pending' && !t.currentStatus.endsWith('_requested')) return false;

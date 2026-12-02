@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Plus,
@@ -17,6 +17,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface WashingRecipe {
   id: string;
@@ -44,6 +45,10 @@ export function WashingRecipesManager({
   initialRecipes = [],
 }: WashingRecipesManagerProps) {
   const [recipes, setRecipes] = useState<WashingRecipe[]>(initialRecipes);
+
+  useEffect(() => {
+    setRecipes(initialRecipes);
+  }, [initialRecipes]);
   const [searchTerm, setSearchTerm] = useState('');
   const [washTypeFilter, setWashTypeFilter] = useState('all');
 
@@ -142,16 +147,18 @@ export function WashingRecipesManager({
     }
   };
 
-  // Filtered Recipes
+  // Filtered Recipes (Latest first)
   const filteredRecipes = useMemo(() => {
-    return recipes.filter((r) => {
-      const matchSearch =
-        r.recipe_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.recipe_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (r.target_shade || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchType = washTypeFilter === 'all' || r.wash_type === washTypeFilter;
-      return matchSearch && matchType;
-    });
+    return sortByLatest(
+      recipes.filter((r) => {
+        const matchSearch =
+          r.recipe_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          r.recipe_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (r.target_shade || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchType = washTypeFilter === 'all' || r.wash_type === washTypeFilter;
+        return matchSearch && matchType;
+      })
+    );
   }, [recipes, searchTerm, washTypeFilter]);
 
   return (

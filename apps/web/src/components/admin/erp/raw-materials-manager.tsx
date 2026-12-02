@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest } from '@/lib/admin-sort';
 
 interface RawMaterial {
   id: string;
@@ -29,6 +30,7 @@ interface RawMaterial {
   batch_lot_no?: string | null;
   gsm?: number | null;
   shade?: string | null;
+  created_at?: string;
   updated_at?: string;
 }
 
@@ -201,16 +203,22 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
     }
   };
 
-  const filtered = materials.filter((m) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      m.name.toLowerCase().includes(q) ||
-      m.type.toLowerCase().includes(q) ||
-      (m.batch_lot_no && m.batch_lot_no.toLowerCase().includes(q)) ||
-      (m.shade && m.shade.toLowerCase().includes(q));
-    const matchesType = selectedType === 'all' || m.type === selectedType;
-    return matchesSearch && matchesType;
-  });
+  const filtered = sortByPriorityAndLatest(
+    materials.filter((m) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        m.name.toLowerCase().includes(q) ||
+        m.type.toLowerCase().includes(q) ||
+        (m.batch_lot_no && m.batch_lot_no.toLowerCase().includes(q)) ||
+        (m.shade && m.shade.toLowerCase().includes(q));
+      const matchesType = selectedType === 'all' || m.type === selectedType;
+      return matchesSearch && matchesType;
+    }),
+    {
+      getExtraRank: (m) => (Number(m.stock_qty) <= Number(m.reorder_level) ? 0 : 1),
+      getDate: (m) => m.created_at || m.updated_at,
+    }
+  );
 
   const lowStockCount = materials.filter(
     (m) => Number(m.stock_qty) <= Number(m.reorder_level)

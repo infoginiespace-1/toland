@@ -23,6 +23,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, CUSTOMER_STAGE_PRIORITY } from '@/lib/admin-sort';
 
 interface CustomerRecord {
   id: string;
@@ -201,18 +202,24 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
     }
   };
 
-  // Filter customers
-  const filteredCustomers = customers.filter((c) => {
-    if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      const matchName = c.name?.toLowerCase().includes(q);
-      const matchPhone = c.phone.includes(q);
-      const matchTag = c.tags?.some((t) => t.toLowerCase().includes(q));
-      if (!matchName && !matchPhone && !matchTag) return false;
+  // Filter & Priority-Sort customers (VIP > Active Buyer > Prospect > Lead > Dormant, latest first inside each)
+  const filteredCustomers = sortByPriorityAndLatest(
+    customers.filter((c) => {
+      if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const matchName = c.name?.toLowerCase().includes(q);
+        const matchPhone = c.phone.includes(q);
+        const matchTag = c.tags?.some((t) => t.toLowerCase().includes(q));
+        if (!matchName && !matchPhone && !matchTag) return false;
+      }
+      return true;
+    }),
+    {
+      getStatus: (c) => c.stage,
+      priorityMap: CUSTOMER_STAGE_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">

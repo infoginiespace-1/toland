@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, QC_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface QcInspection {
   id: string;
@@ -75,16 +76,22 @@ export function QcManager({
   const totalReject = inspections.reduce((s, i) => s + Number(i.reject_qty || 0), 0);
   const passRate = totalInspected > 0 ? Math.round((totalPass / totalInspected) * 100) : 100;
 
-  const filtered = inspections.filter((i) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      i.qc_no.toLowerCase().includes(q) ||
-      (i.production_order?.order_no || '').toLowerCase().includes(q) ||
-      (i.raw_material?.name || '').toLowerCase().includes(q) ||
-      (i.defect_reason || '').toLowerCase().includes(q);
-    const matchesStatus = statusFilter === 'all' || i.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = sortByPriorityAndLatest(
+    inspections.filter((i) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        i.qc_no.toLowerCase().includes(q) ||
+        (i.production_order?.order_no || '').toLowerCase().includes(q) ||
+        (i.raw_material?.name || '').toLowerCase().includes(q) ||
+        (i.defect_reason || '').toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'all' || i.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    {
+      getStatus: (i) => i.status,
+      priorityMap: QC_STATUS_PRIORITY,
+    }
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

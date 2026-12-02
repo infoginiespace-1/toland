@@ -20,6 +20,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, CAMPAIGN_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface CampaignItem {
   id: string;
@@ -57,6 +58,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
   const [error, setError] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [cartRecoverLoading, setCartRecoverLoading] = useState(false);
 
   const handleRecoverAbandonedCarts = async () => {
@@ -172,15 +174,22 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
     }
   };
 
-  const filteredCampaigns = campaigns.filter((c) => {
-    if (search) {
-      const q = search.toLowerCase();
-      const matchName = c.name.toLowerCase().includes(q);
-      const matchTpl = c.template_key?.toLowerCase().includes(q);
-      if (!matchName && !matchTpl) return false;
+  const filteredCampaigns = sortByPriorityAndLatest(
+    campaigns.filter((c) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const matchName = c.name.toLowerCase().includes(q);
+        const matchTpl = c.template_key?.toLowerCase().includes(q);
+        if (!matchName && !matchTpl) return false;
+      }
+      return true;
+    }),
+    {
+      getStatus: (c) => c.status,
+      priorityMap: CAMPAIGN_STATUS_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">
@@ -244,8 +253,35 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
         </div>
       )}
 
-      <div className="bg-white p-3.5 rounded-xl border border-[#CFE0D5] shadow-sm">
-        <div className="relative max-w-sm">
+      <div className="bg-white p-3.5 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(
+            [
+              { key: 'all', label: `All (${campaigns.length})` },
+              { key: 'running', label: 'Running' },
+              { key: 'scheduled', label: 'Scheduled' },
+              { key: 'paused', label: 'Paused' },
+              { key: 'draft', label: 'Draft' },
+              { key: 'completed', label: 'Completed' },
+              { key: 'cancelled', label: 'Cancelled' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                statusFilter === tab.key
+                  ? 'bg-[#14532D] text-white shadow-sm'
+                  : 'bg-[#F0F7F2] text-gray-700 hover:bg-[#E3EFE7]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative max-w-sm w-full sm:w-64">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"

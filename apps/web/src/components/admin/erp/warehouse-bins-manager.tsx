@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Grid,
   Plus,
@@ -71,6 +71,10 @@ export function WarehouseBinsManager({
 }: WarehouseBinsManagerProps) {
   const [activeTab, setActiveTab] = useState<'visual' | 'table'>('visual');
   const [bins, setBins] = useState<WarehouseBin[]>(initialBins);
+
+  useEffect(() => {
+    setBins(initialBins);
+  }, [initialBins]);
   const [products] = useState<Product[]>(initialProducts);
   const [variants] = useState<ProductVariant[]>(initialVariants);
 

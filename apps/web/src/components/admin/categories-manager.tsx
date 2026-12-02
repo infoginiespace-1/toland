@@ -18,6 +18,7 @@ import {
 import Link from 'next/link';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface CategoryItem {
   id: string;
@@ -27,6 +28,7 @@ interface CategoryItem {
   image_path?: string | null;
   sort: number;
   is_active: boolean;
+  created_at?: string;
 }
 
 interface CategoriesManagerProps {
@@ -36,6 +38,7 @@ interface CategoriesManagerProps {
 export function CategoriesManager({ categories }: CategoriesManagerProps) {
   const router = useRouter();
   const supabase = createClient();
+  const [sortMode, setSortMode] = useState<'latest' | 'display'>('latest');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
   const [loading, setLoading] = useState(false);
@@ -165,6 +168,26 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setSortMode('latest')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                sortMode === 'latest' ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-text'
+              }`}
+            >
+              Latest Added
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('display')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                sortMode === 'display' ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-text'
+              }`}
+            >
+              Storefront Order
+            </button>
+          </div>
           <ModuleExportBar
             moduleTitle="Denim Categories"
             filePrefix="TOLAND-Categories"
@@ -174,7 +197,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
               { header: 'Slug', key: 'slug' },
               { header: 'Status', accessor: (c) => (c.is_active ? 'Active' : 'Inactive') },
             ]}
-            rows={categories}
+            rows={sortMode === 'latest' ? sortByLatest(categories) : [...categories].sort((a, b) => a.sort - b.sort)}
             summaryPairs={[{ label: 'Categories', value: categories.length }]}
           />
           <button
@@ -202,7 +225,10 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#CFE0D5]">
-              {categories.map((cat) => {
+              {(sortMode === 'latest'
+                ? sortByLatest(categories)
+                : [...categories].sort((a, b) => a.sort - b.sort)
+              ).map((cat) => {
                 const imgUrl = getImageUrl(cat.image_path);
 
                 return (

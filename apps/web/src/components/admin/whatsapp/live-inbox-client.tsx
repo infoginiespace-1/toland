@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { resolveWhatsAppTemplateVars } from '@/lib/whatsapp-templates';
+import { sortByPriorityAndLatest } from '@/lib/admin-sort';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import {
   Send,
@@ -75,6 +76,7 @@ export function LiveInboxClient({
   const supabase = createClient();
   const [messages, setMessages] = useState<WaMessage[]>(initialMessages);
   const [threadSearch, setThreadSearch] = useState('');
+  const [threadFilter, setThreadFilter] = useState<'all' | 'needs_reply'>('all');
   const [selectedPhone10, setSelectedPhone10] = useState<string>(() => {
     const first = initialMessages[0]?.phone;
     return first ? normalizePhone10(first) : '';
@@ -183,15 +185,25 @@ export function LiveInboxClient({
     });
   }
 
-  const threads = Array.from(threadMap.values()).filter((t) => {
-    if (!threadSearch) return true;
-    const q = threadSearch.toLowerCase();
-    return (
-      t.phone10.includes(q) ||
-      t.name.toLowerCase().includes(q) ||
-      t.latestMsg.body.toLowerCase().includes(q)
-    );
-  });
+  const allThreads = Array.from(threadMap.values());
+  const needsReplyCount = allThreads.filter((t) => t.latestMsg.direction === 'inbound').length;
+
+  const threads = sortByPriorityAndLatest(
+    allThreads.filter((t) => {
+      if (threadFilter === 'needs_reply' && t.latestMsg.direction !== 'inbound') return false;
+      if (!threadSearch) return true;
+      const q = threadSearch.toLowerCase();
+      return (
+        t.phone10.includes(q) ||
+        t.name.toLowerCase().includes(q) ||
+        t.latestMsg.body.toLowerCase().includes(q)
+      );
+    }),
+    {
+      getExtraRank: (t) => (t.latestMsg.direction === 'inbound' ? 0 : 1),
+      getDate: (t) => t.latestMsg.created_at,
+    }
+  );
 
   const activeThread = selectedPhone10 ? threadMap.get(selectedPhone10) || null : threads[0] || null;
   const activeContext = activeThread ? contactContexts[activeThread.phone10] : undefined;
@@ -387,7 +399,7 @@ export function LiveInboxClient({
             mobilePane === 'list' ? 'flex' : 'hidden lg:flex'
           } lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#CFE0D5] flex-col h-full overflow-hidden`}
         >
-          <div className="p-3 border-b border-slate-100 shrink-0">
+          <div className="p-3 border-b border-slate-100 shrink-0 space-y-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -397,6 +409,30 @@ export function LiveInboxClient({
                 placeholder="Search customer or phone..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:border-[#14532D]"
               />
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setThreadFilter('all')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  threadFilter === 'all'
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F0F7F2] text-slate-700 hover:bg-[#E3EFE7]'
+                }`}
+              >
+                All ({allThreads.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setThreadFilter('needs_reply')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  threadFilter === 'needs_reply'
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F0F7F2] text-slate-700 hover:bg-[#E3EFE7]'
+                }`}
+              >
+                Needs Reply ({needsReplyCount})
+              </button>
             </div>
           </div>
 

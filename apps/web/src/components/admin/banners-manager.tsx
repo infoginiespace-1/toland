@@ -20,6 +20,7 @@ import {
 import Link from 'next/link';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByLatest } from '@/lib/admin-sort';
 
 export interface BannerItem {
   id: string;
@@ -30,6 +31,7 @@ export interface BannerItem {
   link?: string | null;
   sort: number;
   is_active: boolean;
+  created_at?: string;
 }
 
 interface BannersManagerProps {
@@ -39,6 +41,7 @@ interface BannersManagerProps {
 export function BannersManager({ banners }: BannersManagerProps) {
   const router = useRouter();
   const supabase = createClient();
+  const [sortMode, setSortMode] = useState<'latest' | 'display'>('latest');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<BannerItem | null>(null);
   const [loading, setLoading] = useState(false);
@@ -168,6 +171,26 @@ export function BannersManager({ banners }: BannersManagerProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setSortMode('latest')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                sortMode === 'latest' ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-text'
+              }`}
+            >
+              Latest Added
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('display')}
+              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                sortMode === 'display' ? 'bg-primary text-white shadow-sm' : 'text-muted hover:text-text'
+              }`}
+            >
+              Storefront Order
+            </button>
+          </div>
           <ModuleExportBar
             moduleTitle="Hero Banners & Media"
             filePrefix="TOLAND-Banners"
@@ -179,7 +202,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
               { header: 'Link', key: 'link' },
               { header: 'Active', accessor: (b) => (b.is_active ? 'Yes' : 'No') },
             ]}
-            rows={banners}
+            rows={sortMode === 'latest' ? sortByLatest(banners) : [...banners].sort((a, b) => a.sort - b.sort)}
             summaryPairs={[{ label: 'Banners', value: banners.length }]}
           />
           <button
@@ -194,7 +217,10 @@ export function BannersManager({ banners }: BannersManagerProps) {
 
       {/* Grid of Banners */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {banners.map((b) => {
+        {(sortMode === 'latest'
+          ? sortByLatest(banners)
+          : [...banners].sort((a, b) => a.sort - b.sort)
+        ).map((b) => {
           const mediaUrl = getMediaUrl(b.image_path);
           const videoItem = isVideo(b.image_path, b.media_type);
 

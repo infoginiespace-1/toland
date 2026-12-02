@@ -10,6 +10,7 @@ export default async function AdminBannersPage() {
   const { data: banners } = await supabase
     .from('banners')
     .select('*')
+    .order('created_at', { ascending: false })
     .order('sort', { ascending: true });
 
   return (

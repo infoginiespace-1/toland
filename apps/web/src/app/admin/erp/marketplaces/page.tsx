@@ -15,11 +15,13 @@ export default async function AdminErpMarketplacesPage() {
     supabase
       .from('erp_marketplace_orders')
       .select('*')
+      .order('created_at', { ascending: false })
       .order('order_date', { ascending: false })
       .limit(100),
     supabase
       .from('erp_marketplace_settlements')
       .select('*')
+      .order('created_at', { ascending: false })
       .order('period_end', { ascending: false })
       .limit(50),
     supabase

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { sortByPriorityAndLatest, MARKETPLACE_ORDER_PRIORITY } from '@/lib/admin-sort';
 import {
   Store,
   Upload,
@@ -50,6 +51,7 @@ export interface MarketplaceOrder {
   tracking_id?: string;
   customer_city?: string;
   customer_state?: string;
+  created_at?: string;
 }
 
 export interface MarketplaceSettlement {
@@ -103,6 +105,22 @@ export default function MarketplacesManager({
   const [settlements, setSettlements] = useState<MarketplaceSettlement[]>(initialSettlements || []);
   const [discrepancies, setDiscrepancies] = useState<MarketplaceDiscrepancy[]>(initialDiscrepancies || []);
   const [stats, setStats] = useState(initialStats);
+
+  useEffect(() => {
+    setOrders(initialOrders || []);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    setSettlements(initialSettlements || []);
+  }, [initialSettlements]);
+
+  useEffect(() => {
+    setDiscrepancies(initialDiscrepancies || []);
+  }, [initialDiscrepancies]);
+
+  useEffect(() => {
+    setStats(initialStats);
+  }, [initialStats]);
   const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies'>('overview');
   const [selectedChannel, setSelectedChannel] = useState<'all' | 'amazon' | 'flipkart'>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -173,7 +191,7 @@ export default function MarketplacesManager({
           order_status: o.order_status || 'shipped',
         };
       });
-      setLabelDraftOrders((prev) => [...prev, ...normalized]);
+      setLabelDraftOrders((prev) => [...normalized, ...prev]);
       setUploadFeedback(`Extracted ${normalized.length} order(s) from label. Review & click Save Orders.`);
     }
   };
@@ -213,7 +231,7 @@ export default function MarketplacesManager({
       }
     }
     if (parsed.length > 0) {
-      setLabelDraftOrders((prev) => [...prev, ...parsed]);
+      setLabelDraftOrders((prev) => [...parsed, ...prev]);
       setUploadFeedback(`Loaded ${parsed.length} row(s) from ${file.name}.`);
     } else {
       setUploadFeedback('Could not detect rows. Expected columns: order_id, sku, price, qty.');
@@ -424,19 +442,26 @@ Seller: Toland Denim Unit`;
   };
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (selectedChannel !== 'all' && o.channel !== selectedChannel) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          o.marketplace_order_id.toLowerCase().includes(q) ||
-          o.sku.toLowerCase().includes(q) ||
-          o.title.toLowerCase().includes(q) ||
-          (o.tracking_id || '').toLowerCase().includes(q)
-        );
+    return sortByPriorityAndLatest(
+      orders.filter((o) => {
+        if (selectedChannel !== 'all' && o.channel !== selectedChannel) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          return (
+            o.marketplace_order_id.toLowerCase().includes(q) ||
+            o.sku.toLowerCase().includes(q) ||
+            o.title.toLowerCase().includes(q) ||
+            (o.tracking_id || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      }),
+      {
+        getStatus: (o) => o.order_status,
+        priorityMap: MARKETPLACE_ORDER_PRIORITY,
+        getDate: (o) => o.created_at || o.order_date,
       }
-      return true;
-    });
+    );
   }, [orders, selectedChannel, search]);
 
   return (

@@ -15,7 +15,7 @@ export async function GET() {
     const { data: templates, error } = await supabase
       .from('wa_templates')
       .select('*')
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: false });
 
     if (error) throw error;
 

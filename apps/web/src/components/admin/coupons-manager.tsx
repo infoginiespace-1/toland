@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest } from '@/lib/admin-sort';
 
 interface CouponItem {
   id: string;
@@ -27,6 +28,7 @@ interface CouponItem {
   valid_from: string;
   valid_to?: string | null;
   is_active: boolean;
+  created_at?: string;
 }
 
 interface CouponsManagerProps {
@@ -35,6 +37,7 @@ interface CouponsManagerProps {
 
 export function CouponsManager({ coupons }: CouponsManagerProps) {
   const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<CouponItem | null>(null);
   const [loading, setLoading] = useState(false);
@@ -179,6 +182,38 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
         </div>
       </div>
 
+      {/* Status Filter + Coupons Table */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {(
+          [
+            { key: 'all', label: `All (${coupons.length})` },
+            {
+              key: 'active',
+              label: `Active (${
+                coupons.filter((c) => c.is_active && !(c.valid_to && new Date(c.valid_to) < new Date())).length
+              })`,
+            },
+            {
+              key: 'inactive',
+              label: `Inactive / Expired (${
+                coupons.filter((c) => !c.is_active || (c.valid_to && new Date(c.valid_to) < new Date())).length
+              })`,
+            },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setStatusFilter(t.key)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              statusFilter === t.key ? 'bg-primary text-white shadow-sm' : 'bg-[#F0F7F2] text-muted hover:text-text'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* Coupons Table */}
       <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -194,7 +229,23 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#CFE0D5]">
-              {coupons.map((c) => {
+              {sortByPriorityAndLatest(
+                coupons.filter((c) => {
+                  const expired = Boolean(c.valid_to && new Date(c.valid_to) < new Date());
+                  const live = c.is_active && !expired;
+                  if (statusFilter === 'active') return live;
+                  if (statusFilter === 'inactive') return !live;
+                  return true;
+                }),
+                {
+                  getExtraRank: (c) => {
+                    const expired = Boolean(c.valid_to && new Date(c.valid_to) < new Date());
+                    if (c.is_active && !expired) return 0;
+                    if (!c.is_active) return 1;
+                    return 2;
+                  },
+                }
+              ).map((c) => {
                 const isExpired = c.valid_to && new Date(c.valid_to) < new Date();
 
                 return (

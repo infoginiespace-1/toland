@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, PO_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Supplier {
   id: string;
@@ -359,15 +360,21 @@ export function PurchaseOrdersManager({
     }
   };
 
-  const filtered = purchaseOrders.filter((po) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      po.po_no.toLowerCase().includes(q) ||
-      (po.supplier?.name && po.supplier.name.toLowerCase().includes(q)) ||
-      (po.supplier_invoice_no && po.supplier_invoice_no.toLowerCase().includes(q));
-    const matchesStatus = statusFilter === 'all' || po.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = sortByPriorityAndLatest(
+    purchaseOrders.filter((po) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        po.po_no.toLowerCase().includes(q) ||
+        (po.supplier?.name && po.supplier.name.toLowerCase().includes(q)) ||
+        (po.supplier_invoice_no && po.supplier_invoice_no.toLowerCase().includes(q));
+      const matchesStatus = statusFilter === 'all' || po.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    {
+      getStatus: (po) => po.status,
+      priorityMap: PO_STATUS_PRIORITY,
+    }
+  );
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Wrench,
   Plus,
@@ -17,6 +17,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { sortByPriorityAndLatest, MACHINE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Machine {
   id: string;
@@ -84,6 +85,14 @@ export function MachinesManager({
   const [activeTab, setActiveTab] = useState<'machines' | 'downtime'>('machines');
   const [machines, setMachines] = useState<Machine[]>(initialMachines);
   const [downtimes, setDowntimes] = useState<MachineDowntime[]>(initialDowntimes);
+
+  useEffect(() => {
+    setMachines(initialMachines);
+  }, [initialMachines]);
+
+  useEffect(() => {
+    setDowntimes(initialDowntimes);
+  }, [initialDowntimes]);
   const [karigars] = useState<Karigar[]>(initialKarigars);
 
   // Filters
@@ -265,17 +274,23 @@ export function MachinesManager({
     }
   };
 
-  // Filtered Machines
+  // Filtered & Priority-Sorted Machines (Breakdown > Maintenance > Idle > Running, latest first inside each)
   const filteredMachines = useMemo(() => {
-    return machines.filter((m) => {
-      const matchSearch =
-        m.machine_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.line_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (m.assigned_karigar?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = statusFilter === 'all' || m.status === statusFilter;
-      return matchSearch && matchStatus;
-    });
+    return sortByPriorityAndLatest(
+      machines.filter((m) => {
+        const matchSearch =
+          m.machine_code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          m.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          m.line_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (m.assigned_karigar?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchStatus = statusFilter === 'all' || m.status === statusFilter;
+        return matchSearch && matchStatus;
+      }),
+      {
+        getStatus: (m) => m.status,
+        priorityMap: MACHINE_STATUS_PRIORITY,
+      }
+    );
   }, [machines, searchTerm, statusFilter]);
 
   return (

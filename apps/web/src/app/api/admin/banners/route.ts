@@ -19,6 +19,7 @@ export async function GET() {
     const { data: banners, error } = await supabase
       .from('banners')
       .select('*')
+      .order('created_at', { ascending: false })
       .order('sort', { ascending: true });
 
     if (error) throw error;

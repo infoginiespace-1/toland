@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByLatest } from '@/lib/admin-sort';
 
 interface FollowupItem {
   id: string;
@@ -80,9 +81,11 @@ export function FollowupsManager({
   const now = new Date();
   const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
 
-  const pendingList = followups.filter((f) => !f.done);
+  const pendingList = [...followups.filter((f) => !f.done)].sort(
+    (a, b) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime()
+  );
   const dueSoonList = pendingList.filter((f) => new Date(f.due_at) <= todayEnd);
-  const completedList = followups.filter((f) => f.done);
+  const completedList = sortByLatest(followups.filter((f) => f.done));
 
   const handleOpenAddModal = () => {
     setTargetType('lead');

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { sortByLatest } from '@/lib/admin-sort';
 import {
   Receipt,
   Plus,
@@ -89,10 +90,23 @@ export default function ExpensesManager({
   const [stats, setStats] = useState(initialStats);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  useEffect(() => {
+    setExpenses(initialExpenses || []);
+  }, [initialExpenses]);
+
+  useEffect(() => {
+    setCategories(initialCategories || []);
+  }, [initialCategories]);
+
+  useEffect(() => {
+    setStats(initialStats);
+  }, [initialStats]);
+
   // Filters
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedPaymentMode, setSelectedPaymentMode] = useState('all');
+  const [sortMode, setSortMode] = useState<'latest' | 'doc_date'>('latest');
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -312,9 +326,9 @@ export default function ExpensesManager({
     }
   };
 
-  // Filtered List
+  // Filtered & Sorted List (Latest Entry first by default, or Expense Date)
   const filteredExpenses = useMemo(() => {
-    return expenses.filter((item) => {
+    const matched = expenses.filter((item) => {
       if (selectedCategory !== 'all' && item.category_id !== selectedCategory) {
         return false;
       }
@@ -333,7 +347,10 @@ export default function ExpensesManager({
       }
       return true;
     });
-  }, [expenses, selectedCategory, selectedPaymentMode, search]);
+    return sortMode === 'latest'
+      ? sortByLatest(matched, (x) => x.created_at, (x) => x.expense_date)
+      : sortByLatest(matched, (x) => x.expense_date, (x) => x.created_at);
+  }, [expenses, selectedCategory, selectedPaymentMode, search, sortMode]);
 
   const getCategoryIcon = (name: string) => {
     const l = name.toLowerCase();
@@ -576,7 +593,28 @@ export default function ExpensesManager({
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="inline-flex items-center rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setSortMode('latest')}
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                sortMode === 'latest' ? 'bg-[#14532D] text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Latest Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('doc_date')}
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                sortMode === 'doc_date' ? 'bg-[#14532D] text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Bill Date
+            </button>
+          </div>
+
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}

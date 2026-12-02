@@ -27,8 +27,7 @@ export async function GET() {
           product:products(id, name),
           variant:product_variants(id, size, color, sku)
         `)
-        .order('zone', { ascending: true })
-        .order('bin_code', { ascending: true }),
+        .order('created_at', { ascending: false }),
       supabase.from('products').select('id, name').order('name', { ascending: true }).limit(200),
       supabase
         .from('product_variants')

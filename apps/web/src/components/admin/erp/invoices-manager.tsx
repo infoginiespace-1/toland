@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   Plus,
@@ -22,6 +22,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { computeReceivableAging, getApparelGstRate } from '@/lib/accounting';
+import { sortByPriorityAndLatest, INVOICE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface InvoiceItem {
   description: string;
@@ -109,6 +110,14 @@ export function InvoicesManager({
   const [activeTab, setActiveTab] = useState<'invoices' | 'ledger'>('invoices');
   const [invoices, setInvoices] = useState<B2BInvoice[]>(initialInvoices);
   const [ledger, setLedger] = useState<PartyLedgerEntry[]>(initialLedger);
+
+  useEffect(() => {
+    setInvoices(initialInvoices);
+  }, [initialInvoices]);
+
+  useEffect(() => {
+    setLedger(initialLedger);
+  }, [initialLedger]);
 
   // Search & Filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -427,16 +436,22 @@ export function InvoicesManager({
     showToast(`E-Way Bill JSON exported for ${inv.invoice_no}`);
   };
 
-  // Filtered Invoices
+  // Filtered & Priority-Sorted Invoices (Overdue > Unpaid > Partial > Paid > Cancelled, latest first inside each)
   const filteredInvoices = useMemo(() => {
-    return invoices.filter((inv) => {
-      const matchSearch =
-        inv.invoice_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.party_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (inv.party_gstin || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchStatus = statusFilter === 'all' || inv.status === statusFilter;
-      return matchSearch && matchStatus;
-    });
+    return sortByPriorityAndLatest(
+      invoices.filter((inv) => {
+        const matchSearch =
+          inv.invoice_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          inv.party_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (inv.party_gstin || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchStatus = statusFilter === 'all' || inv.status === statusFilter;
+        return matchSearch && matchStatus;
+      }),
+      {
+        getStatus: (inv) => inv.status,
+        priorityMap: INVOICE_STATUS_PRIORITY,
+      }
+    );
   }, [invoices, searchTerm, statusFilter]);
 
   // Filtered Ledger

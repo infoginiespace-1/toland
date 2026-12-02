@@ -26,6 +26,7 @@ import {
 import { PriceTagBarcodeModal } from '@/components/admin/erp/price-tag-barcode-modal';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, PRODUCTION_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface Product {
   id: string;
@@ -222,15 +223,21 @@ export function ProductionManager({
   });
   const anyShortfall = bomRequirements.some((r) => r.hasShortfall);
 
-  const filteredOrders = productionOrders.filter((o) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      o.order_no.toLowerCase().includes(q) ||
-      (o.product?.name || '').toLowerCase().includes(q) ||
-      (o.variant?.sku || '').toLowerCase().includes(q);
-    const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filteredOrders = sortByPriorityAndLatest(
+    productionOrders.filter((o) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        o.order_no.toLowerCase().includes(q) ||
+        (o.product?.name || '').toLowerCase().includes(q) ||
+        (o.variant?.sku || '').toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    {
+      getStatus: (o) => o.status,
+      priorityMap: PRODUCTION_STATUS_PRIORITY,
+    }
+  );
 
   const inProgressOrders = productionOrders.filter((o) => o.status === 'in_progress');
   const completedOrders = productionOrders.filter((o) => o.status === 'completed');

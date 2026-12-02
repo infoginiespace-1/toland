@@ -10,7 +10,7 @@ export default async function AdminSuppliersPage() {
   const { data: suppliers } = await supabase
     .from('suppliers')
     .select('*')
-    .order('name', { ascending: true });
+    .order('created_at', { ascending: false });
 
   return (
     <div className="space-y-6">

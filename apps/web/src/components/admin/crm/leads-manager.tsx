@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { sortByPriorityAndLatest, LEAD_STAGE_PRIORITY } from '@/lib/admin-sort';
 
 interface LeadItem {
   id: string;
@@ -288,16 +289,22 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
     }
   };
 
-  // Filter leads
-  const filteredLeads = leads.filter((l) => {
-    if (search) {
-      const q = search.toLowerCase();
-      const matchName = l.name.toLowerCase().includes(q);
-      const matchPhone = l.phone.includes(q);
-      if (!matchName && !matchPhone) return false;
+  // Filter & Priority-Sort leads (New > Negotiation > Sample Sent > Contacted > Converted > Lost, latest first inside each)
+  const filteredLeads = sortByPriorityAndLatest(
+    leads.filter((l) => {
+      if (search) {
+        const q = search.toLowerCase();
+        const matchName = l.name.toLowerCase().includes(q);
+        const matchPhone = l.phone.includes(q);
+        if (!matchName && !matchPhone) return false;
+      }
+      return true;
+    }),
+    {
+      getStatus: (l) => l.stage,
+      priorityMap: LEAD_STAGE_PRIORITY,
     }
-    return true;
-  });
+  );
 
   return (
     <div className="space-y-6">
