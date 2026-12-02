@@ -63,7 +63,7 @@ describe('ERP & Manufacturing Top-to-Bottom Workflow Sequence', () => {
     assert.ok(indexOf('erp_accounting') < indexOf('erp_gst_reports'));
   });
 
-  test('Preserves all 45 granular group permissions cleanly without duplicates or broken stage mapping', () => {
+  test('Preserves all 46 granular group permissions cleanly without duplicates or broken stage mapping', () => {
     const allItems = [
       ...COMMAND_PERMISSION_ITEMS,
       ...STOREFRONT_PERMISSION_ITEMS,
@@ -72,8 +72,9 @@ describe('ERP & Manufacturing Top-to-Bottom Workflow Sequence', () => {
       ...WHATSAPP_PERMISSION_ITEMS,
     ];
     const keys = allItems.map((i) => i.key);
-    assert.equal(keys.length, 45);
-    assert.equal(new Set(keys).size, 45);
+    assert.equal(keys.length, 46);
+    assert.equal(new Set(keys).size, 46);
+    assert.ok(CRM_PERMISSION_ITEMS.some((i) => i.key === 'crm_field_sales'));
 
     const steps = getSequentialErpSteps();
     assert.equal(steps.length, 26);

@@ -69,6 +69,7 @@ export const ERP_PERMISSION_ITEMS = [
 
 export const CRM_PERMISSION_ITEMS = [
   { key: 'crm_leads', label: 'B2B Leads Pipeline', href: '/admin/crm/leads', description: 'Wholesale inquiries & deal stages' },
+  { key: 'crm_field_sales', label: 'Field Sales & Market Beats', href: '/admin/crm/field-sales', description: 'Shop check-ins, sample kits, quick B2B booking, vasooli & TA/DA' },
   { key: 'crm_followups', label: 'Scheduled Follow-ups', href: '/admin/crm/followups', description: 'Call & WhatsApp task reminders' },
   { key: 'crm_customers', label: 'Customer Directory', href: '/admin/crm/customers', description: 'Buyer profiles & tiers' },
   { key: 'crm_activities', label: 'Activity Audit Feed', href: '/admin/crm/activities', description: 'Sales interaction timeline' },

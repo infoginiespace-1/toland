@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Plus,
   PhoneCall,
+  MapPin,
 } from 'lucide-react';
 import type { AdminModule } from '@/lib/rbac';
 
@@ -83,6 +84,15 @@ export function CrmOverviewClient({
             >
               <Plus className="w-4 h-4" />
               <span>B2B Leads Pipeline</span>
+            </Link>
+          )}
+          {can('crm_field_sales') && (
+            <Link
+              href="/admin/crm/field-sales"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs font-bold text-[#14532D] hover:bg-[#E3EFE7] transition"
+            >
+              <MapPin className="w-4 h-4" />
+              <span>Field Sales &amp; Beats</span>
             </Link>
           )}
           {can('crm_followups') && (

@@ -14,6 +14,7 @@ export type AppRole =
   | 'erp_manager'
   | 'sales_crm'
   | 'marketing'
+  | 'field_sales'
   | 'admin';
 
 export type AdminModule =
@@ -55,6 +56,7 @@ export type AdminModule =
   | 'erp_gst_reports'
   | 'crm_customers'
   | 'crm_leads'
+  | 'crm_field_sales'
   | 'crm_followups'
   | 'crm_activities'
   | 'wa_inbox'
@@ -83,6 +85,7 @@ export const ALL_ROLES: AppRole[] = [
   'admin',
   'erp_manager',
   'sales_crm',
+  'field_sales',
   'marketing',
   'staff',
   'customer',
@@ -92,6 +95,7 @@ export const TEAM_ROLES: AppRole[] = [
   'admin',
   'erp_manager',
   'sales_crm',
+  'field_sales',
   'marketing',
   'staff',
 ];
@@ -230,9 +234,23 @@ export const ROLE_META: Record<
       'erp_marketplaces',
       'crm_customers',
       'crm_leads',
+      'crm_field_sales',
       'crm_followups',
       'crm_activities',
       'wa_inbox',
+    ],
+  },
+  field_sales: {
+    label: 'Field Sales Rep',
+    shortLabel: 'Field Rep',
+    description: 'Market beat visits, shop check-ins, sample gaddi tracking, quick B2B booking, vasooli & TA/DA claims.',
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
+    modules: [
+      'dashboard',
+      'crm_field_sales',
+      'crm_leads',
+      'crm_followups',
+      'erp_b2b_tiers',
     ],
   },
   marketing: {
@@ -429,6 +447,7 @@ export function requiredModuleForAdminPath(pathname: string): AdminModule {
   if (pathname.startsWith('/admin/erp')) return 'erp_overview';
 
   if (pathname.startsWith('/admin/crm/customers')) return 'crm_customers';
+  if (pathname.startsWith('/admin/crm/field-sales')) return 'crm_field_sales';
   if (pathname.startsWith('/admin/crm/leads')) return 'crm_leads';
   if (pathname.startsWith('/admin/crm/followups')) return 'crm_followups';
   if (pathname.startsWith('/admin/crm/activities')) return 'crm_activities';
@@ -445,7 +464,7 @@ export function requiredModuleForAdminPath(pathname: string): AdminModule {
 
 export function requiredModulesForAdminPath(pathname: string): AdminModule[] {
   if (pathname === '/admin/crm' || pathname === '/admin/crm/') {
-    return ['crm_leads', 'crm_followups', 'crm_customers', 'crm_activities'];
+    return ['crm_leads', 'crm_field_sales', 'crm_followups', 'crm_customers', 'crm_activities'];
   }
   if (pathname === '/admin/erp' || pathname === '/admin/erp/') {
     return ALL_GRANULAR_PERMISSIONS.filter((k) => k.startsWith('erp_'));

@@ -9,6 +9,8 @@ import {
   MACHINE_STATUS_PRIORITY,
   INVOICE_STATUS_PRIORITY,
   LEAD_STAGE_PRIORITY,
+  FIELD_COLLECTION_PRIORITY,
+  FIELD_EXPENSE_PRIORITY,
 } from '../apps/web/src/lib/admin-sort-core.mjs';
 
 describe('Admin Panel Global Sorting & Priority Engine', () => {
@@ -131,6 +133,36 @@ describe('Admin Panel Global Sorting & Priority Engine', () => {
     assert.deepEqual(
       sortedLeads.map((l) => l.id),
       ['l3', 'l2', 'l1']
+    );
+  });
+
+  test('Field Sales vasooli and TA/DA claims prioritize pending verification/approval above settled', () => {
+    const vasooli = [
+      { id: 'v1', status: 'verified', created_at: '2026-12-02T14:00:00Z' },
+      { id: 'v2', status: 'pending_verification', created_at: '2026-12-01T10:00:00Z' },
+      { id: 'v3', status: 'pending_verification', created_at: '2026-12-02T11:00:00Z' },
+    ];
+    const sortedVasooli = sortByPriorityAndLatest(vasooli, {
+      getStatus: (v) => v.status,
+      priorityMap: FIELD_COLLECTION_PRIORITY,
+    });
+    assert.deepEqual(
+      sortedVasooli.map((v) => v.id),
+      ['v3', 'v2', 'v1']
+    );
+
+    const tada = [
+      { id: 'e1', status: 'paid', created_at: '2026-12-02T14:00:00Z' },
+      { id: 'e2', status: 'pending', created_at: '2026-12-01T10:00:00Z' },
+      { id: 'e3', status: 'approved', created_at: '2026-12-02T09:00:00Z' },
+    ];
+    const sortedTada = sortByPriorityAndLatest(tada, {
+      getStatus: (e) => e.status,
+      priorityMap: FIELD_EXPENSE_PRIORITY,
+    });
+    assert.deepEqual(
+      sortedTada.map((e) => e.id),
+      ['e2', 'e3', 'e1']
     );
   });
 });

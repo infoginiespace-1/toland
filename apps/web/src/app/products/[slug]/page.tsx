@@ -80,7 +80,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   // Draft Guard: If product is inactive, only allow authenticated admin/staff to preview
   const userRole = authData?.user?.app_metadata?.role || authData?.user?.user_metadata?.role;
-  const isTeam = ['admin', 'staff', 'erp_manager', 'sales_crm', 'marketing'].includes(userRole);
+  const isTeam = ['admin', 'staff', 'erp_manager', 'sales_crm', 'field_sales', 'marketing'].includes(userRole);
 
   if (!product.is_active && !isTeam) {
     notFound();

@@ -279,3 +279,23 @@ export const MARKETPLACE_ORDER_PRIORITY = {
   settled: 4,
   cancelled: 5,
 };
+
+export const FIELD_COLLECTION_PRIORITY = {
+  pending_verification: 0,
+  verified: 1,
+  rejected: 2,
+};
+
+export const FIELD_EXPENSE_PRIORITY = {
+  pending: 0,
+  approved: 1,
+  paid: 2,
+  rejected: 3,
+};
+
+export const FIELD_KIT_PRIORITY = {
+  issued: 0,
+  partial_returned: 1,
+  returned: 2,
+  closed: 3,
+};

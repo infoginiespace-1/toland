@@ -10,6 +10,7 @@ import {
   Users,
   Activity,
   ArrowRight,
+  MapPin,
 } from 'lucide-react';
 import { AdminModule } from '@/lib/rbac';
 
@@ -28,9 +29,10 @@ const CRM_STEPS: Array<{
 }> = [
   { href: '/admin/crm', label: 'CRM Overview', icon: LayoutDashboard, exact: true },
   { key: 'crm_leads', step: '1', href: '/admin/crm/leads', label: 'B2B Leads Pipeline', icon: Contact },
-  { key: 'crm_followups', step: '2', href: '/admin/crm/followups', label: 'Follow-ups', icon: CalendarClock },
-  { key: 'crm_customers', step: '3', href: '/admin/crm/customers', label: 'Customer Directory', icon: Users },
-  { key: 'crm_activities', step: '4', href: '/admin/crm/activities', label: 'Activity Feed', icon: Activity },
+  { key: 'crm_field_sales', step: '2', href: '/admin/crm/field-sales', label: 'Field Sales & Beats', icon: MapPin },
+  { key: 'crm_followups', step: '3', href: '/admin/crm/followups', label: 'Follow-ups', icon: CalendarClock },
+  { key: 'crm_customers', step: '4', href: '/admin/crm/customers', label: 'Customer Directory', icon: Users },
+  { key: 'crm_activities', step: '5', href: '/admin/crm/activities', label: 'Activity Feed', icon: Activity },
 ];
 
 export function CrmSubNav({ permissions, isSuperAdmin = false }: CrmSubNavProps) {

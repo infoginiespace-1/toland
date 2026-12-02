@@ -119,6 +119,8 @@ export default async function AdminDashboardPage() {
     followupsRes,
     returnsHistoryRes,
     machinesRes,
+    fieldCollectionsRes,
+    fieldExpensesRes,
   ] = await Promise.all([
     can('products')
       ? supabase.from('products').select('*', { count: 'exact', head: true })
@@ -200,6 +202,12 @@ export default async function AdminDashboardPage() {
       : Promise.resolve({ data: [] }),
     can('erp_machines')
       ? (supabase as any).from('erp_machines').select('id, status')
+      : Promise.resolve({ data: [] }),
+    can('crm_field_sales')
+      ? (supabase as any).from('field_collections').select('id, status')
+      : Promise.resolve({ data: [] }),
+    can('crm_field_sales')
+      ? (supabase as any).from('field_expenses').select('id, status')
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -284,6 +292,12 @@ export default async function AdminDashboardPage() {
   const breakdownMachinesCount = (((machinesRes as any)?.data || []) as any[]).filter(
     (m) => m.status === 'breakdown'
   ).length;
+  const pendingFieldVasooliCount = (((fieldCollectionsRes as any)?.data || []) as any[]).filter(
+    (c) => c.status === 'pending_verification'
+  ).length;
+  const pendingFieldExpensesCount = (((fieldExpensesRes as any)?.data || []) as any[]).filter(
+    (e) => e.status === 'pending'
+  ).length;
 
   const actionQueueItems = [
     can('orders') && pendingUpiCount > 0
@@ -334,6 +348,26 @@ export default async function AdminDashboardPage() {
           href: '/admin/crm/followups',
           tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
           badge: 'bg-rose-600 text-white',
+        }
+      : null,
+    can('crm_field_sales') && pendingFieldVasooliCount > 0
+      ? {
+          key: 'field_vasooli',
+          label: 'Field Vasooli Verification',
+          count: pendingFieldVasooliCount,
+          href: '/admin/crm/field-sales',
+          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
+          badge: 'bg-amber-600 text-white',
+        }
+      : null,
+    can('crm_field_sales') && pendingFieldExpensesCount > 0
+      ? {
+          key: 'field_tada',
+          label: 'Field TA/DA Claims Pending',
+          count: pendingFieldExpensesCount,
+          href: '/admin/crm/field-sales',
+          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
+          badge: 'bg-[#14532D] text-white',
         }
       : null,
     can('erp_raw_materials') && lowRawCount > 0

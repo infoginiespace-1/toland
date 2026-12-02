@@ -53,6 +53,7 @@ import {
   BookOpen,
   Landmark,
   FileCheck2,
+  MapPin,
 } from 'lucide-react';
 import {
   AdminModule,
@@ -101,6 +102,7 @@ const MODULE_ICON_MAP: Record<AdminModule, any> = {
   erp_gst_reports: FileCheck2,
   crm_customers: Users,
   crm_leads: Contact,
+  crm_field_sales: MapPin,
   crm_followups: CalendarClock,
   crm_activities: Activity,
   wa_inbox: MessageSquare,
