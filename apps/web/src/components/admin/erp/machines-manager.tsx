@@ -16,6 +16,7 @@ import {
   User,
   Settings,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface Machine {
   id: string;
@@ -298,17 +299,36 @@ export function MachinesManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Wrench className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Wrench className="w-7 h-7 text-[#14532D]" />
             Sewing Machine Assets & Breakdown Downtime Tracker
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Track heavy sewing machine assets, schedule oil/needle preventive maintenance, and minimize line downtime.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Sewing Machine Assets"
+            filePrefix="TOLAND-Machines"
+            columns={[
+              { header: 'Code', key: 'machine_code' },
+              { header: 'Brand', key: 'brand' },
+              { header: 'Type', key: 'machine_type' },
+              { header: 'Line', key: 'line_number' },
+              { header: 'Karigar', accessor: (m) => m.assigned_karigar?.name || '' },
+              { header: 'Status', key: 'status' },
+              { header: 'Next Service', key: 'next_service_due' },
+            ]}
+            rows={filteredMachines}
+            summaryPairs={[
+              { label: 'Machines', value: filteredMachines.length },
+              { label: 'Running', value: metrics.running },
+              { label: 'Breakdowns', value: metrics.breakdowns },
+            ]}
+          />
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
@@ -321,45 +341,45 @@ export function MachinesManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Machine Assets</span>
-            <Settings className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <Settings className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.total}
           </p>
           <p className="text-xs text-gray-500 mt-1">Specialized sewing workstations</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Running on Lines</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">
+          <p className="text-2xl font-bold text-emerald-600 mt-2">
             {metrics.running} <span className="text-sm font-normal text-gray-400">/ {metrics.total} active</span>
           </p>
           <p className="text-xs text-gray-500 mt-1">Operational line balance</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Breakdowns</span>
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
-          <p className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-2">
+          <p className="text-2xl font-bold text-rose-600 mt-2">
             {metrics.breakdowns}
           </p>
           <p className="text-xs text-gray-500 mt-1">Requiring mechanic repair</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Service Due (10d)</span>
-            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             {metrics.serviceDue}
           </p>
           <p className="text-xs text-gray-500 mt-1">Preventive oil & needle change</p>
@@ -367,13 +387,13 @@ export function MachinesManager({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('machines')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'machines'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Settings className="w-4 h-4" />
@@ -384,8 +404,8 @@ export function MachinesManager({
           onClick={() => setActiveTab('downtime')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'downtime'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <AlertTriangle className="w-4 h-4" />
@@ -404,7 +424,7 @@ export function MachinesManager({
                 placeholder="Search machine code, brand, line..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -412,7 +432,7 @@ export function MachinesManager({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm"
+                className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
               >
                 <option value="all">All Operational Statuses</option>
                 <option value="running">Running</option>
@@ -422,9 +442,9 @@ export function MachinesManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Machine Code</th>
                   <th className="px-4 py-3">Machine Type</th>
@@ -435,23 +455,23 @@ export function MachinesManager({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredMachines.map((m) => (
-                  <tr key={m.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                    <td className="px-4 py-3 font-mono font-bold text-gray-900 dark:text-white">
+                  <tr key={m.id} className="hover:bg-gray-50/50">
+                    <td className="px-4 py-3 font-mono font-bold text-gray-900">
                       {m.machine_code}
                     </td>
-                    <td className="px-4 py-3 text-xs font-medium text-gray-700 dark:text-neutral-200">
+                    <td className="px-4 py-3 text-xs font-medium text-gray-700">
                       {MACHINE_TYPE_LABELS[m.machine_type] || m.machine_type}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-semibold text-gray-900 dark:text-white">{m.brand}</span>
+                      <span className="font-semibold text-gray-900">{m.brand}</span>
                       {m.model_no && (
                         <span className="block text-xs text-gray-500 font-mono">{m.model_no}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <span className="font-semibold text-gray-800 dark:text-neutral-200 block">
+                      <span className="font-semibold text-gray-800 block">
                         {m.line_number}
                       </span>
                       <span className="text-gray-500">
@@ -462,10 +482,10 @@ export function MachinesManager({
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
                           m.status === 'running'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                            ? 'bg-emerald-100 text-emerald-800'
                             : m.status === 'breakdown'
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
                         }`}
                       >
                         {m.status}
@@ -478,7 +498,7 @@ export function MachinesManager({
                       <button
                         onClick={() => handleServiceMachine(m.id)}
                         disabled={loading}
-                        className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                        className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                         title="Record Preventive Servicing"
                       >
                         <RotateCcw className="w-3.5 h-3.5 inline mr-1" /> Service
@@ -504,9 +524,9 @@ export function MachinesManager({
 
       {/* Tab 2: Breakdown Downtime Logs */}
       {activeTab === 'downtime' && (
-        <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
           <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+            <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
               <tr>
                 <th className="px-4 py-3">Machine</th>
                 <th className="px-4 py-3">Breakdown Date</th>
@@ -516,7 +536,7 @@ export function MachinesManager({
                 <th className="px-4 py-3 text-right">Status / Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+            <tbody className="divide-y divide-gray-200">
               {downtimes.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
@@ -525,8 +545,8 @@ export function MachinesManager({
                 </tr>
               ) : (
                 downtimes.map((dt) => (
-                  <tr key={dt.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                    <td className="px-4 py-3 font-mono font-bold text-gray-900 dark:text-white">
+                  <tr key={dt.id} className="hover:bg-gray-50/50">
+                    <td className="px-4 py-3 font-mono font-bold text-gray-900">
                       {dt.machine?.machine_code || 'Machine'}
                       <span className="block text-xs font-normal text-gray-400 font-sans">
                         {dt.machine?.brand}
@@ -535,7 +555,7 @@ export function MachinesManager({
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                       {dt.breakdown_date}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-800 dark:text-neutral-200 max-w-xs">
+                    <td className="px-4 py-3 text-xs text-gray-800 max-w-xs">
                       {dt.issue_description}
                     </td>
                     <td className="px-4 py-3 text-center font-bold text-rose-600 text-xs">
@@ -551,7 +571,7 @@ export function MachinesManager({
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       {dt.down_end_time ? (
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                           Resolved
                         </span>
                       ) : (
@@ -573,21 +593,21 @@ export function MachinesManager({
 
       {/* Add Machine Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base font-bold text-gray-900">
                 Add Heavy Sewing Machine Asset
               </h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCreateMachine} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Machine Code *
                   </label>
                   <input
@@ -596,11 +616,11 @@ export function MachinesManager({
                     placeholder="e.g. MC-OL-07"
                     value={machineForm.machine_code}
                     onChange={(e) => setMachineForm({ ...machineForm, machine_code: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Brand Make *
                   </label>
                   <input
@@ -608,19 +628,19 @@ export function MachinesManager({
                     required
                     value={machineForm.brand}
                     onChange={(e) => setMachineForm({ ...machineForm, brand: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Machine Operation Type *
                 </label>
                 <select
                   value={machineForm.machine_type}
                   onChange={(e) => setMachineForm({ ...machineForm, machine_type: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
                 >
                   {Object.entries(MACHINE_TYPE_LABELS).map(([k, v]) => (
                     <option key={k} value={k}>
@@ -630,9 +650,9 @@ export function MachinesManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Model No
                   </label>
                   <input
@@ -640,30 +660,30 @@ export function MachinesManager({
                     placeholder="DDL-8700"
                     value={machineForm.model_no}
                     onChange={(e) => setMachineForm({ ...machineForm, model_no: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Factory Line
                   </label>
                   <input
                     type="text"
                     value={machineForm.line_number}
                     onChange={(e) => setMachineForm({ ...machineForm, line_number: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Assigned Karigar / Operator
                 </label>
                 <select
                   value={machineForm.assigned_karigar_id}
                   onChange={(e) => setMachineForm({ ...machineForm, assigned_karigar_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 >
                   <option value="">-- Choose Operator (Optional) --</option>
                   {karigars.map((k) => (
@@ -678,7 +698,7 @@ export function MachinesManager({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700 text-xs"
+                  className="px-3 py-1.5 rounded border border-gray-300 text-xs"
                 >
                   Cancel
                 </button>
@@ -698,9 +718,9 @@ export function MachinesManager({
       {/* Log Breakdown Modal */}
       {breakdownTargetMachine && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-2 border-gray-200">
+              <h3 className="text-sm font-bold text-gray-900">
                 Log Machine Breakdown ({breakdownTargetMachine.machine_code})
               </h3>
               <button
@@ -713,7 +733,7 @@ export function MachinesManager({
 
             <form onSubmit={handleLogBreakdown} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Issue Description *
                 </label>
                 <textarea
@@ -723,12 +743,12 @@ export function MachinesManager({
                   onChange={(e) =>
                     setBreakdownForm({ ...breakdownForm, issue_description: e.target.value })
                   }
-                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Mechanic In-Charge
                 </label>
                 <input
@@ -737,7 +757,7 @@ export function MachinesManager({
                   onChange={(e) =>
                     setBreakdownForm({ ...breakdownForm, mechanic_name: e.target.value })
                   }
-                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white"
                 />
               </div>
 
@@ -745,7 +765,7 @@ export function MachinesManager({
                 <button
                   type="button"
                   onClick={() => setBreakdownTargetMachine(null)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700 text-xs"
+                  className="px-3 py-1.5 rounded border border-gray-300 text-xs"
                 >
                   Cancel
                 </button>
@@ -765,9 +785,9 @@ export function MachinesManager({
       {/* Resolve Downtime Modal */}
       {resolveTargetDowntime && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-2 border-gray-200">
+              <h3 className="text-sm font-bold text-gray-900">
                 Resolve Breakdown & Resume Machine
               </h3>
               <button
@@ -780,7 +800,7 @@ export function MachinesManager({
 
             <form onSubmit={handleResolveDowntime} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Parts Replaced / Repair Action
                 </label>
                 <textarea
@@ -789,7 +809,7 @@ export function MachinesManager({
                   onChange={(e) =>
                     setResolveForm({ ...resolveForm, parts_replaced: e.target.value })
                   }
-                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white"
                 />
               </div>
 
@@ -797,7 +817,7 @@ export function MachinesManager({
                 <button
                   type="button"
                   onClick={() => setResolveTargetDowntime(null)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700 text-xs"
+                  className="px-3 py-1.5 rounded border border-gray-300 text-xs"
                 >
                   Cancel
                 </button>

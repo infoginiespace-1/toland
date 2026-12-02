@@ -24,6 +24,8 @@ import {
   Tag,
 } from 'lucide-react';
 import { PriceTagBarcodeModal } from '@/components/admin/erp/price-tag-barcode-modal';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Product {
   id: string;
@@ -182,7 +184,7 @@ export function ProductionManager({
       if (!res.ok) throw new Error(data.error || 'Failed to update storefront visibility');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error updating storefront visibility');
+      showAppToast(err?.message || 'Error updating storefront visibility', 'error');
     } finally {
       setPublishingId(null);
     }
@@ -389,7 +391,7 @@ export function ProductionManager({
       if (!res.ok) throw new Error(data.error || 'Failed to cancel batch');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Cancel failed');
+      showAppToast(err?.message || 'Cancel failed', 'error');
     } finally {
       setCancellingId(null);
     }
@@ -405,9 +407,26 @@ export function ProductionManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Production Runs"
+            filePrefix="TOLAND-Production-Batches"
+            columns={[
+              { header: 'Batch #', key: 'order_no' },
+              { header: 'Product', accessor: (o) => o.product?.name || '' },
+              { header: 'Planned Qty', key: 'planned_qty' },
+              { header: 'Status', key: 'status' },
+              { header: 'Started', accessor: (o) => new Date(o.created_at).toLocaleDateString('en-IN') },
+            ]}
+            rows={filteredOrders}
+            summaryPairs={[
+              { label: 'Active Batches', value: inProgressOrders.length },
+              { label: 'Pcs in Flow', value: totalGarmentsInProgress },
+              { label: 'Completed', value: completedOrders.length },
+            ]}
+          />
           <Link
             href="/admin/erp/bundles"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#CFE0D5] bg-white text-[#14532D] rounded-lg hover:bg-[#F0F7F2] text-sm font-semibold transition shadow-2xs w-fit"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#CFE0D5] bg-white text-[#14532D] rounded-lg hover:bg-[#F0F7F2] text-sm font-semibold transition shadow-subtle w-fit"
           >
             <QrCode className="w-4 h-4" />
             Bundle QR &amp; Line Balancing
@@ -470,14 +489,14 @@ export function ProductionManager({
         <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Sheikhpura Factory
+              Nalanda Factory
             </span>
             <div className="w-9 h-9 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
               <Package className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-lg font-bold text-gray-900 mt-2">Khetalpura Unit</p>
-          <span className="text-xs text-gray-500 mt-1 block">Barbigha, Bihar 811101</span>
+          <p className="text-lg font-bold text-gray-900 mt-2">Nalanda Unit</p>
+          <span className="text-xs text-gray-500 mt-1 block">Nalanda, Bihar 803101</span>
         </div>
       </div>
 
@@ -628,7 +647,7 @@ export function ProductionManager({
                       <button
                         type="button"
                         onClick={() => setPrintBatch(order)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-semibold text-[#14532D] hover:bg-[#E3EFE7] transition shadow-2xs cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-semibold text-[#14532D] hover:bg-[#E3EFE7] transition shadow-subtle cursor-pointer"
                         title="Print Garment Price Hang-Tags, Barcodes & Master Carton Slip"
                       >
                         <Tag className="w-3.5 h-3.5 text-primary" />
@@ -689,7 +708,7 @@ export function ProductionManager({
                                 {idx + 1}
                               </span>
                               <span
-                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                                   isDone
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : isCurrent
@@ -722,7 +741,7 @@ export function ProductionManager({
                                 <span>{stageRecord?.wastage || 0}</span>
                               </div>
                               {stageRecord?.assigned_to && (
-                                <p className="text-[10px] text-gray-500 pt-1 truncate">
+                                <p className="text-[11px] text-gray-500 pt-1 truncate">
                                   Op: {stageRecord.assigned_to}
                                 </p>
                               )}
@@ -787,7 +806,7 @@ export function ProductionManager({
                       <div className="flex items-center gap-1.5 text-xs">
                         <span className="text-gray-700">Storefront:</span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${
                             order.product?.is_active
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-amber-100 text-amber-800'
@@ -805,7 +824,7 @@ export function ProductionManager({
                             <Link
                               href={`/products/${order.product.slug}`}
                               target="_blank"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#CFE0D5] text-xs font-bold text-[#14532D] hover:bg-[#E3EFE7] transition shadow-xs"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#CFE0D5] text-xs font-bold text-[#14532D] hover:bg-[#E3EFE7] transition shadow-sm"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Live Storefront</span>
@@ -829,7 +848,7 @@ export function ProductionManager({
                           type="button"
                           onClick={() => handleToggleProductActive(order.product_id, true)}
                           disabled={publishingId === order.product_id}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#14532D] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#14532D]/90 transition shadow-xs disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#14532D] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#14532D]/90 transition shadow-sm disabled:opacity-50"
                         >
                           {publishingId === order.product_id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -851,7 +870,7 @@ export function ProductionManager({
       {/* CREATE BATCH MODAL */}
       {createModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
@@ -954,7 +973,7 @@ export function ProductionManager({
                           >
                             <div className="flex justify-between font-bold text-gray-800 mb-1">
                               <span>Sz {v.size}</span>
-                              <span className="text-[10px] font-mono text-gray-400">
+                              <span className="text-[11px] font-mono text-gray-400">
                                 Cur:{v.stock_qty ?? 0}
                               </span>
                             </div>
@@ -1051,7 +1070,7 @@ export function ProductionManager({
       {/* UPDATE STAGE MODAL */}
       {stageModalOpen && activeOrder && activeStage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5] max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div>
                 <span className="text-xs font-mono text-[#14532D] font-bold">
@@ -1089,7 +1108,7 @@ export function ProductionManager({
                   <span className="font-bold text-emerald-900 block">
                     Size-Wise Finished Stock Credit (Boxes Ready):
                   </span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {activeOrder.size_allocations.map((a) => (
                       <div
                         key={a.variant_id}

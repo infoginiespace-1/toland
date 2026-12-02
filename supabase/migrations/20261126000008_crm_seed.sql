@@ -39,11 +39,11 @@ values
   (
     'ea000000-0000-0000-0000-000000000004',
     '+919844455566',
-    'Sheikhpura Denim Mart (Manoj Kumar)',
+    'Nalanda Denim Mart (Manoj Kumar)',
     'b2b_portal',
     array['wholesale', 'bihar_stockist', 'repeat_buyer'],
     'vip',
-    'Regional retail distributor in Sheikhpura town. Regular 200 pcs volume buyer.',
+    'Regional retail distributor in Nalanda town. Regular 200 pcs volume buyer.',
     true
   ),
   (
@@ -109,7 +109,7 @@ values
   ),
   (
     'eb000000-0000-0000-0000-000000000005',
-    'Sheikhpura Denim Mart (Manoj Kumar)',
+    'Nalanda Denim Mart (Manoj Kumar)',
     '+919844455566',
     'website_b2b',
     'converted',

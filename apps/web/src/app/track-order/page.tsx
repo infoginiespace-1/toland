@@ -266,7 +266,7 @@ function TrackOrderContent() {
                             {stage.label}
                           </div>
                           {isCurrent && (
-                            <span className="inline-block text-[9px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                               Current Status
                             </span>
                           )}
@@ -357,7 +357,7 @@ function TrackOrderContent() {
           <div>
             <div className="text-sm font-bold">Have Questions About Your Delivery?</div>
             <div className="text-xs text-white/70">
-              Our Sheikhpura factory dispatch desk is available Monday to Saturday, 9am - 7pm IST.
+              Our Nalanda factory dispatch desk is available Monday to Saturday, 9am - 7pm IST.
             </div>
           </div>
         </div>

@@ -24,7 +24,9 @@ import {
   Settings,
   QrCode,
   Ruler,
+  Store,
 } from 'lucide-react';
+import { PERMISSION_GROUPS, type AdminModule } from '@/lib/rbac';
 
 interface ErpOverviewClientProps {
   rawMaterials: any[];
@@ -36,6 +38,8 @@ interface ErpOverviewClientProps {
   qcInspections?: any[];
   jobWorkChallans?: any[];
   wholesaleOrders?: any[];
+  permissions?: AdminModule[];
+  isSuperAdmin?: boolean;
 }
 
 export function ErpOverviewClient({
@@ -48,7 +52,11 @@ export function ErpOverviewClient({
   qcInspections = [],
   jobWorkChallans = [],
   wholesaleOrders = [],
+  permissions,
+  isSuperAdmin = true,
 }: ErpOverviewClientProps) {
+  const permSet = new Set<AdminModule>(permissions || []);
+  const can = (m: AdminModule) => isSuperAdmin || !permissions || permSet.has(m);
   const totalStockValue = rawMaterials.reduce(
     (sum, m) => sum + Number(m.stock_qty || 0) * Number(m.unit_price || 0),
     0
@@ -131,13 +139,13 @@ export function ErpOverviewClient({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-[#14532D] uppercase tracking-wider">
             <Factory className="w-4 h-4" />
-            <span>TOLAND Textile Manufacturing Plant</span>
+            <span>TOLAND Desk</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight mt-1">
-            ERP & Factory Operations
+            Operations Overview
           </h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Sheikhpura, Barbigha Unit &mdash; Real-time inventory, BOM costing, QC lab, karigar wages & B2B khata.
+            Nalanda Unit &mdash; Real-time inventory, BOM costing, QC lab, karigar wages & B2B khata.
           </p>
         </div>
 
@@ -161,7 +169,7 @@ export function ErpOverviewClient({
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Raw Stock Value
@@ -178,7 +186,7 @@ export function ErpOverviewClient({
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Active Batches
@@ -193,7 +201,7 @@ export function ErpOverviewClient({
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Open PO / Partial GRN
@@ -208,7 +216,7 @@ export function ErpOverviewClient({
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Reorder Alerts
@@ -238,338 +246,151 @@ export function ErpOverviewClient({
         </div>
       </div>
 
-      {/* Phase 2 Modules Pulse Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Link
-          href="/admin/erp/payroll"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Banknote className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Karigar Payroll & Wages
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Piece Rates & Slips
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
+      {/* Permission-Gated Flow Modules Directory */}
+      {(() => {
+        const cardMeta: Partial<
+          Record<
+            AdminModule,
+            { icon: any; colorClass: string; subtitle: string }
+          >
+        > = {
+          erp_suppliers: { icon: Factory, colorClass: 'bg-slate-100 text-slate-700', subtitle: 'Mill & Vendor Directory' },
+          erp_purchase_orders: { icon: ClipboardList, colorClass: 'bg-amber-50 text-amber-700', subtitle: `${activePos.length} Open / Partial GRN` },
+          erp_raw_materials: { icon: Boxes, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: `${rawMaterials.length} Materials Tracked` },
+          erp_fabric_rolls: { icon: Disc, colorClass: 'bg-indigo-50 text-indigo-700', subtitle: 'Thaan QR & Lot Shades' },
+          erp_warehouse_bins: { icon: Grid, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: 'Zone & Rack Mapping' },
+          erp_stock_ledger: { icon: Package, colorClass: 'bg-slate-100 text-slate-700', subtitle: 'Inward/Outward Stock Audit' },
+          erp_tech_packs: { icon: Ruler, colorClass: 'bg-cyan-50 text-cyan-700', subtitle: 'POM Specs & Gold Seal' },
+          erp_boms: { icon: Layers, colorClass: 'bg-teal-50 text-teal-700', subtitle: `${boms.length} BOM Recipe Lines` },
+          erp_washing_recipes: { icon: Sparkles, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Chemical & Enzyme Cards' },
+          erp_production: { icon: Layers, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: `${inProgressProduction.length} Active Floor Batches` },
+          erp_bundles: { icon: QrCode, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'WIP Line Balancing & QR' },
+          erp_job_work: { icon: Wrench, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: `${openChallans.length} Challans (${karigarPendingPcs} pcs)` },
+          erp_machines: { icon: Settings, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Sewing Assets & Downtime' },
+          erp_qc: { icon: ClipboardCheck, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: `${qcPassRate}% Pass (${qcInspections.length} logs)` },
+          erp_b2b_tiers: { icon: TrendingUp, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Wholesale MOQ Price Slabs' },
+          erp_wholesale: { icon: Receipt, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: `₹${b2bReceivable.toLocaleString('en-IN')} Due` },
+          erp_invoices: { icon: FileText, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'HSN 6203 & E-Way Bills' },
+          erp_transporters: { icon: Truck, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Logistics & Bilty (LR) OCR' },
+          erp_payroll: { icon: Banknote, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: 'Piece Rates & Weekly Slips' },
+          erp_expenses: { icon: Receipt, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'OpEx Bills & AI OCR' },
+          erp_costing: { icon: Calculator, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Cost / Pc & Size Ratios' },
+          erp_sales_analytics: { icon: TrendingUp, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'D2C vs B2B & EBITDA' },
+          erp_marketplaces: { icon: Store, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Label OCR, MTR & Payouts' },
+          erp_accounting: { icon: Calculator, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: 'Live P&L & Day Book' },
+          erp_cash_bank: { icon: Banknote, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Galla, Bank & Match' },
+          erp_payables: { icon: Receipt, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Vendor Khata & CN/DN' },
+          erp_gst_reports: { icon: FileText, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'GSTR-1, ITC & 3B' },
+        };
 
-        <Link
-          href="/admin/erp/invoices"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                B2B GST Invoices
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                HSN 6203 & E-Way Bills
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
+        const erpItems = (PERMISSION_GROUPS.find((g) => g.id === 'erp')?.items || []).filter(
+          (item) => item.key !== 'erp_overview' && can(item.key)
+        );
+        const analyticsItems = (PERMISSION_GROUPS.find((g) => g.id === 'command')?.items || []).filter(
+          (item) => item.key !== 'dashboard' && can(item.key)
+        );
 
-        <Link
-          href="/admin/erp/fabric-rolls"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
-              <Disc className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Fabric Roll Master
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Shade Lots & Shrinkage
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
+        const subGroupOrder = [
+          'Procurement & Inventory',
+          'Production & Quality',
+          'B2B & Dispatch',
+          'Accounting & Tax Compliance',
+        ];
 
-        <Link
-          href="/admin/erp/warehouse-bins"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Grid className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Warehouse Bins
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Zone & Rack Mapping
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-      </div>
+        return (
+          <div className="space-y-5">
+            {subGroupOrder.map((sg) => {
+              const items = erpItems.filter((i) => i.subGroup === sg);
+              if (items.length === 0) return null;
+              return (
+                <div key={sg} className="space-y-2.5">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#14532D]" />
+                    <span>{sg}</span>
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    {items.map((item) => {
+                      const meta = cardMeta[item.key] || {
+                        icon: Package,
+                        colorClass: 'bg-slate-100 text-slate-700',
+                        subtitle: item.description,
+                      };
+                      const IconComp = meta.icon;
+                      return (
+                        <Link
+                          key={item.key}
+                          href={item.href}
+                          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.colorClass}`}>
+                              <IconComp className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-bold uppercase text-gray-500 block truncate">
+                                {item.label}
+                              </span>
+                              <span className="text-xs sm:text-sm font-black text-gray-900 block truncate">
+                                {meta.subtitle}
+                              </span>
+                            </div>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-gray-400 shrink-0" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link
-          href="/admin/erp/transporters"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Transporters &amp; Bilty (LR)
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Logistics &amp; Dispatch Gate Pass
-              </span>
-            </div>
+            {analyticsItems.length > 0 && (
+              <div className="space-y-2.5">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-600" />
+                  <span>Analytics &amp; Omnichannel Sales</span>
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {analyticsItems.map((item) => {
+                    const meta = cardMeta[item.key] || {
+                      icon: TrendingUp,
+                      colorClass: 'bg-blue-50 text-blue-700',
+                      subtitle: item.description,
+                    };
+                    const IconComp = meta.icon;
+                    return (
+                      <Link
+                        key={item.key}
+                        href={item.href}
+                        className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between gap-2 shadow-sm"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.colorClass}`}>
+                            <IconComp className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-bold uppercase text-gray-500 block truncate">
+                              {item.label}
+                            </span>
+                            <span className="text-xs sm:text-sm font-black text-gray-900 block truncate">
+                              {meta.subtitle}
+                            </span>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-gray-400 shrink-0" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/washing-recipes"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Denim Washing Recipes
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Chemical Formulations &amp; Drum Cards
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/machines"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <Settings className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Machine Maintenance Tracker
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Sewing Assets &amp; Breakdown Downtime
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/bundles"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Bundle QR Tracking
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                WIP Line Balancing &amp; Scans
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Link
-          href="/admin/erp/costing"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
-              <Calculator className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Landed Costing & Marker
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Cost / Pc & Size Ratios
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/qc"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <ClipboardCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                QC & Defect Lab
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                {qcPassRate}% Pass ({qcInspections.length} logs)
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/job-work"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Wrench className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Karigar Job Work
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                {openChallans.length} Challans ({karigarPendingPcs} pcs)
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/wholesale"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <Receipt className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                B2B Quotes & Khata
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                ₹{b2bReceivable.toLocaleString('en-IN')} Due
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link
-          href="/admin/erp/fabric-rolls"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-              <Disc className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Fabric Roll Master
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Thaan QR &amp; Lot Shades
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/warehouse-bins"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Grid className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Warehouse Bins &amp; Racks
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Zone &amp; Shelf Mapping
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/invoices"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                B2B GST Tax Invoices
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                E-Way Bills &amp; Party Ledger
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-
-        <Link
-          href="/admin/erp/tech-packs"
-          className="bg-white p-4 rounded-2xl border border-[#CFE0D5] hover:border-[#14532D] transition flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center">
-              <Ruler className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold uppercase text-gray-500 block">
-                Tech Packs &amp; POM Specs
-              </span>
-              <span className="text-sm font-black text-gray-900">
-                Sampling &amp; Gold Seal Approval
-              </span>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-gray-400" />
-        </Link>
-      </div>
+        );
+      })()}
 
       {/* Action Center: Raw Material Alerts + Finished SKU Size Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden flex flex-col">
+        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden flex flex-col">
           <div className="p-4 border-b border-[#CFE0D5] flex items-center justify-between bg-[#F0F7F2]/50">
             <h2 className="text-xs font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600" />
@@ -617,7 +438,7 @@ export function ErpOverviewClient({
         </div>
 
         {/* Finished Goods Size-Wise Low-Stock Action Center */}
-        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden flex flex-col">
+        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden flex flex-col">
           <div className="p-4 border-b border-[#CFE0D5] flex items-center justify-between bg-[#F0F7F2]/50">
             <h2 className="text-xs font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
               <Package className="w-4 h-4 text-[#14532D]" />
@@ -665,7 +486,7 @@ export function ErpOverviewClient({
       </div>
 
       {/* True Unit Economics (BOM + Scrap + CMT Labor + Overheads) */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden flex flex-col">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden flex flex-col">
         <div className="p-4 border-b border-[#CFE0D5] flex items-center justify-between bg-[#F0F7F2]/50">
           <h2 className="text-xs font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[#14532D]" />
@@ -687,7 +508,7 @@ export function ErpOverviewClient({
           ) : (
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#F0F7F2]/70 text-gray-600 border-b border-[#CFE0D5] text-[10px] uppercase">
+                <tr className="bg-[#F0F7F2]/70 text-gray-600 border-b border-[#CFE0D5] text-[11px] uppercase">
                   <th className="py-2.5 px-4 font-bold">Garment Style</th>
                   <th className="py-2.5 px-3 font-bold">BOM + Scrap</th>
                   <th className="py-2.5 px-3 font-bold">Labor + OH</th>
@@ -722,7 +543,7 @@ export function ErpOverviewClient({
       </div>
 
       {/* Floor Wastage Snapshot */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="p-4 border-b border-[#CFE0D5] flex items-center justify-between bg-[#F0F7F2]/50">
           <h2 className="text-xs font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
             <Package className="w-4 h-4 text-[#14532D]" />
@@ -746,7 +567,7 @@ export function ErpOverviewClient({
 
             return (
               <div key={st} className="p-3.5 rounded-xl bg-[#F0F7F2]/60 border border-[#CFE0D5]">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
                   {st} Stage
                 </span>
                 <p className="text-lg font-black text-[#14532D] mt-1">

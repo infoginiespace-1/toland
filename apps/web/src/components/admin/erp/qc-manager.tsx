@@ -14,6 +14,8 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface QcInspection {
   id: string;
@@ -134,12 +136,12 @@ export function QcManager({
       if (!res.ok) throw new Error('Update failed');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Update failed');
+      showAppToast(err?.message || 'Update failed', 'error');
     }
   };
 
   const handleDelete = async (item: QcInspection) => {
-    if (!confirm(`Delete QC log ${item.qc_no}?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Delete QC log ${item.qc_no}?`, confirmLabel: 'Delete', danger: true }))) return;
     setDeletingId(item.id);
     try {
       const res = await fetch(`/api/admin/erp/qc?id=${encodeURIComponent(item.id)}`, {
@@ -148,7 +150,7 @@ export function QcManager({
       if (!res.ok) throw new Error('Delete failed');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Delete failed');
+      showAppToast(err?.message || 'Delete failed', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -170,17 +172,38 @@ export function QcManager({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New QC Inspection</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Quality Control & Defect Lab"
+            filePrefix="TOLAND-QC-Logs"
+            columns={[
+              { header: 'QC #', key: 'qc_no' },
+              { header: 'Type', key: 'inspection_type' },
+              { header: 'Stage', key: 'stage_name' },
+              { header: 'Checked', key: 'inspected_qty' },
+              { header: 'Passed', key: 'pass_qty' },
+              { header: 'Rework', key: 'rework_qty' },
+              { header: 'Rejected', key: 'reject_qty' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={filtered}
+            summaryPairs={[
+              { label: 'Logs', value: filtered.length },
+              { label: 'Pass Yield', value: `${passRate}%` },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New QC Inspection</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -364,7 +387,7 @@ export function QcManager({
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => !loading && setModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">Log Quality Control Inspection</h2>
               <button type="button" onClick={() => setModalOpen(false)} className="text-muted p-1">
@@ -379,7 +402,7 @@ export function QcManager({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 uppercase tracking-wider">
                     Inspection Type
@@ -450,7 +473,7 @@ export function QcManager({
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1 uppercase text-emerald-700">Pass Qty</label>
                   <input
@@ -483,7 +506,7 @@ export function QcManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 uppercase">Defect Reason</label>
                   <input
@@ -506,7 +529,7 @@ export function QcManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 uppercase">Actual GSM Tested</label>
                   <input

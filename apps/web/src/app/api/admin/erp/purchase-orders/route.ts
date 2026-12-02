@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { postAccountingVoucher, round2 } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,6 +123,54 @@ export async function POST(request: NextRequest) {
 
     if (itemsErr) throw itemsErr;
 
+    // Best-effort Supplier Ledger + Accounting Purchase Voucher
+    try {
+      const { data: sup } = (await (supabase.from('suppliers') as any)
+        .select('name, gst_number')
+        .eq('id', supplier_id)
+        .maybeSingle()) as { data: { name?: string; gst_number?: string } | null };
+      const { data: lastLed } = await (supabase as any)
+        .from('erp_supplier_ledger')
+        .select('balance')
+        .eq('supplier_id', supplier_id)
+        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const nextBal = round2((Number(lastLed?.balance) || 0) + totalAmount);
+      await (supabase as any).from('erp_supplier_ledger').insert({
+        supplier_id,
+        supplier_name: sup?.name || 'Supplier',
+        supplier_gstin: sup?.gst_number || null,
+        entry_date: new Date().toISOString().split('T')[0],
+        doc_type: 'purchase_bill',
+        doc_no: supplier_invoice_no || poNo,
+        po_id: po.id,
+        debit_amount: 0,
+        credit_amount: totalAmount,
+        balance: nextBal,
+        notes: `Purchase Order ${poNo}`,
+      });
+      await postAccountingVoucher(supabase, {
+        voucher_type: 'purchase',
+        party_type: 'supplier',
+        party_id: supplier_id,
+        party_name: sup?.name || 'Supplier',
+        party_gstin: sup?.gst_number || null,
+        taxable_amount: round2(subtotal),
+        gst_amount: round2(safeGst),
+        total_amount: totalAmount,
+        payment_mode: 'credit',
+        utr_ref: supplier_invoice_no || poNo,
+        source_module: 'erp_purchase_orders',
+        source_id: po.id,
+        notes: `PO ${poNo} created`,
+        skipBalanceUpdate: true,
+      });
+    } catch {
+      // Non-blocking
+    }
+
     return NextResponse.json({ success: true, purchaseOrder: po });
   } catch (err: any) {
     console.error('[Admin Purchase Orders POST Error]:', err);
@@ -190,6 +239,60 @@ export async function PUT(request: NextRequest) {
         .single()) as any;
 
       if (payErr) throw payErr;
+
+      // Post supplier payment delta to Supplier Ledger + Cash/Bank Voucher
+      const prevPaid = Number(existingPo.paid_amount || 0);
+      const deltaPaid = round2(Math.max(0, nextPaid - prevPaid));
+      if (deltaPaid > 0 && existingPo.supplier_id) {
+        try {
+          const { data: sup } = (await (supabase.from('suppliers') as any)
+            .select('name, gst_number')
+            .eq('id', existingPo.supplier_id)
+            .maybeSingle()) as { data: { name?: string; gst_number?: string } | null };
+          const { data: lastLed } = await (supabase as any)
+            .from('erp_supplier_ledger')
+            .select('balance')
+            .eq('supplier_id', existingPo.supplier_id)
+            .order('entry_date', { ascending: false })
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const nextBal = round2((Number(lastLed?.balance) || 0) - deltaPaid);
+          await (supabase as any).from('erp_supplier_ledger').insert({
+            supplier_id: existingPo.supplier_id,
+            supplier_name: sup?.name || 'Supplier',
+            supplier_gstin: sup?.gst_number || null,
+            entry_date: new Date().toISOString().split('T')[0],
+            doc_type: 'payment',
+            doc_no: body.utr_ref || existingPo.po_no,
+            po_id: id,
+            debit_amount: deltaPaid,
+            credit_amount: 0,
+            balance: nextBal,
+            payment_mode: body.payment_mode || 'bank_transfer',
+            utr_ref: body.utr_ref || null,
+            notes: `PO Payment for ${existingPo.po_no}`,
+          });
+          await postAccountingVoucher(supabase, {
+            voucher_type: 'payment',
+            account_id: body.account_id || null,
+            party_type: 'supplier',
+            party_id: existingPo.supplier_id,
+            party_name: sup?.name || 'Supplier',
+            party_gstin: sup?.gst_number || null,
+            taxable_amount: deltaPaid,
+            total_amount: deltaPaid,
+            payment_mode: body.payment_mode || 'bank_transfer',
+            utr_ref: body.utr_ref || existingPo.po_no,
+            source_module: 'erp_purchase_orders',
+            source_id: id,
+            notes: `Supplier Payment for ${existingPo.po_no}`,
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
+
       return NextResponse.json({ success: true, purchaseOrder: updated });
     }
 

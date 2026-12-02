@@ -2,6 +2,7 @@ import React from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CampaignsManager } from '@/components/admin/whatsapp/campaigns-manager';
+import { WhatsAppSubNav } from '@/components/admin/whatsapp/whatsapp-subnav';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,8 @@ export default async function AdminWhatsAppCampaignsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12">
+      <WhatsAppSubNav templatesCount={(templates || []).length} />
       <CampaignsManager
         campaigns={(campaigns || []) as any[]}
         templates={(templates || []) as any[]}

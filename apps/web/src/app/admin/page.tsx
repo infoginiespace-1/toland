@@ -2,6 +2,14 @@ import React from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import {
+  isPrimarySuperAdmin,
+  resolveUserPermissions,
+  resolveUserRole,
+  PERMISSION_GROUPS,
+  ROLE_META,
+  type AdminModule,
+} from '@/lib/rbac';
+import {
   Package,
   ShoppingBag,
   TrendingUp,
@@ -9,418 +17,742 @@ import {
   Users,
   Plus,
   ArrowRight,
-  Clock,
-  CheckCircle2,
   AlertTriangle,
   QrCode,
   Tag,
   Layers,
   Sparkles,
   Star,
+  Factory,
+  Boxes,
+  ClipboardList,
+  Store,
+  Contact,
+  CalendarClock,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
   const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // Fetch counts and recent rows in parallel
+  const { data: profileRow } = user
+    ? await (supabase as any)
+        .from('profiles')
+        .select('role, permissions, name')
+        .eq('id', user.id)
+        .maybeSingle()
+    : { data: null };
+
+  const effectiveAuth = user
+    ? {
+        email: user.email,
+        app_metadata: {
+          ...(user.app_metadata || {}),
+          ...(profileRow?.role ? { role: profileRow.role } : {}),
+          ...(profileRow && profileRow.permissions !== undefined
+            ? { permissions: profileRow.permissions }
+            : {}),
+        },
+        user_metadata: user.user_metadata,
+      }
+    : null;
+
+  const isSuperAdmin = isPrimarySuperAdmin(user);
+  const role = resolveUserRole(effectiveAuth);
+  const permissions = resolveUserPermissions(effectiveAuth);
+  const permSet = new Set<AdminModule>(permissions);
+
+  const can = (m: AdminModule) => isSuperAdmin || permSet.has(m);
+  const canAny = (mods: AdminModule[]) => isSuperAdmin || mods.some((m) => permSet.has(m));
+
+  const showStorefront = canAny(['orders', 'products', 'reviews', 'returns', 'coupons', 'categories', 'banners']);
+  const showErp = canAny([
+    'erp_overview',
+    'erp_raw_materials',
+    'erp_suppliers',
+    'erp_purchase_orders',
+    'erp_production',
+    'erp_qc',
+    'erp_job_work',
+    'erp_payroll',
+    'erp_expenses',
+    'erp_wholesale',
+    'erp_invoices',
+    'erp_fabric_rolls',
+    'erp_warehouse_bins',
+    'erp_transporters',
+    'erp_costing',
+    'erp_sales_analytics',
+    'erp_accounting',
+    'erp_cash_bank',
+    'erp_payables',
+    'erp_gst_reports',
+  ]);
+  const showMarketplaces = can('erp_marketplaces');
+  const showCrm = canAny(['crm_leads', 'crm_customers', 'crm_followups', 'crm_activities']);
+  const showWhatsapp = canAny(['wa_inbox', 'wa_campaigns', 'wa_templates', 'wa_autoreplies', 'wa_settings']);
+
+  // Fetch ONLY data for modules the logged-in user has access to
   const [
-    { count: productsCount },
-    { count: ordersCount },
-    { count: leadsCount },
-    { count: waMessagesCount },
+    productsRes,
+    ordersCountRes,
     reviewsRes,
-    { data: recentOrdersData },
-    { data: recentMessagesData },
-    { data: waSessionData },
-    { data: allOrdersData },
+    recentOrdersRes,
+    allOrdersRes,
+    waCountRes,
+    recentWaRes,
+    waSessionRes,
+    rawMatRes,
+    prodOrdersRes,
+    poRes,
+    expensesRes,
+    mktOrdersRes,
+    mktSettleRes,
+    leadsRes,
+    customersRes,
+    followupsRes,
   ] = await Promise.all([
-    supabase.from('products').select('*', { count: 'exact', head: true }),
-    supabase.from('orders').select('*', { count: 'exact', head: true }),
-    supabase.from('leads').select('*', { count: 'exact', head: true }),
-    supabase.from('wa_messages').select('*', { count: 'exact', head: true }),
-    supabase.from('reviews').select('rating, status', { count: 'exact' }),
-    supabase
-      .from('orders')
-      .select('id, order_no, total, status, payment_method, address_snapshot, created_at')
-      .order('created_at', { ascending: false })
-      .limit(6),
-    supabase
-      .from('wa_messages')
-      .select('id, phone, body, status, created_at, template_key')
-      .order('created_at', { ascending: false })
-      .limit(5),
-    supabase
-      .from('wa_sessions')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .single(),
-    supabase.from('orders').select('total, status'),
+    can('products')
+      ? supabase.from('products').select('*', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0 }),
+    can('orders')
+      ? supabase.from('orders').select('*', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0 }),
+    can('reviews')
+      ? supabase.from('reviews').select('rating, status', { count: 'exact' })
+      : Promise.resolve({ data: [], count: 0 }),
+    can('orders')
+      ? supabase
+          .from('orders')
+          .select('id, order_no, total, status, payment_method, address_snapshot, created_at')
+          .order('created_at', { ascending: false })
+          .limit(6)
+      : Promise.resolve({ data: [] }),
+    can('orders')
+      ? supabase.from('orders').select('total, status')
+      : Promise.resolve({ data: [] }),
+    showWhatsapp
+      ? supabase.from('wa_messages').select('*', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0 }),
+    showWhatsapp
+      ? supabase
+          .from('wa_messages')
+          .select('id, phone, body, status, created_at, template_key')
+          .order('created_at', { ascending: false })
+          .limit(5)
+      : Promise.resolve({ data: [] }),
+    showWhatsapp
+      ? supabase
+          .from('wa_sessions')
+          .select('*')
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    showErp
+      ? supabase.from('raw_materials').select('id, stock_qty, unit_price, reorder_level')
+      : Promise.resolve({ data: [] }),
+    showErp
+      ? supabase.from('production_orders').select('id, status, planned_qty')
+      : Promise.resolve({ data: [] }),
+    showErp
+      ? supabase.from('purchase_orders').select('id, status, total_amount, paid_amount')
+      : Promise.resolve({ data: [] }),
+    can('erp_expenses')
+      ? (supabase as any).from('erp_expenses').select('id, amount, expense_date')
+      : Promise.resolve({ data: [] }),
+    showMarketplaces
+      ? (supabase as any).from('erp_marketplace_orders').select('id, channel, total_order_value')
+      : Promise.resolve({ data: [] }),
+    showMarketplaces
+      ? (supabase as any).from('erp_marketplace_settlements').select('id, channel, gross_sales, net_bank_payout')
+      : Promise.resolve({ data: [] }),
+    showCrm
+      ? supabase.from('leads').select('id, stage, value')
+      : Promise.resolve({ data: [] }),
+    showCrm
+      ? supabase.from('customers_crm').select('id', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0 }),
+    showCrm
+      ? supabase.from('followups').select('id, status, due_at')
+      : Promise.resolve({ data: [] }),
   ]);
 
-  const recentOrders = (recentOrdersData || []) as any[];
-  const recentMessages = (recentMessagesData || []) as any[];
-  const waSession = waSessionData as any;
-  const allOrders = (allOrdersData || []) as any[];
+  const productsCount = (productsRes as any)?.count || 0;
+  const ordersCount = (ordersCountRes as any)?.count || 0;
+  const allReviews = ((reviewsRes as any)?.data || []) as any[];
+  const reviewsCount = (reviewsRes as any)?.count || allReviews.length || 0;
+  const recentOrders = ((recentOrdersRes as any)?.data || []) as any[];
+  const allOrders = ((allOrdersRes as any)?.data || []) as any[];
 
   const totalGrossRevenue = allOrders
     .filter((o) => o.status !== 'cancelled')
     .reduce((acc, o) => acc + Number(o.total || 0), 0);
 
-  const isWaConnected = waSession?.status === 'connected';
-
-  const allReviews = (reviewsRes?.data || []) as any[];
-  const reviewsCount = reviewsRes?.count || allReviews.length || 0;
   const avgStoreRating =
     allReviews.length > 0
       ? (allReviews.reduce((sum, r) => sum + (r.rating || 5), 0) / allReviews.length).toFixed(1)
       : '5.0';
 
+  const waMessagesCount = (waCountRes as any)?.count || 0;
+  const recentMessages = ((recentWaRes as any)?.data || []) as any[];
+  const waSession = (waSessionRes as any)?.data as any;
+  const isWaConnected = waSession?.status === 'connected';
+
+  // ERP Metrics
+  const rawMaterials = ((rawMatRes as any)?.data || []) as any[];
+  const totalRawStockValue = rawMaterials.reduce(
+    (s, m) => s + Number(m.stock_qty || 0) * Number(m.unit_price || 0),
+    0
+  );
+  const lowRawCount = rawMaterials.filter(
+    (m) => Number(m.stock_qty || 0) <= Number(m.reorder_level || 0)
+  ).length;
+  const productionOrders = ((prodOrdersRes as any)?.data || []) as any[];
+  const activeBatches = productionOrders.filter((p) => p.status === 'in_progress');
+  const activeBatchPcs = activeBatches.reduce((s, p) => s + Number(p.planned_qty || 0), 0);
+  const openPos = (((poRes as any)?.data || []) as any[]).filter(
+    (po) => po.status === 'ordered' || po.status === 'partial'
+  );
+  const totalExpenses = (((expensesRes as any)?.data || []) as any[]).reduce(
+    (s, e) => s + Number(e.amount || 0),
+    0
+  );
+
+  // Marketplaces Metrics
+  const mktOrders = ((mktOrdersRes as any)?.data || []) as any[];
+  const mktSettlements = ((mktSettleRes as any)?.data || []) as any[];
+  const mktGross = mktSettlements.reduce((s, r) => s + Number(r.gross_sales || 0), 0);
+  const mktNet = mktSettlements.reduce((s, r) => s + Number(r.net_bank_payout || 0), 0);
+
+  // CRM Metrics
+  const leads = ((leadsRes as any)?.data || []) as any[];
+  const activeLeads = leads.filter((l) => l.stage !== 'lost' && l.stage !== 'converted');
+  const crmPipelineVal = activeLeads.reduce((s, l) => s + Number(l.value || 0), 0);
+  const customersCount = (customersRes as any)?.count || 0;
+  const pendingFollowupsCount = (((followupsRes as any)?.data || []) as any[]).filter(
+    (f) => f.status !== 'completed' && f.status !== 'done'
+  ).length;
+
+  const displayName =
+    profileRow?.name || user?.user_metadata?.name || user?.email || user?.phone || 'Team Member';
+  const roleLabel = isSuperAdmin ? 'Super Admin' : ROLE_META[role]?.label || role;
+
+  const permittedGroups = PERMISSION_GROUPS.map((g) => ({
+    ...g,
+    visibleItems: g.items.filter((i) => isSuperAdmin || permSet.has(i.key)),
+  })).filter((g) => g.visibleItems.length > 0);
+
   return (
     <div className="space-y-6 pb-12">
-      {/* Header Banner */}
+      {/* Dynamic Role Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 mb-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-accent" />
-            <span>TOLAND Manufacturing Facility (Sheikhpura, Bihar)</span>
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+              <Sparkles className="w-3.5 h-3.5 text-accent" />
+              <span>TOLAND Operations Hub</span>
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-900 text-white">
+              <ShieldCheck className="w-3 h-3 text-emerald-400" />
+              <span>{roleLabel}</span>
+            </span>
+            <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+              {isSuperAdmin ? 'All Modules Active' : `${permissions.length} Assigned Modules`}
+            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Production & Retail Operations
+            Welcome, {displayName}
           </h1>
           <p className="text-xs text-muted mt-0.5">
-            Live overview of ecommerce storefront bookings, factory catalog inventory, and WhatsApp queue.
+            Role-personalized overview showing live metrics &amp; shortcuts for your authorized modules.
           </p>
         </div>
 
-        {/* Quick Add Product Button */}
-        <div className="flex items-center gap-2">
-          <Link
-            href="/admin/products/new"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-sm transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Product</span>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {showErp && (
+            <Link
+              href="/admin/erp"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#14532D] text-white text-xs font-semibold hover:bg-[#14532D]/90 shadow-sm transition-all"
+            >
+              <Factory className="w-3.5 h-3.5" />
+              <span>ERP Overview</span>
+            </Link>
+          )}
+          {showCrm && (
+            <Link
+              href="/admin/crm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shadow-sm transition-all"
+            >
+              <Contact className="w-3.5 h-3.5" />
+              <span>CRM Overview</span>
+            </Link>
+          )}
+          {can('products') && (
+            <Link
+              href="/admin/products/new"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-sm transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Product</span>
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* 5 Main KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Gross Revenue */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
+      {/* SECTION 1: Storefront & Orders Overview (Only if permitted) */}
+      {showStorefront && (
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-              Gross Bookings
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <ShoppingBag className="w-3.5 h-3.5 text-primary" />
+              <span>D2C Storefront &amp; Orders Overview</span>
+            </h2>
           </div>
-          <div className="text-2xl font-bold text-slate-900 font-mono">
-            ₹{totalGrossRevenue.toLocaleString('en-IN')}
-          </div>
-          <span className="text-xs text-slate-400 block">Storefront orders total</span>
-        </div>
 
-        {/* Orders Count */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-              Total Orders
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-              <ShoppingBag className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {ordersCount || 0}
-          </div>
-          <Link href="/admin/orders" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-            <span>Manage Shipments</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {can('orders') && (
+              <>
+                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Gross Bookings
+                    </span>
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <TrendingUp className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold text-slate-900 font-mono">
+                    ₹{totalGrossRevenue.toLocaleString('en-IN')}
+                  </div>
+                  <span className="text-xs text-slate-400 block">Storefront orders total</span>
+                </div>
 
-        {/* Catalog Models */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-              Catalog Models
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-              <Package className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {productsCount || 0}
-          </div>
-          <Link href="/admin/products" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-            <span>View All Styles</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
+                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Total Orders
+                    </span>
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                      <ShoppingBag className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold text-slate-900">{ordersCount}</div>
+                  <Link href="/admin/orders" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                    <span>Manage Shipments</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </>
+            )}
 
-        {/* Customer Reviews & Store Rating */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-              Customer Rating
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-amber-600 flex items-center gap-1">
-            <span>{avgStoreRating}</span>
-            <span className="text-xs text-muted font-normal">({reviewsCount} revs)</span>
-          </div>
-          <Link href="/admin/reviews" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-            <span>Moderate Reviews</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
+            {can('products') && (
+              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                    Catalog Models
+                  </span>
+                  <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
+                    <Package className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-bold text-slate-900">{productsCount}</div>
+                <Link href="/admin/products" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                  <span>View All Styles</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            )}
 
-        {/* WhatsApp Status */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-              WhatsApp Bridge
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <MessageSquare className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl font-bold flex items-center gap-2">
-            {isWaConnected ? (
-              <span className="text-emerald-700 flex items-center gap-1.5 text-sm font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Live +{waSession?.connected_phone?.slice(-4)}
-              </span>
-            ) : (
-              <span className="text-amber-600 text-sm font-semibold flex items-center gap-1">
-                <QrCode className="w-4 h-4" />
-                QR Scan Needed
-              </span>
+            {can('reviews') && (
+              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                    Customer Rating
+                  </span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  </div>
+                </div>
+                <div className="text-2xl font-bold text-amber-600 flex items-center gap-1">
+                  <span>{avgStoreRating}</span>
+                  <span className="text-xs text-muted font-normal">({reviewsCount} revs)</span>
+                </div>
+                <Link href="/admin/reviews" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                  <span>Moderate Reviews</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
             )}
           </div>
-          <Link href="/admin/whatsapp" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-            <span>Bridge Panel ({waMessagesCount || 0} msgs)</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
         </div>
-      </div>
+      )}
 
-      {/* Quick Launchpad Shortcuts */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Link
-          href="/admin/products/new"
-          className="p-4 rounded-2xl bg-white border border-[#CFE0D5] hover:border-primary hover:shadow-md transition-all flex items-center gap-3 group"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#F0F7F2] text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-            <Package className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="font-bold text-xs text-text block">Add Product</span>
-            <span className="text-3xs text-muted">Upload denim model</span>
-          </div>
-        </Link>
-
-        <Link
-          href="/admin/categories"
-          className="p-4 rounded-2xl bg-white border border-[#CFE0D5] hover:border-primary hover:shadow-md transition-all flex items-center gap-3 group"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#F0F7F2] text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="font-bold text-xs text-text block">Categories</span>
-            <span className="text-3xs text-muted">Manage denim fits</span>
-          </div>
-        </Link>
-
-        <Link
-          href="/admin/coupons"
-          className="p-4 rounded-2xl bg-white border border-[#CFE0D5] hover:border-primary hover:shadow-md transition-all flex items-center gap-3 group"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#F0F7F2] text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-            <Tag className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="font-bold text-xs text-text block">Promo Codes</span>
-            <span className="text-3xs text-muted">Launch campaigns</span>
-          </div>
-        </Link>
-
-        <Link
-          href="/admin/banners"
-          className="p-4 rounded-2xl bg-white border border-[#CFE0D5] hover:border-primary hover:shadow-md transition-all flex items-center gap-3 group"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#F0F7F2] text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="font-bold text-xs text-text block">Hero Banners</span>
-            <span className="text-3xs text-muted">Update home slider</span>
-          </div>
-        </Link>
-
-        <Link
-          href="/admin/reviews"
-          className="p-4 rounded-2xl bg-white border border-[#CFE0D5] hover:border-primary hover:shadow-md transition-all flex items-center gap-3 group col-span-2 sm:col-span-4"
-        >
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:bg-amber-500 group-hover:text-white transition-colors">
-            <Star className="w-5 h-5 fill-current" />
-          </div>
-          <div className="flex-1 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-xs text-text block">Customer Reviews & Ratings Moderation</span>
-              <span className="text-3xs text-muted">Moderate customer feedback, approve verified buyer reviews & feature testimonials</span>
-            </div>
-            <ArrowRight className="w-4 h-4 text-muted group-hover:text-text transition-colors" />
-          </div>
-        </Link>
-      </div>
-
-      {/* Split Section: Recent Orders & WhatsApp Stream */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (2 Cols): Recent Orders Table */}
-        <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Recent Storefront Bookings
-              </h2>
-              <p className="text-xs text-slate-400">Latest consumer orders from across India</p>
-            </div>
-            <Link
-              href="/admin/orders"
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-            >
-              <span>View All ({ordersCount || 0})</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+      {/* SECTION 2: ERP & Factory Floor Overview (Only if permitted) */}
+      {showErp && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Factory className="w-3.5 h-3.5 text-[#14532D]" />
+              <span>ERP &amp; Manufacturing Pulse</span>
+            </h2>
+            <Link href="/admin/erp" className="text-xs font-semibold text-[#14532D] hover:underline flex items-center gap-1">
+              <span>Full ERP Overview</span>
+              <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
-                  <th className="py-2.5 px-3">Order No</th>
-                  <th className="py-2.5 px-3">Customer</th>
-                  <th className="py-2.5 px-3">Amount</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recentOrders.length > 0 ? (
-                  recentOrders.map((o) => {
-                    const address = o.address_snapshot || {};
-                    return (
-                      <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                          {o.order_no}
-                        </td>
-                        <td className="py-3 px-3 font-medium text-slate-800">
-                          {address.name || 'Anonymous Customer'}
-                          <span className="text-[11px] text-slate-400 block font-normal">
-                            {address.city}, {address.state}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                          ₹{o.total}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                            {o.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <Link
-                            href={`/admin/orders/${o.id}`}
-                            className="px-2.5 py-1 rounded-md bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors shadow-2xs"
-                          >
-                            Manage
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                      No customer orders yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Right Column (1 Col): WhatsApp Automation Feed */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                WhatsApp Dispatch Feed
-              </h2>
-              <p className="text-xs text-slate-400">Outbound notifications</p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 uppercase">Raw Stock Value</span>
+                <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
+                  <Boxes className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-2xl font-bold text-[#14532D] font-mono">
+                ₹{totalRawStockValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              </div>
+              <span className="text-xs text-slate-500 block">
+                {rawMaterials.length} lines · {lowRawCount} reorder alerts
+              </span>
             </div>
-            <Link
-              href="/admin/whatsapp"
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-            >
-              <span>Bridge Logs</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
 
-          <div className="space-y-2.5 text-xs">
-            {recentMessages.length > 0 ? (
-              recentMessages.map((msg: any) => (
-                <div
-                  key={msg.id}
-                  className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-semibold text-slate-900 text-xs">
-                      {msg.phone}
-                    </span>
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase ${
-                        msg.status === 'sent'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : msg.status === 'queued'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {msg.status}
-                    </span>
+            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 uppercase">Active Batches</span>
+                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Layers className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-2xl font-bold text-slate-900">{activeBatches.length}</div>
+              <span className="text-xs text-blue-700 font-semibold block">
+                {activeBatchPcs.toLocaleString('en-IN')} pcs on factory floor
+              </span>
+            </div>
+
+            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 uppercase">Open POs</span>
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <ClipboardList className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-2xl font-bold text-slate-900">{openPos.length}</div>
+              <Link href="/admin/erp/purchase-orders" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                <span>View GRN &amp; Bills</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+
+            {can('erp_expenses') ? (
+              <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500 uppercase">Factory OpEx</span>
+                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
+                    <AlertTriangle className="w-4 h-4" />
                   </div>
-                  <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                    {msg.body}
-                  </p>
-                  <span className="text-[10px] text-slate-400 font-mono block">
-                    {new Date(msg.created_at).toLocaleTimeString('en-IN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                </div>
+                <div className="text-2xl font-bold text-slate-900 font-mono">
+                  ₹{totalExpenses.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </div>
+                <Link href="/admin/erp/expenses" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                  <span>Expense Ledger</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            ) : (
+              <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500 uppercase">Stock Alerts</span>
+                  <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <AlertTriangle className="w-4 h-4" />
+                  </div>
+                </div>
+                <div className="text-2xl font-bold text-rose-600">{lowRawCount}</div>
+                <Link href="/admin/erp/raw-materials" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                  <span>Check Raw Stock</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 3: Amazon & Flipkart + CRM Overview Strip */}
+      {(showMarketplaces || showCrm) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {showMarketplaces && (
+            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
+                    <Store className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Amazon &amp; Flipkart Radar</h3>
+                    <p className="text-[11px] text-slate-500">Marketplace bookings &amp; bank payouts</p>
+                  </div>
+                </div>
+                <Link href="/admin/erp/marketplaces" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+                  <span>Open Radar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-3 gap-3 pt-1">
+                <div className="p-2.5 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5]">
+                  <span className="text-[11px] font-bold uppercase text-[#14532D] block">Mkt Orders</span>
+                  <span className="text-lg font-black text-slate-900">{mktOrders.length}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase text-slate-500 block">Gross Sales</span>
+                  <span className="text-lg font-black text-slate-900 font-mono">
+                    ₹{mktGross.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
-              ))
-            ) : (
-              <p className="text-xs text-slate-400 py-6 text-center">
-                No recent WhatsApp messages queued.
-              </p>
-            )}
-          </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+                  <span className="text-[11px] font-bold uppercase text-emerald-700 block">Net Payout</span>
+                  <span className="text-lg font-black text-emerald-700 font-mono">
+                    ₹{mktNet.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showCrm && (
+            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
+                    <Contact className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">CRM &amp; B2B Leads Pulse</h3>
+                    <p className="text-[11px] text-slate-500">Wholesale pipeline &amp; pending follow-ups</p>
+                  </div>
+                </div>
+                <Link href="/admin/crm" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+                  <span>CRM Overview</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-3 gap-3 pt-1">
+                <div className="p-2.5 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5]">
+                  <span className="text-[11px] font-bold uppercase text-[#14532D] block">Open Leads</span>
+                  <span className="text-lg font-black text-slate-900">{activeLeads.length}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-[11px] font-bold uppercase text-slate-500 block">Pipeline ₹</span>
+                  <span className="text-lg font-black text-slate-900 font-mono">
+                    ₹{crmPipelineVal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200">
+                  <span className="text-[11px] font-bold uppercase text-amber-800 block">Follow-ups</span>
+                  <span className="text-lg font-black text-amber-700 flex items-center gap-1">
+                    <CalendarClock className="w-4 h-4" />
+                    {pendingFollowupsCount}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 4: Permitted Module Directory (Quick Overviews & Shortcuts by Group) */}
+      <div className="space-y-3">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          Your Assigned Module Workspaces
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {permittedGroups.map((g) => (
+            <div
+              key={g.id}
+              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                    {g.label}
+                  </h3>
+                  <p className="text-[11px] text-slate-400 line-clamp-1">{g.description}</p>
+                </div>
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                  {g.visibleItems.length}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {g.visibleItems.map((item) => (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-primary hover:text-white border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition-colors"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
+
+      {/* SECTION 5: Live Feeds (Orders & WhatsApp — strictly gated by permission) */}
+      {(can('orders') || showWhatsapp) && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {can('orders') && (
+            <div className={`${showWhatsapp ? 'lg:col-span-2' : 'lg:col-span-3'} bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4`}>
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Recent Storefront Bookings</h2>
+                  <p className="text-xs text-slate-400">Latest consumer orders from across India</p>
+                </div>
+                <Link
+                  href="/admin/orders"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <span>View All ({ordersCount})</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
+                      <th className="py-2.5 px-3">Order No</th>
+                      <th className="py-2.5 px-3">Customer</th>
+                      <th className="py-2.5 px-3">Amount</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recentOrders.length > 0 ? (
+                      recentOrders.map((o) => {
+                        const address = o.address_snapshot || {};
+                        return (
+                          <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3 px-3 font-mono font-semibold text-slate-900">
+                              {o.order_no}
+                            </td>
+                            <td className="py-3 px-3 font-medium text-slate-800">
+                              {address.name || 'Anonymous Customer'}
+                              <span className="text-[11px] text-slate-400 block font-normal">
+                                {address.city}, {address.state}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 font-mono font-semibold text-slate-900">
+                              ₹{o.total}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                                {o.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <Link
+                                href={`/admin/orders/${o.id}`}
+                                className="px-2.5 py-1 rounded-md bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors shadow-subtle"
+                              >
+                                Manage
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                          No customer orders yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {showWhatsapp && (
+            <div className={`${can('orders') ? '' : 'lg:col-span-3'} bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4`}>
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>WhatsApp Dispatch Feed</span>
+                    {isWaConnected ? (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                        Live
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">
+                        QR Needed
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-xs text-slate-400">{waMessagesCount} total logged messages</p>
+                </div>
+                <Link
+                  href="/admin/whatsapp"
+                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <span>Bridge Logs</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                {recentMessages.length > 0 ? (
+                  recentMessages.map((msg: any) => (
+                    <div
+                      key={msg.id}
+                      className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-semibold text-slate-900 text-xs">
+                          {msg.phone}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-1.5 py-0.5 rounded uppercase ${
+                            msg.status === 'sent'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : msg.status === 'queued'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {msg.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
+                        {msg.body}
+                      </p>
+                      <span className="text-[11px] text-slate-400 font-mono block">
+                        {new Date(msg.created_at).toLocaleTimeString('en-IN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No recent WhatsApp messages queued.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

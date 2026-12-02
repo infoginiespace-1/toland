@@ -30,7 +30,7 @@ import { isTeamRole, resolveUserPermissions, resolveUserRole } from '@/lib/rbac'
 const CATEGORY_LINKS = [
   {
     name: 'All Denim Collection',
-    desc: 'Complete Sheikhpura factory catalog',
+    desc: 'Complete Nalanda factory catalog',
     href: '/products',
   },
   {
@@ -60,6 +60,7 @@ export function StorefrontNavbar() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [categoryLinks, setCategoryLinks] = useState(CATEGORY_LINKS);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const categoriesRef = useRef<HTMLDivElement>(null);
@@ -96,6 +97,28 @@ export function StorefrontNavbar() {
     }
 
     loadUser();
+
+    supabase
+      .from('categories')
+      .select('id, name, slug')
+      .eq('is_active', true)
+      .order('sort', { ascending: true })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          setCategoryLinks([
+            {
+              name: 'All Denim Collection',
+              desc: 'Complete Nalanda factory catalog',
+              href: '/products',
+            },
+            ...data.map((c: any) => ({
+              name: c.name,
+              desc: `Browse ${c.name}`,
+              href: `/products?category=${c.slug}`,
+            })),
+          ]);
+        }
+      });
 
     const {
       data: { subscription },
@@ -170,7 +193,7 @@ export function StorefrontNavbar() {
         <div className="animate-marquee-infinite flex items-center gap-10 whitespace-nowrap">
           <div className="flex items-center gap-8 shrink-0">
             <span className="flex items-center gap-1.5">
-              <span>🏭</span> FACTORY DIRECT DENIM · SHEIKHPURA (BIHAR)
+              <span>🏭</span> FACTORY DIRECT DENIM · NALANDA (BIHAR)
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">
@@ -191,7 +214,7 @@ export function StorefrontNavbar() {
           </div>
           <div className="flex items-center gap-8 shrink-0" aria-hidden="true">
             <span className="flex items-center gap-1.5">
-              <span>🏭</span> FACTORY DIRECT DENIM · SHEIKHPURA (BIHAR)
+              <span>🏭</span> FACTORY DIRECT DENIM · NALANDA (BIHAR)
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">
@@ -231,7 +254,7 @@ export function StorefrontNavbar() {
               <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-none">
                 TOLAND
               </span>
-              <span className="text-[9px] tracking-[0.2em] font-semibold text-muted uppercase mt-0.5">
+              <span className="text-[11px] tracking-[0.2em] font-semibold text-muted uppercase mt-0.5">
                 Denim &amp; Apparel
               </span>
             </Link>
@@ -271,7 +294,7 @@ export function StorefrontNavbar() {
               {categoriesOpen && (
                 <div className="absolute left-0 top-full pt-1 w-72 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
                   <div className="rounded-2xl bg-white border border-border shadow-xl p-2 space-y-1">
-                    {CATEGORY_LINKS.map((cat) => (
+                    {categoryLinks.map((cat) => (
                       <Link
                         key={cat.href}
                         href={cat.href}
@@ -338,7 +361,7 @@ export function StorefrontNavbar() {
                 }`}
               />
               {wishlistCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 bg-rose-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
+                <span className="absolute top-0.5 right-0.5 bg-rose-500 text-white text-[11px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-sm">
                   {wishlistCount}
                 </span>
               )}
@@ -347,13 +370,13 @@ export function StorefrontNavbar() {
             {/* Shopping Cart Bag Button */}
             <Link
               href="/cart"
-              className="relative p-2 sm:px-3 sm:py-2 rounded-full bg-slate-900 text-white hover:bg-slate-800 shadow-xs transition-all flex items-center gap-1.5"
+              className="relative p-2 sm:px-3 sm:py-2 rounded-full bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition-all flex items-center gap-1.5"
               aria-label="Shopping Bag"
             >
               <ShoppingBag className="w-4 h-4" />
               <span className="hidden sm:inline text-xs font-semibold">Bag</span>
               {itemCount > 0 && (
-                <span className="bg-accent text-primary text-[10px] font-extrabold px-1.5 py-0.2 rounded-full min-w-[18px] text-center">
+                <span className="bg-accent text-primary text-[11px] font-extrabold px-1.5 py-0.2 rounded-full min-w-[18px] text-center">
                   {itemCount}
                 </span>
               )}
@@ -394,7 +417,7 @@ export function StorefrontNavbar() {
                       <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
                       <p className="text-[11px] text-muted truncate">{user.email || user.phone}</p>
                       {isAdmin && (
-                        <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-primary/10 text-primary border border-primary/20">
+                        <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-primary/10 text-primary border border-primary/20">
                           Administrator
                         </span>
                       )}
@@ -477,11 +500,11 @@ export function StorefrontNavbar() {
         <div className="md:hidden bg-white border-b border-border px-4 pt-3 pb-6 space-y-5 animate-in slide-in-from-top-2 duration-200 max-h-[82vh] overflow-y-auto">
           {/* Categories Group */}
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted px-1">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-muted px-1">
               Shop Denim Categories
             </span>
             <div className="grid grid-cols-1 gap-1.5">
-              {CATEGORY_LINKS.map((cat) => (
+              {categoryLinks.map((cat) => (
                 <Link
                   key={cat.href}
                   href={cat.href}
@@ -500,7 +523,7 @@ export function StorefrontNavbar() {
 
           {/* Wholesale & Mill Group */}
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted px-1">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-muted px-1">
               Wholesale &amp; Factory
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
@@ -523,7 +546,7 @@ export function StorefrontNavbar() {
 
           {/* Customer Profile & Order Utilities */}
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted px-1">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-muted px-1">
               Account &amp; Orders
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
@@ -557,7 +580,7 @@ export function StorefrontNavbar() {
               <Phone className="w-3.5 h-3.5" />
               <span>WhatsApp: +91 8797186001</span>
             </a>
-            <span className="text-[11px] font-medium">Sheikhpura, Bihar</span>
+            <span className="text-[11px] font-medium">Nalanda, Bihar</span>
           </div>
         </div>
       )}

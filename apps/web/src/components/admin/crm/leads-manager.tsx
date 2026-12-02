@@ -24,7 +24,8 @@ import {
   Send,
   Download,
 } from 'lucide-react';
-import { downloadCsv } from '@/lib/csv-export';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface LeadItem {
   id: string;
@@ -204,14 +205,14 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to advance stage');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error updating stage');
+      showAppToast(err?.message || 'Error updating stage', 'error');
     } finally {
       setUpdatingId(null);
     }
   };
 
   const handleConvertToCustomer = async (lead: LeadItem) => {
-    if (!confirm(`Convert ${lead.name} to official VIP Customer in CRM Directory?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Action', message: `Convert ${lead.name} to official VIP Customer in CRM Directory?`, confirmLabel: 'Confirm', danger: false }))) return;
 
     try {
       setUpdatingId(lead.id);
@@ -228,14 +229,14 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to convert lead');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error converting lead');
+      showAppToast(err?.message || 'Error converting lead', 'error');
     } finally {
       setUpdatingId(null);
     }
   };
 
   const handleDeleteLead = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this lead?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to remove this lead?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(id);
@@ -246,7 +247,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete lead');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting lead');
+      showAppToast(err?.message || 'Error deleting lead', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -255,7 +256,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
   const openWhatsAppModal = (lead: LeadItem) => {
     setWaRecipient(lead);
     setWaMessage(
-      `Namaste ${lead.name}, greetings from TOLAND Denim Pvt. Ltd. (Barbigha, Bihar)! We received your wholesale inquiry and would love to share our factory price tiers and fabric swatch kit. When would be a good time to connect?`
+      `Namaste ${lead.name}, greetings from TOLAND Denim Pvt. Ltd. (Nalanda, Bihar)! We received your wholesale inquiry and would love to share our factory price tiers and fabric swatch kit. When would be a good time to connect?`
     );
     setWaSuccess(false);
     setWaModalOpen(true);
@@ -281,7 +282,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
       setWaSuccess(true);
       setTimeout(() => setWaModalOpen(false), 1500);
     } catch (err: any) {
-      alert(err?.message || 'Error sending message');
+      showAppToast(err?.message || 'Error sending message', 'error');
     } finally {
       setWaSending(false);
     }
@@ -309,12 +310,12 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="bg-white border border-[#CFE0D5] rounded-lg p-0.5 flex items-center shadow-xs">
+          <div className="bg-white border border-[#CFE0D5] rounded-lg p-0.5 flex items-center shadow-sm">
             <button
               onClick={() => setViewMode('kanban')}
               className={`p-1.5 rounded-md transition ${
                 viewMode === 'kanban'
-                  ? 'bg-[#14532D] text-white shadow-xs'
+                  ? 'bg-[#14532D] text-white shadow-sm'
                   : 'text-gray-500 hover:text-gray-900'
               }`}
               title="Kanban Board"
@@ -325,7 +326,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-md transition ${
                 viewMode === 'table'
-                  ? 'bg-[#14532D] text-white shadow-xs'
+                  ? 'bg-[#14532D] text-white shadow-sm'
                   : 'text-gray-500 hover:text-gray-900'
               }`}
               title="Table View"
@@ -334,28 +335,26 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              downloadCsv(
-                `toland-b2b-leads-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['Name', 'Phone', 'Source', 'Stage', 'Deal Value', 'Next Follow-up', 'Created Date'],
-                filteredLeads.map((l) => [
-                  l.name,
-                  l.phone,
-                  l.source,
-                  l.stage,
-                  l.value,
-                  l.next_followup_at ? new Date(l.next_followup_at).toLocaleDateString('en-IN') : '',
-                  new Date(l.created_at).toLocaleDateString('en-IN'),
-                ])
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#CFE0D5] text-gray-700 rounded-lg hover:border-[#14532D] hover:text-[#14532D] text-xs font-semibold transition cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>CSV</span>
-          </button>
+          <ModuleExportBar
+            moduleTitle="B2B Leads Pipeline"
+            filePrefix="TOLAND-B2B-Leads"
+            columns={[
+              { header: 'Lead Name', key: 'name' },
+              { header: 'Phone', key: 'phone' },
+              { header: 'Source', key: 'source' },
+              { header: 'Stage', key: 'stage' },
+              { header: 'Deal Value (INR)', key: 'value' },
+              { header: 'Next Follow-up', accessor: (l) => (l.next_followup_at ? new Date(l.next_followup_at).toLocaleDateString('en-IN') : '') },
+            ]}
+            rows={filteredLeads}
+            summaryPairs={[
+              { label: 'Leads', value: filteredLeads.length },
+              {
+                label: 'Pipeline Value',
+                value: `₹${filteredLeads.reduce((s, l) => s + Number(l.value || 0), 0).toLocaleString('en-IN')}`,
+              },
+            ]}
+          />
 
           <button
             onClick={handleOpenAddModal}
@@ -413,7 +412,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
               <Contact className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-lg font-bold text-gray-900 mt-2">Sheikhpura Unit</p>
+          <p className="text-lg font-bold text-gray-900 mt-2">Nalanda Unit</p>
           <span className="text-xs text-gray-500 mt-1 block">Direct wholesale dispatch</span>
         </div>
       </div>
@@ -467,7 +466,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
                     colLeads.map((lead) => (
                       <div
                         key={lead.id}
-                        className="bg-white p-3 rounded-lg border border-[#CFE0D5] shadow-xs hover:shadow-sm transition space-y-2"
+                        className="bg-white p-3 rounded-lg border border-[#CFE0D5] shadow-sm hover:shadow-sm transition space-y-2"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <h4 className="text-xs font-bold text-gray-900 leading-snug line-clamp-2">
@@ -491,7 +490,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
                         </div>
 
                         {lead.next_followup_at && (
-                          <div className="flex items-center gap-1 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                          <div className="flex items-center gap-1 text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
                             <Clock className="w-3 h-3 shrink-0" />
                             <span>
                               Follow-up: {new Date(lead.next_followup_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
@@ -514,7 +513,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
                               <button
                                 onClick={() => handleConvertToCustomer(lead)}
                                 disabled={updatingId === lead.id}
-                                className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 transition text-[10px] font-semibold flex items-center gap-0.5"
+                                className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 transition text-[11px] font-semibold flex items-center gap-0.5"
                                 title="Convert to VIP Customer"
                               >
                                 <Crown className="w-3 h-3 text-amber-600" />
@@ -628,18 +627,18 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
 
       {/* ADD LEAD MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
                   <Contact className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-gray-900">Add B2B Wholesale Lead</h3>
+                <h3 className="text-sm sm:text-base font-bold text-gray-900">Add B2B Wholesale Lead</h3>
               </div>
               <button
                 onClick={() => setModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -653,12 +652,12 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
             )}
 
             {/* Visiting Card AI Scan Dropzone */}
-            <div className="mt-4 p-3 rounded-xl bg-gradient-to-r from-emerald-50 to-[#F0F7F2] border border-[#CFE0D5] flex items-center justify-between gap-2">
+            <div className="mt-4 p-3 rounded-xl bg-gradient-to-r from-emerald-50 to-[#F0F7F2] border border-[#CFE0D5] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-700 animate-pulse" />
+                <Sparkles className="w-4 h-4 text-emerald-700 animate-pulse shrink-0" />
                 <div>
                   <span className="text-xs font-bold text-gray-900 block">AI Visiting Card Scanner</span>
-                  <span className="text-[10px] text-gray-500">Upload shop visiting card photo to auto-fill</span>
+                  <span className="text-[11px] text-gray-500">Upload shop visiting card photo to auto-fill</span>
                 </div>
               </div>
               <input
@@ -672,7 +671,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
                 type="button"
                 onClick={() => cardFileRef.current?.click()}
                 disabled={cardScanning}
-                className="px-3 py-1.5 rounded-lg bg-[#14532D] text-white font-bold text-xs hover:bg-[#14532D]/90 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#14532D] text-white font-bold text-xs hover:bg-[#14532D]/90 transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
               >
                 {cardScanning ? (
                   <>
@@ -720,7 +719,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">Estimated Value (₹)</label>
                   <input
@@ -798,7 +797,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
       {/* QUICK WHATSAPP MODAL */}
       {waModalOpen && waRecipient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700">

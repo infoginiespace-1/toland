@@ -477,7 +477,7 @@ function LoginFormContent() {
           }}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
             authMode === 'whatsapp'
-              ? 'bg-primary text-surface shadow-xs'
+              ? 'bg-primary text-surface shadow-sm'
               : 'text-muted hover:text-text'
           }`}
         >
@@ -493,7 +493,7 @@ function LoginFormContent() {
           }}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
             authMode === 'email'
-              ? 'bg-primary text-surface shadow-xs'
+              ? 'bg-primary text-surface shadow-sm'
               : 'text-muted hover:text-text'
           }`}
         >

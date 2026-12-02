@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Box,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface FabricRoll {
   id: string;
@@ -294,17 +295,35 @@ export function FabricRollsManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Disc className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Disc className="w-7 h-7 text-[#14532D]" />
             Fabric Roll Master & Shade Lot Management
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Track individual mill thaan rolls, enforce shade-lot segregation, and measure wash-test shrinkage before cutting.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Fabric Roll Master"
+            filePrefix="TOLAND-Fabric-Rolls"
+            columns={[
+              { header: 'Roll #', key: 'roll_no' },
+              { header: 'Mill', key: 'mill_name' },
+              { header: 'Lot #', key: 'lot_no' },
+              { header: 'Shade', key: 'shade' },
+              { header: 'Initial (m)', key: 'initial_meters' },
+              { header: 'Balance (m)', key: 'current_meters' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={filteredRolls}
+            summaryPairs={[
+              { label: 'Rolls', value: filteredRolls.length },
+              { label: 'Available m', value: metrics.availableMeters },
+            ]}
+          />
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
@@ -317,45 +336,45 @@ export function FabricRollsManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Rolls In Stock</span>
-            <Disc className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <Disc className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.inStockCount} <span className="text-sm font-normal text-gray-400">/ {metrics.totalRolls} total</span>
           </p>
           <p className="text-xs text-gray-500 mt-1">Individually tagged thaans</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Available Denim</span>
-            <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Layers className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.availableMeters.toLocaleString()} <span className="text-sm font-normal text-gray-400">meters</span>
           </p>
           <p className="text-xs text-gray-500 mt-1">Ready for cutting spreads</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Active Shade Lots</span>
-            <Box className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <Box className="w-4 h-4 text-purple-600" />
           </div>
-          <p className="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-2">
+          <p className="text-2xl font-bold text-purple-600 mt-2">
             {metrics.uniqueLotsCount} Lots
           </p>
           <p className="text-xs text-gray-500 mt-1">Segregated shade bails</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>On Cutting Lay</span>
-            <Scissors className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Scissors className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             {metrics.onCuttingCount} Rolls
           </p>
           <p className="text-xs text-gray-500 mt-1">Currently spreading</p>
@@ -363,13 +382,13 @@ export function FabricRollsManager({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('lots')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'lots'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Box className="w-4 h-4" />
@@ -380,8 +399,8 @@ export function FabricRollsManager({
           onClick={() => setActiveTab('rolls')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'rolls'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Disc className="w-4 h-4" />
@@ -395,14 +414,14 @@ export function FabricRollsManager({
           {shadeLots.map((lot, idx) => (
             <div
               key={idx}
-              className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-sm space-y-3"
+              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3"
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                     {lot.mill_name}
                   </span>
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white mt-1">
+                  <h3 className="font-bold text-base text-gray-900 mt-1">
                     Lot #{lot.lot_no}
                   </h3>
                   <p className="text-xs text-gray-500 font-medium">{lot.shade}</p>
@@ -412,7 +431,7 @@ export function FabricRollsManager({
                     setTargetLotForShrinkage(lot.lot_no);
                     setIsShrinkageModalOpen(true);
                   }}
-                  className="px-2.5 py-1 text-xs font-semibold rounded bg-gray-100 hover:bg-gray-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 flex items-center gap-1 transition"
+                  className="px-2.5 py-1 text-xs font-semibold rounded bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center gap-1 transition"
                   title="Record 50cm wash shrinkage test"
                 >
                   <TrendingDown className="w-3.5 h-3.5 text-blue-600" /> Wash Test
@@ -420,35 +439,35 @@ export function FabricRollsManager({
               </div>
 
               {/* Specs Grid */}
-              <div className="grid grid-cols-3 gap-2 bg-gray-50 dark:bg-neutral-800/40 p-2.5 rounded-lg text-xs">
+              <div className="grid grid-cols-3 gap-2 bg-gray-50 p-2.5 rounded-lg text-xs">
                 <div>
-                  <span className="text-gray-400 block text-[10px]">WEIGHT:</span>
-                  <strong className="text-gray-800 dark:text-neutral-200">{lot.gsm} GSM</strong>
+                  <span className="text-gray-400 block text-[11px]">WEIGHT:</span>
+                  <strong className="text-gray-800">{lot.gsm} GSM</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">WIDTH:</span>
-                  <strong className="text-gray-800 dark:text-neutral-200">{lot.width}" Inch</strong>
+                  <span className="text-gray-400 block text-[11px]">WIDTH:</span>
+                  <strong className="text-gray-800">{lot.width}" Inch</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">ROLLS:</span>
-                  <strong className="text-gray-800 dark:text-neutral-200">{lot.rolls.length} Thaans</strong>
+                  <span className="text-gray-400 block text-[11px]">ROLLS:</span>
+                  <strong className="text-gray-800">{lot.rolls.length} Thaans</strong>
                 </div>
               </div>
 
               {/* Shrinkage Result Box */}
-              <div className="border border-dashed border-gray-200 dark:border-neutral-700 rounded-lg p-2.5 flex items-center justify-between text-xs">
+              <div className="border border-dashed border-gray-200 rounded-lg p-2.5 flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-gray-400 block text-[10px]">WASH SHRINKAGE (L x W):</span>
-                  <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                  <span className="text-gray-400 block text-[11px]">WASH SHRINKAGE (L x W):</span>
+                  <span className="font-mono font-semibold text-gray-900">
                     {lot.avgShrinkageL !== 0 ? `${lot.avgShrinkageL}%` : 'Pending'} (Len) &times;{' '}
                     {lot.avgShrinkageW !== 0 ? `${lot.avgShrinkageW}%` : 'Pending'} (Width)
                   </span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                  className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                     lot.avgShrinkageL !== 0
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
                   }`}
                 >
                   {lot.avgShrinkageL !== 0 ? 'Calibrated' : 'Untested'}
@@ -459,13 +478,13 @@ export function FabricRollsManager({
               <div className="pt-1">
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-gray-500">Available / Initial:</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">
+                  <span className="font-semibold text-gray-900">
                     {lot.availableMeters} / {lot.totalMeters} m
                   </span>
                 </div>
-                <div className="w-full bg-gray-200 dark:bg-neutral-800 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-[#14532D] dark:bg-emerald-500 h-2 rounded-full transition-all"
+                    className="bg-[#14532D] h-2 rounded-full transition-all"
                     style={{
                       width: `${lot.totalMeters > 0 ? (lot.availableMeters / lot.totalMeters) * 100 : 0}%`,
                     }}
@@ -488,7 +507,7 @@ export function FabricRollsManager({
                 placeholder="Search roll no, mill, lot, shade..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -496,7 +515,7 @@ export function FabricRollsManager({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm"
+                className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
               >
                 <option value="all">All Roll Statuses</option>
                 <option value="in_stock">In Stock</option>
@@ -506,9 +525,9 @@ export function FabricRollsManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Roll Barcode No</th>
                   <th className="px-4 py-3">Mill & Lot</th>
@@ -520,7 +539,7 @@ export function FabricRollsManager({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredRolls.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
@@ -529,18 +548,18 @@ export function FabricRollsManager({
                   </tr>
                 ) : (
                   filteredRolls.map((r) => (
-                    <tr key={r.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="px-4 py-3 font-mono font-semibold text-gray-900 dark:text-white">
+                    <tr key={r.id} className="hover:bg-gray-50/50">
+                      <td className="px-4 py-3 font-mono font-semibold text-gray-900">
                         {r.roll_no}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="font-medium text-gray-900 dark:text-white">{r.mill_name}</span>
+                        <span className="font-medium text-gray-900">{r.mill_name}</span>
                         <span className="block text-xs text-gray-500 font-mono">Lot: {r.lot_no}</span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600 dark:text-neutral-300">
+                      <td className="px-4 py-3 text-xs text-gray-600">
                         {r.shade}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                      <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                         {r.current_meters} m
                       </td>
                       <td className="px-4 py-3 text-right text-gray-500 text-xs">
@@ -553,10 +572,10 @@ export function FabricRollsManager({
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
                             r.status === 'in_stock'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : r.status === 'on_cutting_table'
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
-                              : 'bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-gray-400'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-gray-100 text-gray-700'
                           }`}
                         >
                           {r.status.replace(/_/g, ' ')}
@@ -565,7 +584,7 @@ export function FabricRollsManager({
                       <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                         <button
                           onClick={() => setSelectedRollLabel(r)}
-                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                           title="Print Barcode Tag"
                         >
                           <QrCode className="w-3.5 h-3.5 inline mr-1" /> Label
@@ -600,24 +619,24 @@ export function FabricRollsManager({
 
       {/* Inward Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-lg w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                Inward Fabric Rolls & Shade Lot Master
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">
+                Inward Fabric Rolls &amp; Shade Lot Master
               </h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex gap-2 p-1 bg-gray-100 dark:bg-neutral-800 rounded-lg text-xs font-semibold">
+            <div className="flex gap-2 p-1 bg-gray-100 rounded-lg text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setAddMode('bulk')}
                 className={`flex-1 py-1.5 rounded-md transition ${
                   addMode === 'bulk'
-                    ? 'bg-white dark:bg-neutral-900 text-gray-900 dark:text-white shadow-sm'
+                    ? 'bg-white text-gray-900 shadow-sm'
                     : 'text-gray-500'
                 }`}
               >
@@ -628,7 +647,7 @@ export function FabricRollsManager({
                 onClick={() => setAddMode('single')}
                 className={`flex-1 py-1.5 rounded-md transition ${
                   addMode === 'single'
-                    ? 'bg-white dark:bg-neutral-900 text-gray-900 dark:text-white shadow-sm'
+                    ? 'bg-white text-gray-900 shadow-sm'
                     : 'text-gray-500'
                 }`}
               >
@@ -637,9 +656,9 @@ export function FabricRollsManager({
             </div>
 
             <form onSubmit={handleAddRolls} className="space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Mill Name *
                   </label>
                   <input
@@ -648,11 +667,11 @@ export function FabricRollsManager({
                     placeholder="e.g. Arvind Mills / Raymond"
                     value={rollForm.mill_name}
                     onChange={(e) => setRollForm({ ...rollForm, mill_name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Mill Lot / Bail No *
                   </label>
                   <input
@@ -661,13 +680,13 @@ export function FabricRollsManager({
                     placeholder="e.g. LOT-ARV-92"
                     value={rollForm.lot_no}
                     onChange={(e) => setRollForm({ ...rollForm, lot_no: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Shade Name / Code *
                 </label>
                 <input
@@ -676,39 +695,39 @@ export function FabricRollsManager({
                   placeholder="e.g. Super Dark Indigo (Shade A)"
                   value={rollForm.shade}
                   onChange={(e) => setRollForm({ ...rollForm, shade: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Fabric GSM (Weight)
                   </label>
                   <input
                     type="number"
                     value={rollForm.gsm}
                     onChange={(e) => setRollForm({ ...rollForm, gsm: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Width (Inches)
                   </label>
                   <input
                     type="number"
                     value={rollForm.width_inches}
                     onChange={(e) => setRollForm({ ...rollForm, width_inches: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
               </div>
 
               {addMode === 'bulk' ? (
-                <div className="grid grid-cols-2 gap-3 bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                    <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                       No. of Rolls (Thaans) *
                     </label>
                     <input
@@ -717,11 +736,11 @@ export function FabricRollsManager({
                       max="20"
                       value={rollForm.rolls_count}
                       onChange={(e) => setRollForm({ ...rollForm, rolls_count: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-center"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-center"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                    <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                       Avg Meters / Roll *
                     </label>
                     <input
@@ -731,13 +750,13 @@ export function FabricRollsManager({
                       onChange={(e) =>
                         setRollForm({ ...rollForm, avg_meters_per_roll: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-center"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-center"
                     />
                   </div>
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Initial Meters *
                   </label>
                   <input
@@ -748,7 +767,7 @@ export function FabricRollsManager({
                     onChange={(e) =>
                       setRollForm({ ...rollForm, initial_meters: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-center"
                   />
                 </div>
               )}
@@ -757,7 +776,7 @@ export function FabricRollsManager({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs"
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs"
                 >
                   Cancel
                 </button>
@@ -776,15 +795,15 @@ export function FabricRollsManager({
 
       {/* Wash Test Shrinkage Modal */}
       {isShrinkageModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base font-bold text-gray-900">
                 50cm Wash Test Calibration (Lot #{targetLotForShrinkage})
               </h3>
               <button
                 onClick={() => setIsShrinkageModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -795,9 +814,9 @@ export function FabricRollsManager({
                 Cut a standard 50.0 cm &times; 50.0 cm test swatch, execute standard enzyme/stone wash, and measure after drying:
               </p>
 
-              <div className="grid grid-cols-2 gap-3 bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Warp (Length) After Wash
                   </label>
                   <div className="flex items-center gap-1">
@@ -809,7 +828,7 @@ export function FabricRollsManager({
                       onChange={(e) =>
                         setShrinkageForm({ ...shrinkageForm, lengthAfter: Number(e.target.value) })
                       }
-                      className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                      className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                     />
                     <span className="text-gray-500">cm</span>
                   </div>
@@ -824,7 +843,7 @@ export function FabricRollsManager({
                 </div>
 
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Weft (Width) After Wash
                   </label>
                   <div className="flex items-center gap-1">
@@ -836,7 +855,7 @@ export function FabricRollsManager({
                       onChange={(e) =>
                         setShrinkageForm({ ...shrinkageForm, widthAfter: Number(e.target.value) })
                       }
-                      className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                      className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                     />
                     <span className="text-gray-500">cm</span>
                   </div>
@@ -855,7 +874,7 @@ export function FabricRollsManager({
                 <button
                   type="button"
                   onClick={() => setIsShrinkageModalOpen(false)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs"
+                  className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-xs"
                 >
                   Cancel
                 </button>
@@ -875,9 +894,9 @@ export function FabricRollsManager({
       {/* Roll Barcode Label Modal */}
       {selectedRollLabel && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <span className="text-xs font-bold uppercase text-[#14532D] dark:text-emerald-400">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-2 border-gray-200">
+              <span className="text-xs font-bold uppercase text-[#14532D]">
                 Fabric Thaan Barcode Label
               </span>
               <button onClick={() => setSelectedRollLabel(null)} className="text-gray-400 hover:text-gray-600">
@@ -885,19 +904,19 @@ export function FabricRollsManager({
               </button>
             </div>
 
-            <div className="border-2 border-dashed border-gray-400 dark:border-neutral-600 p-4 rounded-xl text-center space-y-2 bg-white dark:bg-neutral-950 font-mono text-xs">
-              <p className="font-extrabold text-sm uppercase text-gray-900 dark:text-white font-sans">
+            <div className="border-2 border-dashed border-gray-400 p-4 rounded-xl text-center space-y-2 bg-white font-mono text-xs">
+              <p className="font-extrabold text-sm uppercase text-gray-900 font-sans">
                 Toland Denim Mill Roll
               </p>
               <div className="py-2 flex flex-col items-center justify-center">
-                <div className="h-12 w-48 bg-gray-900 dark:bg-neutral-200 flex items-center justify-center text-[10px] text-white dark:text-black font-mono tracking-widest">
+                <div className="h-12 w-48 bg-gray-900 flex items-center justify-center text-[11px] text-white font-mono tracking-widest">
                   |||||||||||||||||||||||||||||||||
                 </div>
-                <span className="text-sm font-bold mt-1 text-gray-900 dark:text-white">
+                <span className="text-sm font-bold mt-1 text-gray-900">
                   {selectedRollLabel.roll_no}
                 </span>
               </div>
-              <div className="text-left space-y-1 text-gray-700 dark:text-neutral-300 text-[11px] pt-1 border-t border-gray-200 dark:border-neutral-800">
+              <div className="text-left space-y-1 text-gray-700 text-[11px] pt-1 border-t border-gray-200">
                 <div className="flex justify-between">
                   <span>Mill:</span>
                   <span className="font-bold">{selectedRollLabel.mill_name}</span>

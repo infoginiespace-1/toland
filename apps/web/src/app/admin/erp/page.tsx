@@ -1,11 +1,40 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { isPrimarySuperAdmin, resolveUserPermissions } from '@/lib/rbac';
 import { ErpOverviewClient } from '@/components/admin/erp/erp-overview-client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminErpOverviewPage() {
   const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: profileRow } = user
+    ? await (supabase as any)
+        .from('profiles')
+        .select('role, permissions')
+        .eq('id', user.id)
+        .maybeSingle()
+    : { data: null };
+
+  const effectiveAuth = user
+    ? {
+        email: user.email,
+        app_metadata: {
+          ...(user.app_metadata || {}),
+          ...(profileRow?.role ? { role: profileRow.role } : {}),
+          ...(profileRow && profileRow.permissions !== undefined
+            ? { permissions: profileRow.permissions }
+            : {}),
+        },
+        user_metadata: user.user_metadata,
+      }
+    : null;
+
+  const isSuperAdmin = isPrimarySuperAdmin(user);
+  const permissions = resolveUserPermissions(effectiveAuth);
 
   const [
     { data: rawMaterials },
@@ -52,6 +81,8 @@ export default async function AdminErpOverviewPage() {
       qcInspections={(qcInspections || []) as any[]}
       jobWorkChallans={(jobWorkChallans || []) as any[]}
       wholesaleOrders={(wholesaleOrders || []) as any[]}
+      permissions={permissions}
+      isSuperAdmin={isSuperAdmin}
     />
   );
 }

@@ -18,6 +18,8 @@ import {
   IndianRupee,
   Ban,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Supplier {
   id: string;
@@ -335,14 +337,14 @@ export function PurchaseOrdersManager({
       setPayPo(null);
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Payment update error');
+      showAppToast(err?.message || 'Payment update error', 'error');
     } finally {
       setPayLoading(false);
     }
   };
 
   const handleCancelPo = async (po: PurchaseOrder) => {
-    if (!confirm(`Cancel Purchase Order ${po.po_no}?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Cancellation', message: `Cancel Purchase Order ${po.po_no}?`, confirmLabel: 'Confirm', danger: true }))) return;
     try {
       const res = await fetch('/api/admin/erp/purchase-orders', {
         method: 'PUT',
@@ -353,7 +355,7 @@ export function PurchaseOrdersManager({
       if (!res.ok) throw new Error(data.error || 'Failed to cancel PO');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Cancel failed');
+      showAppToast(err?.message || 'Cancel failed', 'error');
     }
   };
 
@@ -383,20 +385,43 @@ export function PurchaseOrdersManager({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Purchase Order</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Purchase Orders & GRN"
+            filePrefix="TOLAND-Purchase-Orders"
+            columns={[
+              { header: 'PO #', key: 'po_no' },
+              { header: 'Supplier', accessor: (po) => po.supplier?.name || '' },
+              { header: 'Invoice #', key: 'supplier_invoice_no' },
+              { header: 'Status', key: 'status' },
+              { header: 'Payment', key: 'payment_status' },
+              { header: 'Total (INR)', key: 'total_amount' },
+              { header: 'Paid (INR)', key: 'paid_amount' },
+            ]}
+            rows={filtered}
+            summaryPairs={[
+              { label: 'POs', value: filtered.length },
+              {
+                label: 'Total Value',
+                value: `₹${filtered.reduce((s, p) => s + Number(p.total_amount || 0), 0).toLocaleString('en-IN')}`,
+              },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Purchase Order</span>
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -424,7 +449,7 @@ export function PurchaseOrdersManager({
                 onClick={() => setStatusFilter(tab.key)}
                 className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-primary text-white shadow-2xs'
+                    ? 'bg-primary text-white shadow-subtle'
                     : 'bg-[#F0F7F2] text-muted hover:text-text'
                 }`}
               >
@@ -435,7 +460,7 @@ export function PurchaseOrdersManager({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -580,7 +605,7 @@ export function PurchaseOrdersManager({
                             <button
                               type="button"
                               onClick={() => openGrnModal(po)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-success text-white text-3xs font-bold hover:bg-success/90 shadow-2xs transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-success text-white text-3xs font-bold hover:bg-success/90 shadow-subtle transition-colors cursor-pointer"
                             >
                               <PackageCheck className="w-3.5 h-3.5" />
                               <span>Receive GRN</span>
@@ -618,7 +643,7 @@ export function PurchaseOrdersManager({
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
           <div className="relative bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 max-h-[90vh] overflow-y-auto">
@@ -793,7 +818,7 @@ export function PurchaseOrdersManager({
                     type="text"
                     value={poNotes}
                     onChange={(e) => setPoNotes(e.target.value)}
-                    placeholder="e.g. Transport by VRL Logistics to Barbigha"
+                    placeholder="e.g. Transport by VRL Logistics to Nalanda"
                     className="w-full px-3 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/50"
                   />
                 </div>
@@ -833,7 +858,7 @@ export function PurchaseOrdersManager({
       {grnPo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !grnLoading && setGrnPo(null)}
           />
           <div className="relative bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[90vh] overflow-y-auto">
@@ -940,10 +965,10 @@ export function PurchaseOrdersManager({
       {payPo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !payLoading && setPayPo(null)}
           />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <div>
                 <span className="font-mono text-xs font-bold text-primary">{payPo.po_no}</span>
@@ -1050,17 +1075,17 @@ export function PurchaseOrdersManager({
             <div className="flex flex-col sm:flex-row justify-between gap-4 border-b-2 border-slate-900 pb-4">
               <div>
                 <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  TOLAND PRIVATE LIMITED
+                  TOLAND
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Sheikhpura, Barbigha, Khetalpura 811101, Bihar, India
+                  Nalanda, Bihar, India
                 </p>
                 <p className="text-xs font-mono text-slate-700 mt-0.5">
                   Phone: +91 87971 86001 · Procurement Desk
                 </p>
               </div>
               <div className="sm:text-right">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
                   PURCHASE ORDER
                 </span>
                 <div className="text-lg font-mono font-extrabold text-[#14532D]">{printPo.po_no}</div>
@@ -1081,7 +1106,7 @@ export function PurchaseOrdersManager({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Vendor / Supplier Mill
               </div>
               <div className="text-sm font-bold text-slate-900">
@@ -1097,7 +1122,7 @@ export function PurchaseOrdersManager({
 
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b-2 border-slate-900 text-slate-600 uppercase text-[10px] font-bold">
+                <tr className="border-b-2 border-slate-900 text-slate-600 uppercase text-[11px] font-bold">
                   <th className="py-2">Raw Material Description</th>
                   <th className="py-2 text-right">Qty</th>
                   <th className="py-2 text-right">Unit Rate</th>
@@ -1109,7 +1134,7 @@ export function PurchaseOrdersManager({
                   <tr key={idx}>
                     <td className="py-2.5 font-semibold text-slate-900">
                       {it.raw_material?.name || 'Raw Material'}
-                      <span className="block text-[10px] text-slate-500 capitalize">
+                      <span className="block text-[11px] text-slate-500 capitalize">
                         {it.raw_material?.type}
                       </span>
                     </td>
@@ -1150,7 +1175,7 @@ export function PurchaseOrdersManager({
             <div className="pt-6 border-t border-slate-200 flex items-end justify-between text-[11px] text-slate-500">
               <div>
                 <p className="font-semibold text-slate-700">Delivery Location:</p>
-                <p>TOLAND Manufacturing Floor, Barbigha, Sheikhpura, Bihar 811101</p>
+                <p>TOLAND Manufacturing Floor, Nalanda, Bihar 803101</p>
               </div>
               <div className="text-right">
                 <div className="h-8" />

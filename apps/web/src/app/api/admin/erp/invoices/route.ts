@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import {
+  calculateGstSplit,
+  generateAccountingDocNo,
+  getApparelGstRate,
+  postAccountingVoucher,
+  round2,
+} from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +31,7 @@ export async function GET() {
       supabase.from('erp_b2b_invoices').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('erp_party_ledger').select('*').order('entry_date', { ascending: false }).limit(300),
       supabase
-        .from('wholesale_orders')
+        .from('erp_wholesale_orders')
         .select('id, quote_no, buyer_name, buyer_phone, total_amount, status')
         .order('created_at', { ascending: false })
         .limit(100),
@@ -80,45 +87,43 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'At least one invoice item is required' }, { status: 400 });
       }
 
-      // Calculate totals
+      // Calculate totals with Indian Apparel GST Slab (5% <= ₹1000, 12% > ₹1000 or explicit override)
       let taxableValue = 0;
+      let totalQty = 0;
+      let weightedTax = 0;
       const formattedItems = items.map((item: any) => {
         const qty = Number(item.qty) || 0;
         const rate = Number(item.rate) || 0;
-        const lineTotal = Math.round(qty * rate * 100) / 100;
-        taxableValue += lineTotal;
+        const lineTotal = round2(qty * rate);
+        const itemGstRate =
+          item.gst_rate !== undefined && item.gst_rate !== null
+            ? Number(item.gst_rate)
+            : body.gst_rate !== undefined && body.gst_rate !== null
+            ? Number(body.gst_rate)
+            : getApparelGstRate(rate);
+        taxableValue = round2(taxableValue + lineTotal);
+        totalQty += qty;
+        weightedTax += lineTotal * (itemGstRate / 100);
         return {
           description: item.description || "Men's Denim Jeans",
           hsn_code: item.hsn_code || '62034200',
           qty,
           rate,
+          gst_rate: itemGstRate,
           taxable_value: lineTotal,
         };
       });
 
-      const isInterstate = party_state.trim().toLowerCase() !== 'bihar';
-      let cgst = 0;
-      let sgst = 0;
-      let igst = 0;
+      const effectiveGstRate =
+        taxableValue > 0 ? round2((weightedTax / taxableValue) * 100) : Number(gst_rate) || 5;
 
-      const taxPercent = Number(gst_rate) || 5;
-      if (isInterstate) {
-        igst = Math.round((taxableValue * (taxPercent / 100)) * 100) / 100;
-      } else {
-        const halfRate = taxPercent / 2;
-        cgst = Math.round((taxableValue * (halfRate / 100)) * 100) / 100;
-        sgst = Math.round((taxableValue * (halfRate / 100)) * 100) / 100;
-      }
+      const split = calculateGstSplit({
+        taxableAmount: taxableValue,
+        gstRate: effectiveGstRate,
+        partyState: party_state,
+      });
 
-      const totalTax = isInterstate ? igst : cgst + sgst;
-      const rawGrandTotal = taxableValue + totalTax;
-      const roundedTotal = Math.round(rawGrandTotal);
-      const roundOff = Math.round((roundedTotal - rawGrandTotal) * 100) / 100;
-
-      // Sequential Invoice Number
-      const yearStr = new Date().getFullYear().toString().slice(-2);
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      const invoiceNo = `TLD/${yearStr}-${Number(yearStr) + 1}/${randomSuffix}`;
+      const invoiceNo = await generateAccountingDocNo(supabase, 'INV', 'TLD-INV');
 
       // Insert Invoice
       const { data: inv, error: invInsertErr } = await supabase
@@ -132,13 +137,15 @@ export async function POST(request: NextRequest) {
           hsn_code: '62034200',
           invoice_date,
           due_date: due_date || null,
-          taxable_value: taxableValue,
-          cgst_amount: cgst,
-          sgst_amount: sgst,
-          igst_amount: igst,
-          total_tax: totalTax,
-          round_off: roundOff,
-          grand_total: roundedTotal,
+          taxable_value: split.taxableAmount,
+          cgst_amount: split.cgst,
+          sgst_amount: split.sgst,
+          igst_amount: split.igst,
+          total_tax: split.totalTax,
+          round_off: split.roundOff,
+          grand_total: split.grandTotal,
+          paid_amount: 0,
+          total_qty: totalQty,
           eway_bill_no: eway_bill_no || null,
           status: 'unpaid',
           items: formattedItems,
@@ -159,7 +166,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       const prevBal = Number(lastLedger?.balance) || 0;
-      const newBal = prevBal + roundedTotal;
+      const newBal = round2(prevBal + split.grandTotal);
 
       await supabase.from('erp_party_ledger').insert({
         party_name,
@@ -167,10 +174,32 @@ export async function POST(request: NextRequest) {
         entry_date: invoice_date,
         doc_type: 'invoice',
         doc_no: invoiceNo,
-        debit_amount: roundedTotal,
+        debit_amount: split.grandTotal,
         credit_amount: 0,
         balance: newBal,
-        notes: `Tax Invoice generated for ${formattedItems.length} items`,
+        notes: `Tax Invoice generated for ${formattedItems.length} items (${totalQty} pcs)`,
+      });
+
+      // Auto-post Sales Voucher to Accounting Day Book (credit sale, no immediate cash change)
+      await postAccountingVoucher(supabase, {
+        voucher_type: 'sales',
+        voucher_date: invoice_date,
+        party_type: 'customer',
+        party_name,
+        party_gstin: party_gstin ? party_gstin.toUpperCase() : null,
+        taxable_amount: split.taxableAmount,
+        gst_rate: split.gstRate,
+        cgst_amount: split.cgst,
+        sgst_amount: split.sgst,
+        igst_amount: split.igst,
+        gst_amount: split.totalTax,
+        total_amount: split.grandTotal,
+        payment_mode: 'credit',
+        utr_ref: invoiceNo,
+        source_module: 'erp_invoices',
+        source_id: inv.id,
+        notes: `B2B Sales Invoice ${invoiceNo} (${totalQty} pcs)`,
+        skipBalanceUpdate: true,
       });
 
       return NextResponse.json({ success: true, invoice: inv });
@@ -225,22 +254,40 @@ export async function POST(request: NextRequest) {
 
       if (ledErr) throw ledErr;
 
-      // If specific invoice is linked, update invoice status
+      // If specific invoice is linked, update invoice status & cumulative paid_amount
       if (invoice_id) {
         const { data: targetInv } = await supabase
           .from('erp_b2b_invoices')
-          .select('grand_total')
+          .select('grand_total, paid_amount')
           .eq('id', invoice_id)
           .single();
 
         if (targetInv) {
-          const isFullyPaid = creditAmt >= Number(targetInv.grand_total);
+          const nextPaid = round2((Number(targetInv.paid_amount) || 0) + creditAmt);
+          const isFullyPaid = nextPaid >= Number(targetInv.grand_total);
           await supabase
             .from('erp_b2b_invoices')
-            .update({ status: isFullyPaid ? 'paid' : 'partial' })
+            .update({ status: isFullyPaid ? 'paid' : 'partial', paid_amount: nextPaid })
             .eq('id', invoice_id);
         }
       }
+
+      // Auto-post Receipt Voucher to Accounting & Cash/Bank Ledger
+      await postAccountingVoucher(supabase, {
+        voucher_type: 'receipt',
+        voucher_date: entry_date,
+        account_id: body.account_id || null,
+        party_type: 'customer',
+        party_name,
+        party_gstin: party_gstin || null,
+        taxable_amount: creditAmt,
+        total_amount: creditAmt,
+        payment_mode: body.payment_mode || 'bank_transfer',
+        utr_ref: doc_no || 'BANK_TRANSFER',
+        source_module: 'erp_invoices',
+        source_id: ledgerEntry.id,
+        notes: notes || `B2B Receipt from ${party_name}`,
+      });
 
       return NextResponse.json({ success: true, ledgerEntry });
     }
@@ -274,7 +321,7 @@ export async function POST(request: NextRequest) {
         : `CGST (2.5%): ₹${Number(inv.cgst_amount).toFixed(2)} | SGST (2.5%): ₹${Number(inv.sgst_amount).toFixed(2)}`;
 
       const invoiceText =
-        `*TOLAND APPARELS PVT LTD - B2B TAX INVOICE* 📄\n\n` +
+        `*TOLAND - B2B TAX INVOICE* 📄\n\n` +
         `Dear *${inv.party_name}*,\n` +
         `Aapka official GST tax invoice generate ho chuka hai:\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
@@ -290,7 +337,7 @@ export async function POST(request: NextRequest) {
         `━━━━━━━━━━━━━━━━━━━━\n` +
         `🏦 *Bank Details for RTGS/NEFT:*\n` +
         `Bank: State Bank of India | Current A/C: 409182390192\n` +
-        `IFSC: SBIN0001234 | Branch: Industrial Estate, Patna\n` +
+        `IFSC: SBIN0001234 | Branch: Nalanda, Bihar\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
         `Goods transport bilty (LR) details dispatch ke baad share ki jayengi. Dhanyawad! 🤝`;
 
@@ -331,7 +378,7 @@ export async function POST(request: NextRequest) {
       const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
 
       const ledgerText =
-        `*TOLAND APPARELS - B2B ACCOUNT KHATA STATEMENT* 📊\n\n` +
+        `*TOLAND - B2B ACCOUNT KHATA STATEMENT* 📊\n\n` +
         `Dear *${party_name}*,\n` +
         `Aapka latest running khata hisaab:\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +

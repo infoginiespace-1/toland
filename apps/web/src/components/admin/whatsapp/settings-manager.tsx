@@ -156,7 +156,7 @@ export function SettingsManager({ settings }: SettingsManagerProps) {
 
       {/* Emergency Queue Control & Health Card */}
       <div
-        className={`p-5 rounded-xl border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+        className={`p-5 rounded-xl border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           queuePaused
             ? 'bg-rose-50 border-rose-300'
             : 'bg-emerald-50/60 border-[#CFE0D5]'
@@ -181,7 +181,7 @@ export function SettingsManager({ settings }: SettingsManagerProps) {
           type="button"
           onClick={handleToggleQueuePause}
           disabled={queueActionLoading}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
             queuePaused
               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
               : 'bg-white border border-rose-300 text-rose-700 hover:bg-rose-50'

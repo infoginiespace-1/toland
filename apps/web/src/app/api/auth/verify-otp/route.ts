@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         email_confirm: true,
         phone_confirm: true,
         user_metadata: {
-          name: isAllowlisted ? 'TOLAND Admin' : 'Customer',
+          name: isAllowlisted ? 'TOLAND Desk' : 'Customer',
           phone: formattedPhone,
           role: assignedRole,
         },
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
         email: targetEmail,
         phone: formattedPhone,
         role: assignedRole,
-        name: isAllowlisted ? 'TOLAND Admin' : 'Customer',
+        name: isAllowlisted ? 'TOLAND Desk' : 'Customer',
       };
     } else {
       // Link & confirm phone on the existing single account (never create a duplicate)

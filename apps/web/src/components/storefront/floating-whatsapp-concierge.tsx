@@ -32,7 +32,7 @@ export function FloatingWhatsAppConcierge() {
     {
       icon: Truck,
       title: 'Track My Order Dispatch',
-      desc: 'Check courier dispatch status from Sheikhpura',
+      desc: 'Check courier dispatch status from Nalanda',
       text: 'Namaste! Could you please update me on the courier dispatch status for my TOLAND order?',
     },
     {
@@ -78,7 +78,7 @@ export function FloatingWhatsAppConcierge() {
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 </div>
                 <p className="text-[11px] text-white/80">
-                  Direct Mill Support · Sheikhpura, Bihar
+                  Direct Mill Support · Nalanda, Bihar
                 </p>
               </div>
             </div>
@@ -105,7 +105,7 @@ export function FloatingWhatsAppConcierge() {
                   key={i}
                   type="button"
                   onClick={() => handleSend(opt.text)}
-                  className="w-full text-left p-3 rounded-2xl bg-white border border-border hover:border-primary/50 hover:bg-surface-alt transition-all shadow-2xs flex items-center gap-3 group cursor-pointer"
+                  className="w-full text-left p-3 rounded-2xl bg-white border border-border hover:border-primary/50 hover:bg-surface-alt transition-all shadow-subtle flex items-center gap-3 group cursor-pointer"
                 >
                   <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
                     <Icon className="w-4 h-4" />
@@ -114,7 +114,7 @@ export function FloatingWhatsAppConcierge() {
                     <div className="text-xs font-bold text-text group-hover:text-primary transition-colors">
                       {opt.title}
                     </div>
-                    <div className="text-[10px] text-muted truncate">
+                    <div className="text-[11px] text-muted truncate">
                       {opt.desc}
                     </div>
                   </div>

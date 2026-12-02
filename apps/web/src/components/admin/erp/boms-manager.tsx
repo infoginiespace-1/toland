@@ -12,6 +12,8 @@ import {
   Save,
   IndianRupee,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface ProductItem {
   id: string;
@@ -156,14 +158,14 @@ export function BOMsManager({
       setCostSavedMsg('Costing saved!');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Failed to update costing');
+      showAppToast(err?.message || 'Failed to update costing', 'error');
     } finally {
       setCostSaving(false);
     }
   };
 
   const handleDelete = async (b: BomLine) => {
-    if (!confirm(`Remove "${b.raw_material?.name}" from this BOM recipe?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Remove "${b.raw_material?.name}" from this BOM recipe?`, confirmLabel: 'Delete', danger: true }))) return;
     setDeletingId(b.id);
     try {
       const res = await fetch(`/api/admin/erp/boms?id=${encodeURIComponent(b.id)}`, {
@@ -173,7 +175,7 @@ export function BOMsManager({
       if (!res.ok) throw new Error(data.error || 'Delete failed');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Delete failed');
+      showAppToast(err?.message || 'Delete failed', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -195,24 +197,53 @@ export function BOMsManager({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setQtyPerPiece('1');
-            setScrapPercent('3');
-            setModalOpen(true);
-          }}
-          disabled={!selectedProductId}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0 disabled:opacity-50"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Ingredient Trim</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle={`BOM Recipe - ${selectedProduct?.name || 'All'}`}
+            filePrefix="TOLAND-BOM-Recipe"
+            columns={[
+              { header: 'Raw Material', accessor: (b) => b.raw_material?.name || '' },
+              { header: 'Type', accessor: (b) => b.raw_material?.type || '' },
+              { header: 'Qty / Pc', key: 'qty_per_piece' },
+              { header: 'Unit', accessor: (b) => b.raw_material?.unit || '' },
+              { header: 'Scrap %', key: 'scrap_percent' },
+              { header: 'Rate (INR)', accessor: (b) => b.raw_material?.unit_price || 0 },
+              {
+                header: 'Cost / Pc (INR)',
+                accessor: (b) =>
+                  (
+                    Number(b.qty_per_piece || 0) *
+                    (1 + Number(b.scrap_percent || 0) / 100) *
+                    Number(b.raw_material?.unit_price || 0)
+                  ).toFixed(2),
+              },
+            ]}
+            rows={productBoms}
+            summaryPairs={[
+              { label: 'Raw Material / Pc', value: `₹${totalMaterialCost.toFixed(2)}` },
+              { label: 'Total Landed COGS', value: `₹${totalLandedCost.toFixed(2)}` },
+              { label: 'Margin', value: `${marginPct}%` },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setQtyPerPiece('1');
+              setScrapPercent('3');
+              setModalOpen(true);
+            }}
+            disabled={!selectedProductId}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0 disabled:opacity-50"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Ingredient Trim</span>
+          </button>
+        </div>
       </div>
 
       {/* Product Selector & Landed Cost KPIs */}
-      <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-5">
+      <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex-1">
             <label className="block text-3xs font-mono font-bold uppercase tracking-wider text-muted mb-1">
@@ -327,7 +358,7 @@ export function BOMsManager({
       </div>
 
       {/* Ingredients Table */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="p-4 border-b border-[#CFE0D5] flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
             Ingredient Requirements for {selectedProduct?.name} ({productBoms.length})
@@ -423,10 +454,10 @@ export function BOMsManager({
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 animate-in zoom-in-95 duration-200">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 z-10 max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">Add BOM Ingredient</h2>
               <button
@@ -464,7 +495,7 @@ export function BOMsManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Net Qty / Piece *

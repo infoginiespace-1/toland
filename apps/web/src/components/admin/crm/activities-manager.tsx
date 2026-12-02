@@ -20,6 +20,7 @@ import {
   X,
   Package,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface ActivityItem {
   id: string;
@@ -145,13 +146,28 @@ export function ActivitiesManager({
             Chronological audit log of customer calls, WhatsApp dispatches, order updates, and status shifts.
           </p>
         </div>
-        <button
-          onClick={handleOpenAddModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Log Activity Note
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="CRM Activity Audit Feed"
+            filePrefix="TOLAND-CRM-Activities"
+            columns={[
+              { header: 'Date', accessor: (a) => new Date(a.created_at).toLocaleString('en-IN') },
+              { header: 'Type', key: 'activity_type' },
+              { header: 'Contact', accessor: (a) => a.lead?.name || a.customer?.name || '' },
+              { header: 'Phone', accessor: (a) => a.lead?.phone || a.customer?.phone || '' },
+              { header: 'Description', key: 'description' },
+            ]}
+            rows={filteredActivities}
+            summaryPairs={[{ label: 'Logged Activities', value: filteredActivities.length }]}
+          />
+          <button
+            onClick={handleOpenAddModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Log Activity Note
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -252,8 +268,8 @@ export function ActivitiesManager({
 
       {/* LOG ACTIVITY MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">

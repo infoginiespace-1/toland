@@ -116,7 +116,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
           <button
             type="button"
             onClick={() => setShippingLabelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-sm transition-colors cursor-pointer"
           >
             <Truck className="w-4 h-4" />
             <span>4x6 Shipping Label</span>
@@ -170,7 +170,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
         {/* Left Column (2 Cols): Line Items & Customer Details */}
         <div className="lg:col-span-2 space-y-6">
           {/* Order Items Table Card */}
-          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               Purchased Garments ({items.length})
             </h2>
@@ -259,7 +259,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
           </div>
 
           {/* Customer & Shipping Card */}
-          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               Customer & Delivery Destination
             </h2>
@@ -366,7 +366,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
         {/* Right Column (1 Col): Status Updater & Order Journey */}
         <div className="space-y-6">
           {/* Status & WhatsApp Trigger Form Card */}
-          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               Update Fulfillment Status
             </h2>
@@ -446,7 +446,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Inspected by Masterji Ramesh in Sheikhpura..."
+                  placeholder="e.g. Inspected by Masterji Ramesh in Nalanda..."
                   className="w-full px-3 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/50 text-text text-xs focus:outline-none focus:border-primary"
                 />
               </div>
@@ -484,7 +484,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
           </div>
 
           {/* Fulfillment Journey Timeline Card */}
-          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] p-6 shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               Status History Logs
             </h2>
@@ -524,10 +524,10 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
       {invoiceOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => setInvoiceOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-2xl w-full p-8 shadow-2xl border border-[#CFE0D5] space-y-6 z-10 max-h-[90vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-8 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-6 z-10 max-h-[92vh] overflow-y-auto">
             {/* Invoice Printable View */}
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div>
@@ -545,14 +545,13 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
             </div>
 
             {/* Manufacturer & Buyer Details */}
-            <div className="grid grid-cols-2 gap-6 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 text-xs">
               <div className="p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] space-y-1">
                 <span className="text-3xs font-mono font-bold uppercase text-primary block">
                   Sold By (Manufacturer)
                 </span>
                 <p className="font-bold text-text">TOLAND Private Limited</p>
-                <p className="text-muted">Khetalpura, Barbigha</p>
-                <p className="text-muted">Sheikhpura, Bihar - 811101</p>
+                <p className="text-muted">Nalanda, Bihar - 803101</p>
                 <p className="text-3xs font-mono text-text">GSTIN: 10AABCT1234F1Z8</p>
               </div>
 
@@ -628,7 +627,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
       {shippingLabelOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setShippingLabelOpen(false)}
           />
           <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-300 space-y-4 z-10 max-h-[90vh] overflow-y-auto">
@@ -652,11 +651,11 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
               <div className="flex justify-between items-start border-b-2 border-black pb-2">
                 <div>
                   <h3 className="text-base font-black tracking-tighter">TOLAND</h3>
-                  <p className="text-[9px] uppercase tracking-wider font-bold">Factory Direct Dispatch</p>
+                  <p className="text-[11px] uppercase tracking-wider font-bold">Factory Direct Dispatch</p>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold font-mono block">{shipment?.courier || 'Express Surface'}</span>
-                  <span className="text-[10px] font-mono font-bold">AWB: {shipment?.awb || 'SURFACE-STD'}</span>
+                  <span className="text-[11px] font-mono font-bold">AWB: {shipment?.awb || 'SURFACE-STD'}</span>
                 </div>
               </div>
 
@@ -683,7 +682,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
 
               {/* Delivery To (Consignee) */}
               <div className="border border-black p-2.5 rounded space-y-1">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                   Deliver To (Consignee):
                 </span>
                 <p className="text-sm font-black leading-tight">{address.name}</p>
@@ -697,7 +696,7 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
               </div>
 
               {/* Package Items Manifest */}
-              <div className="border border-black p-2 rounded text-[10px] space-y-1">
+              <div className="border border-black p-2 rounded text-[11px] space-y-1">
                 <span className="font-bold uppercase tracking-wider text-slate-600 block">Package Contents:</span>
                 <div className="divide-y divide-black/20">
                   {items.map((i: any, idx: number) => (
@@ -712,8 +711,8 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
               </div>
 
               {/* Return Address (Shipper) */}
-              <div className="text-[9px] text-slate-600 pt-1 border-t border-black/20 leading-tight">
-                <strong>Return / Shipper:</strong> Toland Private Limited, Barbigha Factory, Sheikhpura, Bihar - 811101 | GSTIN: 10AABCT1234F1Z8
+              <div className="text-[11px] text-slate-600 pt-1 border-t border-black/20 leading-tight">
+                <strong>Return / Shipper:</strong> TOLAND Pvt. Ltd., Nalanda Factory, Bihar - 803101 | GSTIN: 10AABCT1234F1Z8
               </div>
             </div>
 

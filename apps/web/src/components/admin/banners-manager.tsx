@@ -18,6 +18,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 export interface BannerItem {
   id: string;
@@ -121,7 +123,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
   };
 
   const handleDelete = async (b: BannerItem) => {
-    if (!confirm(`Delete banner "${b.title}"?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Delete banner "${b.title}"?`, confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(b.id);
@@ -132,7 +134,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete');
       router.refresh();
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      showAppToast(`Error: ${err.message}`, 'error');
     } finally {
       setDeletingId(null);
     }
@@ -165,13 +167,29 @@ export function BannersManager({ banners }: BannersManagerProps) {
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Upload Media Banner</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Hero Banners & Media"
+            filePrefix="TOLAND-Banners"
+            columns={[
+              { header: 'Sort', key: 'sort' },
+              { header: 'Title', key: 'title' },
+              { header: 'Subtitle', key: 'subtitle' },
+              { header: 'Media Type', key: 'media_type' },
+              { header: 'Link', key: 'link' },
+              { header: 'Active', accessor: (b) => (b.is_active ? 'Yes' : 'No') },
+            ]}
+            rows={banners}
+            summaryPairs={[{ label: 'Banners', value: banners.length }]}
+          />
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Upload Media Banner</span>
+          </button>
+        </div>
       </div>
 
       {/* Grid of Banners */}
@@ -208,7 +226,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
 
                 {/* Media Type Badge */}
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-mono text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
                     {videoItem ? (
                       <>
                         <Video className="w-3 h-3 text-emerald-400" />
@@ -221,7 +239,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
                       </>
                     )}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-mono text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-mono text-[11px] font-bold">
                     Order #{b.sort}
                   </span>
                 </div>
@@ -229,7 +247,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
                 {/* Active Indicator */}
                 <div className="absolute top-3 right-3">
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       b.is_active
                         ? 'bg-emerald-500 text-white shadow-sm'
                         : 'bg-slate-700 text-slate-300'
@@ -246,7 +264,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
                   {b.subtitle && (
                     <p className="text-xs text-muted truncate mt-0.5">{b.subtitle}</p>
                   )}
-                  <p className="text-[10px] font-mono text-muted truncate mt-1">
+                  <p className="text-[11px] font-mono text-muted truncate mt-1">
                     Link: {b.link || '/products'}
                   </p>
                 </div>
@@ -284,10 +302,10 @@ export function BannersManager({ banners }: BannersManagerProps) {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-border space-y-5 z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-border space-y-4 sm:space-y-5 z-10 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <h2 className="text-base font-black text-text">
                 {editingBanner ? `Edit Banner: ${editingBanner.title}` : 'Upload New Hero Media Banner'}
@@ -350,7 +368,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Display Order

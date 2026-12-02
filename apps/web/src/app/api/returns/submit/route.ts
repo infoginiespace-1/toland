@@ -38,8 +38,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Order #${orderNo} not found.` }, { status: 404 });
     }
 
-    const customerName = (order.address_snapshot as any)?.name || 'Valued Customer';
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    const orderPhone = String((order.address_snapshot as any)?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!orderPhone || cleanPhone !== orderPhone) {
+      return NextResponse.json(
+        { error: 'WhatsApp number does not match the registered phone on this order.' },
+        { status: 403 }
+      );
+    }
+
+    const customerName = (order.address_snapshot as any)?.name || 'Valued Customer';
     const formattedPhone = `91${cleanPhone}`;
 
     const ticketId = `TKT-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -60,7 +68,7 @@ export async function POST(request: Request) {
       `Item: ${itemDetails}\n` +
       `Reason: ${reason}\n` +
       `${replacementSize ? `Requested Replacement: Waist Size ${replacementSize}\n` : ''}\n` +
-      `Our Sheikhpura logistics desk has scheduled doorstep courier pickup. Keep the original tags and washcare packaging ready.\n\n` +
+      `Our Nalanda logistics desk has scheduled doorstep courier pickup. Keep the original tags and washcare packaging ready.\n\n` +
       `For any urgent queries, reply here directly. Thank you for choosing TOLAND Denim!`;
 
     await adminDb.from('wa_messages').insert({

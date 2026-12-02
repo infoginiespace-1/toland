@@ -36,7 +36,7 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         }`}
       >
         <Home className={`w-5 h-5 ${isHome ? 'stroke-[2.5]' : 'stroke-2'}`} />
-        <span className="text-[10px] font-bold mt-0.5">Home</span>
+        <span className="text-[11px] font-bold mt-0.5">Home</span>
       </Link>
 
       {/* 2. Catalog */}
@@ -47,7 +47,7 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         }`}
       >
         <Layers className={`w-5 h-5 ${isCatalog ? 'stroke-[2.5]' : 'stroke-2'}`} />
-        <span className="text-[10px] font-bold mt-0.5">Catalog</span>
+        <span className="text-[11px] font-bold mt-0.5">Catalog</span>
       </Link>
 
       {/* 3. Search Trigger */}
@@ -58,7 +58,7 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         aria-label="Search"
       >
         <Search className="w-5 h-5 stroke-2" />
-        <span className="text-[10px] font-bold mt-0.5">Search</span>
+        <span className="text-[11px] font-bold mt-0.5">Search</span>
       </button>
 
       {/* 4. Wishlist Trigger */}
@@ -71,12 +71,12 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         <div className="relative">
           <Heart className="w-5 h-5 stroke-2 text-rose-500" />
           {wishlistCount > 0 && (
-            <span className="absolute -top-1 -right-2 bg-rose-500 text-white text-[9px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center shadow-xs">
+            <span className="absolute -top-1 -right-2 bg-rose-500 text-white text-[11px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center shadow-sm">
               {wishlistCount}
             </span>
           )}
         </div>
-        <span className="text-[10px] font-bold mt-0.5">Wishlist</span>
+        <span className="text-[11px] font-bold mt-0.5">Wishlist</span>
       </button>
 
       {/* 5. Cart Bag */}
@@ -89,12 +89,12 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         <div className="relative">
           <ShoppingBag className={`w-5 h-5 ${isCart ? 'stroke-[2.5]' : 'stroke-2'}`} />
           {cartCount > 0 && (
-            <span className="absolute -top-1 -right-2 bg-accent text-white text-[9px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center shadow-xs">
+            <span className="absolute -top-1 -right-2 bg-accent text-white text-[11px] font-black w-3.5 h-3.5 rounded-full flex items-center justify-center shadow-sm">
               {cartCount}
             </span>
           )}
         </div>
-        <span className="text-[10px] font-bold mt-0.5">Bag</span>
+        <span className="text-[11px] font-bold mt-0.5">Bag</span>
       </Link>
 
       {/* 6. Account */}
@@ -105,7 +105,7 @@ export function MobileBottomNav({ onOpenSearch, onOpenWishlist }: MobileBottomNa
         }`}
       >
         <User className={`w-5 h-5 ${isAccount ? 'stroke-[2.5]' : 'stroke-2'}`} />
-        <span className="text-[10px] font-bold mt-0.5">Account</span>
+        <span className="text-[11px] font-bold mt-0.5">Account</span>
       </Link>
     </div>
   );

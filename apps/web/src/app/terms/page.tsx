@@ -41,8 +41,8 @@ export default function TermsPage() {
             </p>
             <div className="mt-3 p-4 bg-[#F0F7F2] rounded-xl border border-[#CFE0D5] text-xs font-mono space-y-1">
               <p className="font-bold text-text">TOLAND Manufacturing Facility</p>
-              <p>Village: Khetalpura, Post & PS: Barbigha</p>
-              <p>District: Sheikhpura, Bihar - 811101, India</p>
+              <p>City: Bihar Sharif, Nalanda</p>
+              <p>District: Nalanda, Bihar - 803101, India</p>
               <p>Email: info.giniespace@gmail.com | WhatsApp: +91 94718 12345</p>
             </div>
           </section>
@@ -52,7 +52,7 @@ export default function TermsPage() {
             <ul className="list-disc pl-5 space-y-2 text-muted leading-relaxed">
               <li>All consumer retail prices listed on the storefront are inclusive of Goods & Services Tax (GST) at statutory rates (5% / 12% apparel GST).</li>
               <li>Official GST Tax Invoices are generated electronically for each completed purchase and available for PDF download on your order tracking page.</li>
-              <li>B2B bulk wholesale prices are quoted ex-factory Sheikhpura and may exclude freight and loading charges as mutually agreed in the purchase order.</li>
+              <li>B2B bulk wholesale prices are quoted ex-factory Nalanda and may exclude freight and loading charges as mutually agreed in the purchase order.</li>
             </ul>
           </section>
 
@@ -88,7 +88,7 @@ export default function TermsPage() {
             <div className="flex items-start gap-3 p-4 bg-[#E3EFE7] rounded-xl border border-[#CFE0D5]">
               <Shield className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
               <p className="text-xs text-muted leading-relaxed">
-                These terms are governed by and construed in accordance with the laws of the Republic of India. Any legal dispute, arbitration, or claim arising out of retail transactions or B2B contracts shall be subject to the exclusive jurisdiction of the competent courts in Sheikhpura / Patna, Bihar.
+                These terms are governed by and construed in accordance with the laws of the Republic of India. Any legal dispute, arbitration, or claim arising out of retail transactions or B2B contracts shall be subject to the exclusive jurisdiction of the competent courts in Nalanda / Patna, Bihar.
               </p>
             </div>
           </section>

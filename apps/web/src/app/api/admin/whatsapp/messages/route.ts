@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { ALL_GRANULAR_PERMISSIONS } from '@/lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,9 +9,11 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await verifyApiPermission(['wa_inbox', 'crm_customers', 'crm_leads']);
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
 
     const adminDb = createAdminClient();
     const { searchParams } = new URL(request.url);
@@ -40,17 +42,28 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await verifyApiPermission(['wa_inbox', 'crm_customers', 'crm_leads']);
+    // Allow any authenticated Admin/ERP/CRM user to send reports or messages on WhatsApp
+    const auth = await verifyApiPermission([
+      ...ALL_GRANULAR_PERMISSIONS,
+      'wa_inbox',
+      'crm_customers',
+      'crm_leads',
+    ]);
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
 
     const body = await request.json();
-    const { phone, message, template_key, priority = 2 } = body;
+    const { phone, message, template_key, priority = 2, attachment } = body;
 
     if (!phone || !message) {
-      return NextResponse.json({ error: 'Recipient phone number and message body are required' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Recipient phone number and message body are required' },
+        { status: 400 }
+      );
     }
 
     const digits = String(phone).replace(/\D/g, '');
@@ -58,6 +71,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Enter a valid 10-digit WhatsApp number' }, { status: 400 });
     }
     const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+    const metadataPayload: Record<string, any> = {};
+    if (
+      attachment &&
+      typeof attachment.base64 === 'string' &&
+      typeof attachment.fileName === 'string' &&
+      typeof attachment.mimetype === 'string'
+    ) {
+      // Bound payload size to ~4 MB base64 for safe queue insertion
+      if (attachment.base64.length > 5_500_000) {
+        return NextResponse.json(
+          { error: 'Attachment file is too large for WhatsApp queue (max ~4MB).' },
+          { status: 400 }
+        );
+      }
+      metadataPayload.attachment = {
+        fileName: attachment.fileName,
+        mimetype: attachment.mimetype,
+        base64: attachment.base64,
+      };
+    }
 
     const adminDb = createAdminClient();
     const { data: queuedMsg, error } = await (adminDb.from('wa_messages') as any)
@@ -68,13 +102,14 @@ export async function POST(request: NextRequest) {
         priority: Number(priority) || 2,
         template_key: template_key || null,
         status: 'queued',
+        ...(Object.keys(metadataPayload).length > 0 ? { metadata: metadataPayload } : {}),
       })
       .select('*')
       .single();
 
     if (error) throw error;
 
-    // Wake bridge worker immediately so admin reply delivers quickly
+    // Wake bridge worker immediately so admin report/message delivers quickly
     await triggerBridgeEndpoint('/trigger-queue');
 
     return NextResponse.json({ success: true, message: queuedMsg });

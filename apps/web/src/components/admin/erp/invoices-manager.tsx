@@ -19,6 +19,9 @@ import {
   ChevronDown,
   MessageSquare,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
+import { computeReceivableAging, getApparelGstRate } from '@/lib/accounting';
 
 interface InvoiceItem {
   description: string;
@@ -128,7 +131,7 @@ export function InvoicesManager({
     wholesale_order_id: '',
     items: [
       {
-        description: "Men's Relaxed Fit Cotton Denim Jeans (Dark Indigo)",
+        description:"Men's Relaxed Fit Cotton Denim Jeans (Dark Indigo)",
         hsn_code: '62034200',
         qty: 100,
         rate: 550,
@@ -192,7 +195,7 @@ export function InvoicesManager({
       items: [
         ...prev.items,
         {
-          description: "Men's Cotton Denim Jeans (Mid Blue)",
+          description:"Men's Cotton Denim Jeans (Mid Blue)",
           hsn_code: '62034200',
           qty: 50,
           rate: 550,
@@ -217,31 +220,44 @@ export function InvoicesManager({
     });
   };
 
-  // Live tax calculations for form
+  // Live tax calculations for form (auto-applies 5% <= ₹1000 / 12% > ₹1000 unless overridden)
+  const [gstRateOverride, setGstRateOverride] = useState<'auto' | '5' | '12' | '18'>('auto');
+
   const formTaxPreview = useMemo(() => {
     const isInterstate = invoiceForm.party_state.trim().toLowerCase() !== 'bihar';
-    const taxable = invoiceForm.items.reduce(
-      (sum, item) => sum + (Number(item.qty) || 0) * (Number(item.rate) || 0),
-      0
-    );
-    const taxRate = 0.05; // 5%
+    let taxable = 0;
+    let totalTaxRaw = 0;
+
+    for (const item of invoiceForm.items) {
+      const lineTaxable = (Number(item.qty) || 0) * (Number(item.rate) || 0);
+      const itemRate =
+        gstRateOverride === 'auto'
+          ? getApparelGstRate(Number(item.rate) || 0)
+          : Number(gstRateOverride);
+      taxable += lineTaxable;
+      totalTaxRaw += lineTaxable * (itemRate / 100);
+    }
+
+    const effectiveRatePct = taxable > 0 ? Math.round((totalTaxRaw / taxable) * 1000) / 10 : 5;
     let cgst = 0;
     let sgst = 0;
     let igst = 0;
 
     if (isInterstate) {
-      igst = Math.round(taxable * taxRate * 100) / 100;
+      igst = Math.round(totalTaxRaw * 100) / 100;
     } else {
-      cgst = Math.round(taxable * (taxRate / 2) * 100) / 100;
-      sgst = Math.round(taxable * (taxRate / 2) * 100) / 100;
+      cgst = Math.round((totalTaxRaw / 2) * 100) / 100;
+      sgst = Math.round((totalTaxRaw / 2) * 100) / 100;
     }
-    const totalTax = isInterstate ? igst : cgst + sgst;
+    const totalTax = isInterstate ? igst : Math.round((cgst + sgst) * 100) / 100;
     const rawTotal = taxable + totalTax;
     const grandTotal = Math.round(rawTotal);
     const roundOff = Math.round((grandTotal - rawTotal) * 100) / 100;
 
-    return { isInterstate, taxable, cgst, sgst, igst, totalTax, roundOff, grandTotal };
-  }, [invoiceForm]);
+    return { isInterstate, taxable, cgst, sgst, igst, totalTax, roundOff, grandTotal, effectiveRatePct };
+  }, [invoiceForm, gstRateOverride]);
+
+  const agingSummary = useMemo(() => computeReceivableAging(invoices), [invoices]);
 
   // Submit Invoice
   const handleCreateInvoice = async (e: React.FormEvent) => {
@@ -258,6 +274,7 @@ export function InvoicesManager({
         body: JSON.stringify({
           action: 'create_invoice',
           ...invoiceForm,
+          ...(gstRateOverride !== 'auto' ? { gst_rate: Number(gstRateOverride) } : {}),
         }),
       });
       const data = await res.json();
@@ -358,17 +375,17 @@ export function InvoicesManager({
       version: '1.0.0421',
       billLists: [
         {
-          userGstin: '10AAACT1234F1Z5', // Toland Apparels Bihar GSTIN
+          userGstin: '10AAACT1234F1Z5', // TOLAND Bihar GSTIN
           supplyType: 'O',
           subSupplyType: '1',
           docType: 'INV',
           docNo: inv.invoice_no,
           docDate: inv.invoice_date.split('-').reverse().join('/'),
           fromGstin: '10AAACT1234F1Z5',
-          fromTrdName: 'Toland Apparels Private Limited',
-          fromAddr1: 'Industrial Area, Phase 2, Patna',
-          fromPlace: 'Patna',
-          fromPincode: 800013,
+          fromTrdName: 'TOLAND',
+          fromAddr1: 'Nalanda, Bihar',
+          fromPlace: 'Nalanda',
+          fromPincode: 803101,
           fromStateCode: 10,
           toGstin: inv.party_gstin || 'URP',
           toTrdName: inv.party_name,
@@ -454,20 +471,42 @@ export function InvoicesManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <FileText className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <FileText className="w-7 h-7 text-[#14532D]" />
             B2B GST Invoicing & Party Running Ledger
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Generate HSN 62034200 GST tax invoices, export government E-Way bills, and reconcile party running credit khata.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="B2B GST Tax Invoices"
+            filePrefix="TOLAND-GST-Invoices"
+            columns={[
+              { header: 'Invoice #', key: 'invoice_no' },
+              { header: 'Date', key: 'invoice_date' },
+              { header: 'Party', key: 'party_name' },
+              { header: 'GSTIN', key: 'party_gstin' },
+              { header: 'State', key: 'party_state' },
+              { header: 'Taxable (INR)', key: 'taxable_value' },
+              { header: 'Grand Total (INR)', key: 'grand_total' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={filteredInvoices}
+            summaryPairs={[
+              { label: 'Invoices', value: filteredInvoices.length },
+              {
+                label: 'Total Billed',
+                value: `₹${filteredInvoices.reduce((s, i) => s + Number(i.grand_total || 0), 0).toLocaleString('en-IN')}`,
+              },
+            ]}
+          />
           <button
             onClick={() => setIsPaymentModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-gray-50 text-gray-800 dark:text-neutral-200 text-sm font-medium transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-medium transition"
           >
             <CreditCard className="w-4 h-4 text-emerald-600" />
             Record Payment
@@ -484,59 +523,87 @@ export function InvoicesManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Invoices Generated</span>
-            <FileText className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <FileText className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalInvoices}
           </p>
           <p className="text-xs text-gray-500 mt-1">Official B2B invoices</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Invoiced Value</span>
-            <DollarSign className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <DollarSign className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             ₹{metrics.totalTurnover.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-xs text-gray-500 mt-1">Total billing turnover</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Total GST Tax</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">
+          <p className="text-2xl font-bold text-emerald-600 mt-2">
             ₹{metrics.totalTax.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-xs text-gray-500 mt-1">CGST / SGST / IGST booked</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Outstanding Khata</span>
-            <Building2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Building2 className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             ₹{metrics.totalOutstanding.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-xs text-gray-500 mt-1">Pending buyer collections</p>
         </div>
       </div>
 
+      {/* Receivable Aging Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-xs">
+        <div>
+          <span className="text-gray-500 font-semibold uppercase block text-[11px]">0–30 Days Due</span>
+          <span className="text-sm font-bold text-gray-900">
+            ₹{agingSummary.bucket0to30.toLocaleString('en-IN')}
+          </span>
+        </div>
+        <div>
+          <span className="text-amber-700 font-semibold uppercase block text-[11px]">31–60 Days Overdue</span>
+          <span className="text-sm font-bold text-amber-700">
+            ₹{agingSummary.bucket31to60.toLocaleString('en-IN')}
+          </span>
+        </div>
+        <div>
+          <span className="text-orange-700 font-semibold uppercase block text-[11px]">61–90 Days Overdue</span>
+          <span className="text-sm font-bold text-orange-700">
+            ₹{agingSummary.bucket61to90.toLocaleString('en-IN')}
+          </span>
+        </div>
+        <div>
+          <span className="text-rose-700 font-semibold uppercase block text-[11px]">90+ Days Critical</span>
+          <span className="text-sm font-bold text-rose-700">
+            ₹{agingSummary.bucket90Plus.toLocaleString('en-IN')}
+          </span>
+        </div>
+      </div>
+
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('invoices')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'invoices'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -547,8 +614,8 @@ export function InvoicesManager({
           onClick={() => setActiveTab('ledger')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'ledger'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <CreditCard className="w-4 h-4" />
@@ -567,7 +634,7 @@ export function InvoicesManager({
                 placeholder="Search invoice no, party, gstin..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -575,7 +642,7 @@ export function InvoicesManager({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm"
+                className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
               >
                 <option value="all">All Payment Statuses</option>
                 <option value="unpaid">Unpaid</option>
@@ -585,9 +652,9 @@ export function InvoicesManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Invoice No</th>
                   <th className="px-4 py-3">Date</th>
@@ -595,12 +662,12 @@ export function InvoicesManager({
                   <th className="px-4 py-3">Supply State</th>
                   <th className="px-4 py-3 text-right">Taxable (₹)</th>
                   <th className="px-4 py-3 text-right">Tax (₹)</th>
-                  <th className="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Grand Total</th>
+                  <th className="px-4 py-3 text-right font-bold text-gray-900">Grand Total</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredInvoices.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-gray-400">
@@ -611,11 +678,11 @@ export function InvoicesManager({
                   filteredInvoices.map((inv) => {
                     const isInterstate = inv.party_state.toLowerCase() !== 'bihar';
                     return (
-                      <tr key={inv.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                        <td className="px-4 py-3 font-mono font-semibold text-gray-900 dark:text-white">
+                      <tr key={inv.id} className="hover:bg-gray-50/50">
+                        <td className="px-4 py-3 font-mono font-semibold text-gray-900">
                           {inv.invoice_no}
                           {inv.eway_bill_no && (
-                            <span className="block text-[10px] text-emerald-600 font-sans">
+                            <span className="block text-[11px] text-emerald-600 font-sans">
                               EWB: {inv.eway_bill_no}
                             </span>
                           )}
@@ -623,7 +690,7 @@ export function InvoicesManager({
                         <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                           {inv.invoice_date}
                         </td>
-                        <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                        <td className="px-4 py-3 font-medium text-gray-900">
                           {inv.party_name}
                           <span className="block text-xs text-gray-400 font-mono">
                             {inv.party_gstin || 'URP (Unregistered)'}
@@ -633,30 +700,30 @@ export function InvoicesManager({
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${
                               isInterstate
-                                ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300'
-                                : 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300'
+                                ? 'bg-purple-100 text-purple-800'
+                                : 'bg-blue-100 text-blue-800'
                             }`}
                           >
                             {inv.party_state} ({isInterstate ? 'IGST' : 'CGST+SGST'})
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right text-gray-600 dark:text-neutral-300">
+                        <td className="px-4 py-3 text-right text-gray-600">
                           ₹{Number(inv.taxable_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-4 py-3 text-right text-gray-600 dark:text-neutral-300">
+                        <td className="px-4 py-3 text-right text-gray-600">
                           ₹{Number(inv.total_tax).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                        <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                           ₹{Number(inv.grand_total).toLocaleString('en-IN')}
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
                               inv.status === 'paid'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                ? 'bg-emerald-100 text-emerald-800'
                                 : inv.status === 'partial'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
                             }`}
                           >
                             {inv.status}
@@ -665,21 +732,21 @@ export function InvoicesManager({
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                           <button
                             onClick={() => handleSendWhatsAppInvoice(inv)}
-                            className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 transition"
+                            className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition"
                             title="Send via WhatsApp"
                           >
                             <MessageSquare className="w-3.5 h-3.5 inline mr-1" /> WA
                           </button>
                           <button
                             onClick={() => setSelectedInvoice(inv)}
-                            className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                            className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                             title="Print / View Tax Invoice"
                           >
                             <Printer className="w-3.5 h-3.5 inline mr-1" /> View
                           </button>
                           <button
                             onClick={() => handleExportEWayBill(inv)}
-                            className="px-2 py-1 text-xs font-medium rounded bg-emerald-50 text-[#14532D] dark:bg-emerald-950/40 dark:text-emerald-300 hover:bg-emerald-100 transition"
+                            className="px-2 py-1 text-xs font-medium rounded bg-emerald-50 text-[#14532D] hover:bg-emerald-100 transition"
                             title="Download E-Way Bill JSON"
                           >
                             <Download className="w-3.5 h-3.5 inline mr-1" /> E-Way
@@ -698,9 +765,9 @@ export function InvoicesManager({
       {/* Tab 2: Party Running Ledger (Khata) */}
       {activeTab === 'ledger' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white dark:bg-neutral-900 p-4 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm">
+          <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <div className="flex items-center gap-3 w-full sm:w-auto">
-              <Building2 className="w-5 h-5 text-[#14532D] dark:text-emerald-400" />
+              <Building2 className="w-5 h-5 text-[#14532D]" />
               <div>
                 <label className="text-xs font-semibold text-gray-500 uppercase block">
                   Select B2B Party Account
@@ -708,7 +775,7 @@ export function InvoicesManager({
                 <select
                   value={partyLedgerFilter}
                   onChange={(e) => setPartyLedgerFilter(e.target.value)}
-                  className="mt-0.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-semibold"
+                  className="mt-0.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold"
                 >
                   <option value="all">-- All Parties Khata --</option>
                   {uniqueParties.map((p) => (
@@ -720,13 +787,13 @@ export function InvoicesManager({
               </div>
             </div>
             <div className="text-sm text-gray-500">
-              Total Recorded Khata Entries: <strong className="text-gray-900 dark:text-white">{filteredLedger.length}</strong>
+              Total Recorded Khata Entries: <strong className="text-gray-900">{filteredLedger.length}</strong>
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Party Name</th>
@@ -734,11 +801,11 @@ export function InvoicesManager({
                   <th className="px-4 py-3">Ref / Doc No</th>
                   <th className="px-4 py-3 text-right text-rose-600 font-semibold">Debit (+)</th>
                   <th className="px-4 py-3 text-right text-emerald-600 font-semibold">Credit (-)</th>
-                  <th className="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Closing Balance</th>
+                  <th className="px-4 py-3 text-right font-bold text-gray-900">Closing Balance</th>
                   <th className="px-4 py-3">Notes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredLedger.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
@@ -747,25 +814,25 @@ export function InvoicesManager({
                   </tr>
                 ) : (
                   filteredLedger.map((l) => (
-                    <tr key={l.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
+                    <tr key={l.id} className="hover:bg-gray-50/50">
                       <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                         {l.entry_date}
                       </td>
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                      <td className="px-4 py-3 font-medium text-gray-900">
                         {l.party_name}
                       </td>
                       <td className="px-4 py-3">
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-xs font-medium uppercase ${
                             l.doc_type === 'invoice'
-                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
                           {l.doc_type}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-neutral-300">
+                      <td className="px-4 py-3 font-mono text-xs text-gray-600">
                         {l.doc_no || '-'}
                       </td>
                       <td className="px-4 py-3 text-right text-rose-600 font-semibold">
@@ -774,7 +841,7 @@ export function InvoicesManager({
                       <td className="px-4 py-3 text-right text-emerald-600 font-semibold">
                         {Number(l.credit_amount) > 0 ? `₹${Number(l.credit_amount).toLocaleString('en-IN')}` : '-'}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                      <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                         ₹{Number(l.balance).toLocaleString('en-IN')}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500 max-w-xs truncate">
@@ -792,9 +859,9 @@ export function InvoicesManager({
       {/* New Invoice Modal */}
       {isInvoiceModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-2xl w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-2xl w-full border border-gray-200 shadow-2xl p-6 space-y-4 my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-lg font-bold text-gray-900">
                 Generate B2B GST Tax Invoice (HSN 62034200)
               </h3>
               <button
@@ -805,10 +872,36 @@ export function InvoicesManager({
               </button>
             </div>
 
+            <ErpOcrScanner
+              documentType="b2b_order_slip"
+              compact
+              title="AI Order Parchi / Proforma OCR Scanner"
+              description="Upload buyer order slip or proforma PDF/Photo — auto-fills party, GSTIN & items."
+              onExtracted={(ext) => {
+                setInvoiceForm((prev) => ({
+                  ...prev,
+                  party_name: ext.party_name || ext.supplier_name || prev.party_name,
+                  party_gstin: ext.party_gstin ? String(ext.party_gstin).toUpperCase() : prev.party_gstin,
+                  party_state: ext.party_state || prev.party_state,
+                  invoice_date: ext.invoice_date || prev.invoice_date,
+                  eway_bill_no: ext.eway_bill_no || prev.eway_bill_no,
+                  items:
+                    Array.isArray(ext.items) && ext.items.length > 0
+                      ? ext.items.map((it: any) => ({
+                          description: it.description ||"Men's Denim Jeans",
+                          hsn_code: it.hsn_code || '62034200',
+                          qty: Number(it.qty) || 1,
+                          rate: Number(it.rate) || 550,
+                        }))
+                      : prev.items,
+                }));
+              }}
+            />
+
             <form onSubmit={handleCreateInvoice} className="space-y-4 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Buyer / Party Name *
                   </label>
                   <input
@@ -817,11 +910,11 @@ export function InvoicesManager({
                     placeholder="e.g. Royal Garments Wholesale Hub"
                     value={invoiceForm.party_name}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, party_name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Party GSTIN (15-Digit)
                   </label>
                   <input
@@ -832,20 +925,20 @@ export function InvoicesManager({
                     onChange={(e) =>
                       setInvoiceForm({ ...invoiceForm, party_gstin: e.target.value.toUpperCase() })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 uppercase font-mono"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white uppercase font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Place of Supply (State) *
                   </label>
                   <select
                     value={invoiceForm.party_state}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, party_state: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-semibold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
                   >
                     {INDIAN_STATES.map((st) => (
                       <option key={st} value={st}>
@@ -855,7 +948,7 @@ export function InvoicesManager({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Invoice Date *
                   </label>
                   <input
@@ -863,32 +956,32 @@ export function InvoicesManager({
                     required
                     value={invoiceForm.invoice_date}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, invoice_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Payment Due Date
                   </label>
                   <input
                     type="date"
                     value={invoiceForm.due_date}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, due_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
               </div>
 
               {/* Line Items */}
-              <div className="space-y-2 border-t pt-3 border-gray-200 dark:border-neutral-800">
+              <div className="space-y-2 border-t pt-3 border-gray-200">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase">
+                  <label className="text-xs font-semibold text-gray-600 uppercase">
                     Invoice Line Items (HSN 62034200 Denim)
                   </label>
                   <button
                     type="button"
                     onClick={addLineItem}
-                    className="text-xs text-[#14532D] dark:text-emerald-400 font-semibold hover:underline"
+                    className="text-xs text-[#14532D] font-semibold hover:underline"
                   >
                     + Add Another Item
                   </button>
@@ -897,7 +990,7 @@ export function InvoicesManager({
                 {invoiceForm.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center bg-gray-50 dark:bg-neutral-800/40 p-2.5 rounded-lg border border-gray-200 dark:border-neutral-700 text-xs"
+                    className="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2.5 rounded-lg border border-gray-200 text-xs"
                   >
                     <div className="col-span-5">
                       <input
@@ -906,7 +999,7 @@ export function InvoicesManager({
                         placeholder="Garment Description"
                         value={item.description}
                         onChange={(e) => updateLineItem(idx, 'description', e.target.value)}
-                        className="w-full px-2 py-1.5 rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-800"
+                        className="w-full px-2 py-1.5 rounded border border-gray-300 bg-white"
                       />
                     </div>
                     <div className="col-span-2">
@@ -914,7 +1007,7 @@ export function InvoicesManager({
                         type="text"
                         value={item.hsn_code}
                         readOnly
-                        className="w-full px-2 py-1.5 rounded border border-gray-200 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-900 font-mono text-center text-gray-500"
+                        className="w-full px-2 py-1.5 rounded border border-gray-200 bg-gray-100 font-mono text-center text-gray-500"
                       />
                     </div>
                     <div className="col-span-2">
@@ -925,7 +1018,7 @@ export function InvoicesManager({
                         placeholder="Qty (pcs)"
                         value={item.qty}
                         onChange={(e) => updateLineItem(idx, 'qty', Number(e.target.value))}
-                        className="w-full px-2 py-1.5 rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-right"
+                        className="w-full px-2 py-1.5 rounded border border-gray-300 bg-white text-right"
                       />
                     </div>
                     <div className="col-span-2">
@@ -936,7 +1029,7 @@ export function InvoicesManager({
                         placeholder="Rate (₹)"
                         value={item.rate}
                         onChange={(e) => updateLineItem(idx, 'rate', Number(e.target.value))}
-                        className="w-full px-2 py-1.5 rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-right"
+                        className="w-full px-2 py-1.5 rounded border border-gray-300 bg-white text-right"
                       />
                     </div>
                     <div className="col-span-1 text-center">
@@ -955,24 +1048,37 @@ export function InvoicesManager({
               </div>
 
               {/* Tax & Total Summary */}
-              <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3.5 space-y-1.5 text-xs">
-                <div className="flex justify-between text-gray-700 dark:text-neutral-300">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-emerald-200/70">
+                  <span className="font-semibold text-emerald-900">GST Slab Mode:</span>
+                  <select
+                    value={gstRateOverride}
+                    onChange={(e) => setGstRateOverride(e.target.value as any)}
+                    className="px-2 py-1 rounded border border-emerald-300 bg-white text-xs font-semibold text-gray-800"
+                  >
+                    <option value="auto">Auto Apparel Slab (5% ≤ ₹1,000 / 12% &gt; ₹1,000)</option>
+                    <option value="5">Force 5% GST</option>
+                    <option value="12">Force 12% GST</option>
+                    <option value="18">Force 18% GST</option>
+                  </select>
+                </div>
+                <div className="flex justify-between text-gray-700">
                   <span>Taxable Amount:</span>
                   <span>₹{formTaxPreview.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
                 {formTaxPreview.isInterstate ? (
-                  <div className="flex justify-between text-purple-700 dark:text-purple-300">
-                    <span>IGST (5% Interstate):</span>
+                  <div className="flex justify-between text-purple-700">
+                    <span>IGST ({formTaxPreview.effectiveRatePct}% Interstate):</span>
                     <span>₹{formTaxPreview.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                 ) : (
                   <>
-                    <div className="flex justify-between text-blue-700 dark:text-blue-300">
-                      <span>CGST (2.5% Central Tax):</span>
+                    <div className="flex justify-between text-blue-700">
+                      <span>CGST ({(formTaxPreview.effectiveRatePct / 2).toFixed(2)}% Central Tax):</span>
                       <span>₹{formTaxPreview.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
-                    <div className="flex justify-between text-blue-700 dark:text-blue-300">
-                      <span>SGST (2.5% Bihar State Tax):</span>
+                    <div className="flex justify-between text-blue-700">
+                      <span>SGST ({(formTaxPreview.effectiveRatePct / 2).toFixed(2)}% Bihar State Tax):</span>
                       <span>₹{formTaxPreview.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
                   </>
@@ -983,7 +1089,7 @@ export function InvoicesManager({
                     <span>{formTaxPreview.roundOff > 0 ? `+₹${formTaxPreview.roundOff}` : `-₹${Math.abs(formTaxPreview.roundOff)}`}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-bold text-emerald-950 dark:text-emerald-200 border-t border-emerald-200 dark:border-emerald-800 pt-1.5">
+                <div className="flex justify-between text-sm font-bold text-emerald-950 border-t border-emerald-200 pt-1.5">
                   <span>Grand Total (Payable):</span>
                   <span>₹{formTaxPreview.grandTotal.toLocaleString('en-IN')}</span>
                 </div>
@@ -993,7 +1099,7 @@ export function InvoicesManager({
                 <button
                   type="button"
                   onClick={() => setIsInvoiceModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs"
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs"
                 >
                   Cancel
                 </button>
@@ -1012,10 +1118,10 @@ export function InvoicesManager({
 
       {/* Record Payment Modal */}
       {isPaymentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-4 my-6 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-lg font-bold text-gray-900">
                 Record B2B Party Payment (Credit Ledger)
               </h3>
               <button
@@ -1026,16 +1132,37 @@ export function InvoicesManager({
               </button>
             </div>
 
+            <ErpOcrScanner
+              documentType="payment_receipt"
+              compact
+              title="AI Payment Screenshot / UTR Scanner"
+              description="Upload buyer NEFT/RTGS/UPI screenshot — auto-fills party, amount & UTR ref."
+              onExtracted={(ext) => {
+                const rawName = String(ext.party_name || ext.vendor || '').toLowerCase();
+                const matchedParty = uniqueParties.find(
+                  (p) => rawName && (p.toLowerCase().includes(rawName) || rawName.includes(p.toLowerCase()))
+                );
+                setPaymentForm((prev) => ({
+                  ...prev,
+                  party_name: matchedParty || prev.party_name,
+                  amount: ext.amount || ext.total_amount ? String(ext.amount || ext.total_amount) : prev.amount,
+                  entry_date: ext.entry_date || ext.date || prev.entry_date,
+                  doc_no: ext.doc_no || ext.bill_no || prev.doc_no,
+                  notes: ext.notes || prev.notes,
+                }));
+              }}
+            />
+
             <form onSubmit={handleRecordPayment} className="space-y-4 text-sm">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Select Party *
                 </label>
                 <select
                   required
                   value={paymentForm.party_name}
                   onChange={(e) => setPaymentForm({ ...paymentForm, party_name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 >
                   <option value="">-- Choose Party --</option>
                   {uniqueParties.map((p) => (
@@ -1046,9 +1173,9 @@ export function InvoicesManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Amount Received (₹) *
                   </label>
                   <input
@@ -1058,11 +1185,11 @@ export function InvoicesManager({
                     placeholder="e.g. 50000"
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-emerald-600"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-emerald-600"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Payment Date *
                   </label>
                   <input
@@ -1070,13 +1197,13 @@ export function InvoicesManager({
                     required
                     value={paymentForm.entry_date}
                     onChange={(e) => setPaymentForm({ ...paymentForm, entry_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Bank Reference / UTR No
                 </label>
                 <input
@@ -1084,18 +1211,18 @@ export function InvoicesManager({
                   placeholder="e.g. UTR12849102910 / HDFC Cheque #4920"
                   value={paymentForm.doc_no}
                   onChange={(e) => setPaymentForm({ ...paymentForm, doc_no: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Link to Invoice (Optional)
                 </label>
                 <select
                   value={paymentForm.invoice_id}
                   onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 >
                   <option value="">-- No specific invoice (General Credit) --</option>
                   {invoices
@@ -1112,7 +1239,7 @@ export function InvoicesManager({
                 <button
                   type="button"
                   onClick={() => setIsPaymentModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs"
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs"
                 >
                   Cancel
                 </button>
@@ -1132,9 +1259,9 @@ export function InvoicesManager({
       {/* View Printable GST Invoice Modal */}
       {selectedInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-2xl w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex justify-between items-center border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D] dark:text-emerald-400">
+          <div className="bg-white rounded-2xl max-w-2xl w-full border border-gray-200 shadow-2xl p-6 space-y-4 my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D]">
                 GST Tax Invoice Document
               </span>
               <button onClick={() => setSelectedInvoice(null)} className="text-gray-400 hover:text-gray-600">
@@ -1142,16 +1269,16 @@ export function InvoicesManager({
               </button>
             </div>
 
-            <div className="border border-gray-300 dark:border-neutral-700 p-5 rounded-xl space-y-4 bg-white dark:bg-neutral-950 font-sans text-xs">
+            <div className="border border-gray-300 p-5 rounded-xl space-y-4 bg-white font-sans text-xs">
               {/* Invoice Top Header */}
-              <div className="flex justify-between items-start border-b border-gray-200 dark:border-neutral-800 pb-3">
+              <div className="flex justify-between items-start border-b border-gray-200 pb-3">
                 <div>
-                  <h3 className="font-extrabold text-lg text-gray-900 dark:text-white uppercase tracking-tight">
-                    Toland Apparels Private Limited
+                  <h3 className="font-extrabold text-lg text-gray-900 uppercase tracking-tight">
+                    TOLAND
                   </h3>
-                  <p className="text-gray-500 text-xs">Denim & Garments Manufacturing Hub</p>
-                  <p className="text-gray-500 text-xs">Plot #42, Industrial Area, Phase-2, Patna, Bihar - 800013</p>
-                  <p className="font-mono text-xs font-semibold text-gray-700 dark:text-neutral-300 mt-1">
+                  <p className="text-gray-500 text-xs">TOLAND Pvt. Ltd.</p>
+                  <p className="text-gray-500 text-xs">Nalanda, Bihar - 803101 (India)</p>
+                  <p className="font-mono text-xs font-semibold text-gray-700 mt-1">
                     GSTIN: 10AAACT1234F1Z5 | State: 10-Bihar
                   </p>
                 </div>
@@ -1159,7 +1286,7 @@ export function InvoicesManager({
                   <span className="inline-block px-2.5 py-1 bg-[#14532D] text-white font-bold text-xs uppercase rounded">
                     Tax Invoice
                   </span>
-                  <p className="font-mono font-bold text-sm text-gray-900 dark:text-white mt-1">
+                  <p className="font-mono font-bold text-sm text-gray-900 mt-1">
                     {selectedInvoice.invoice_no}
                   </p>
                   <p className="text-gray-500 text-xs">Date: {selectedInvoice.invoice_date}</p>
@@ -1167,48 +1294,48 @@ export function InvoicesManager({
               </div>
 
               {/* Bill To */}
-              <div className="grid grid-cols-2 gap-4 bg-gray-50 dark:bg-neutral-900 p-3 rounded-lg border border-gray-200 dark:border-neutral-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Billed To (Buyer):</span>
-                  <p className="font-bold text-sm text-gray-900 dark:text-white">{selectedInvoice.party_name}</p>
+                  <span className="text-[11px] font-bold uppercase text-gray-400 block">Billed To (Buyer):</span>
+                  <p className="font-bold text-sm text-gray-900">{selectedInvoice.party_name}</p>
                   <p className="text-gray-500 text-xs">State: {selectedInvoice.party_state}</p>
-                  <p className="font-mono text-xs text-gray-700 dark:text-neutral-300">
+                  <p className="font-mono text-xs text-gray-700">
                     GSTIN: {selectedInvoice.party_gstin || 'URP'}
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase text-gray-400 block">Dispatch Details:</span>
-                  <p className="text-xs text-gray-600 dark:text-neutral-400">Place of Supply: {selectedInvoice.party_state}</p>
-                  <p className="text-xs text-gray-600 dark:text-neutral-400">
+                  <span className="text-[11px] font-bold uppercase text-gray-400 block">Dispatch Details:</span>
+                  <p className="text-xs text-gray-600">Place of Supply: {selectedInvoice.party_state}</p>
+                  <p className="text-xs text-gray-600">
                     E-Way Bill: {selectedInvoice.eway_bill_no || 'Pending / Under Limit'}
                   </p>
                 </div>
               </div>
 
               {/* Items Table */}
-              <table className="w-full text-left text-xs border border-gray-200 dark:border-neutral-800">
-                <thead className="bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-300 uppercase font-semibold">
+              <table className="w-full text-left text-xs border border-gray-200">
+                <thead className="bg-gray-100 text-gray-600 uppercase font-semibold">
                   <tr>
-                    <th className="p-2 border-r border-gray-200 dark:border-neutral-800">Description of Goods</th>
-                    <th className="p-2 border-r border-gray-200 dark:border-neutral-800 text-center">HSN</th>
-                    <th className="p-2 border-r border-gray-200 dark:border-neutral-800 text-right">Qty (Pcs)</th>
-                    <th className="p-2 border-r border-gray-200 dark:border-neutral-800 text-right">Rate (₹)</th>
+                    <th className="p-2 border-r border-gray-200">Description of Goods</th>
+                    <th className="p-2 border-r border-gray-200 text-center">HSN</th>
+                    <th className="p-2 border-r border-gray-200 text-right">Qty (Pcs)</th>
+                    <th className="p-2 border-r border-gray-200 text-right">Rate (₹)</th>
                     <th className="p-2 text-right">Taxable (₹)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+                <tbody className="divide-y divide-gray-200">
                   {(selectedInvoice.items || []).map((it, idx) => (
                     <tr key={idx}>
-                      <td className="p-2 border-r border-gray-200 dark:border-neutral-800 font-medium">
+                      <td className="p-2 border-r border-gray-200 font-medium">
                         {it.description}
                       </td>
-                      <td className="p-2 border-r border-gray-200 dark:border-neutral-800 text-center font-mono text-gray-500">
+                      <td className="p-2 border-r border-gray-200 text-center font-mono text-gray-500">
                         {it.hsn_code}
                       </td>
-                      <td className="p-2 border-r border-gray-200 dark:border-neutral-800 text-right font-semibold">
+                      <td className="p-2 border-r border-gray-200 text-right font-semibold">
                         {it.qty}
                       </td>
-                      <td className="p-2 border-r border-gray-200 dark:border-neutral-800 text-right">
+                      <td className="p-2 border-r border-gray-200 text-right">
                         ₹{Number(it.rate).toFixed(2)}
                       </td>
                       <td className="p-2 text-right font-medium">
@@ -1220,13 +1347,13 @@ export function InvoicesManager({
               </table>
 
               {/* Tax Summary & Bank */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-2">
                 <div className="space-y-1 text-[11px] text-gray-500">
-                  <p className="font-bold text-gray-700 dark:text-neutral-300">Bank Details for RTGS / NEFT:</p>
+                  <p className="font-bold text-gray-700">Bank Details for RTGS / NEFT:</p>
                   <p>Bank: State Bank of India | Current A/C: 409182390192</p>
-                  <p>IFSC: SBIN0001234 | Branch: Industrial Estate, Patna</p>
-                  <p className="pt-2 text-[10px] text-gray-400">
-                    Subject to Patna, Bihar Jurisdiction. Goods once sold will not be returned.
+                  <p>IFSC: SBIN0001234 | Branch: Nalanda, Bihar</p>
+                  <p className="pt-2 text-[11px] text-gray-400">
+                    Subject to Nalanda, Bihar Jurisdiction. Goods once sold will not be returned.
                   </p>
                 </div>
                 <div className="space-y-1 text-right text-xs">
@@ -1251,7 +1378,7 @@ export function InvoicesManager({
                       </div>
                     </>
                   )}
-                  <div className="flex justify-between font-bold text-base text-gray-900 dark:text-white border-t border-gray-200 dark:border-neutral-800 pt-1">
+                  <div className="flex justify-between font-bold text-base text-gray-900 border-t border-gray-200 pt-1">
                     <span>Grand Total:</span>
                     <span>₹{Number(selectedInvoice.grand_total).toLocaleString('en-IN')}</span>
                   </div>
@@ -1262,7 +1389,7 @@ export function InvoicesManager({
               <div className="flex justify-between items-end pt-8 text-[11px] text-gray-500">
                 <div>Buyer Signature / Seal</div>
                 <div className="text-right">
-                  <p className="font-semibold text-gray-800 dark:text-neutral-200">For Toland Apparels Pvt Ltd</p>
+                  <p className="font-semibold text-gray-800">For TOLAND</p>
                   <div className="h-10"></div>
                   <p>Authorized Signatory</p>
                 </div>

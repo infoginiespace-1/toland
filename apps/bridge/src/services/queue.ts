@@ -1,3 +1,4 @@
+import { BufferJSON } from '@whiskeysockets/baileys';
 import { query } from '../db/pool';
 import { whatsappService } from './whatsapp';
 import { cloudApiProvider } from '../providers/cloud-api';
@@ -126,8 +127,12 @@ export class WhatsAppQueueWorker {
         seenPhones.add(digits);
 
         const formattedPhone = `91${digits}`;
+        const safeName = rec.name || 'Valued Customer';
         const body = String(camp.template_body || '')
-          .replace(/\{\{\s*name\s*\}\}/gi, rec.name || 'Valued Customer');
+          .replace(/\{\{\s*name\s*\}\}/gi, safeName)
+          .replace(/\{\{\s*customer_name\s*\}\}/gi, safeName)
+          .replace(/\{\{\s*1\s*\}\}/g, safeName)
+          .replace(/\{\{\s*phone\s*\}\}/gi, formattedPhone);
 
         await query(
           `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, metadata, created_at)
@@ -240,7 +245,7 @@ export class WhatsAppQueueWorker {
     }
 
     const selectQuery = `
-      SELECT id, phone, body, priority, attempts, max_attempts
+      SELECT id, phone, body, priority, attempts, max_attempts, metadata
       FROM public.wa_messages
       WHERE status = 'queued'
         AND scheduled_at <= NOW()
@@ -292,19 +297,41 @@ export class WhatsAppQueueWorker {
     // 6. Template Variation & Spintax (Rule 8)
     const finalBody = resolveSpintax(message.body);
 
-    // 7. Dispatch Message
-    const sendResult = await provider.sendMessage(message.phone, finalBody);
+    // 7. Dispatch Message (Document attachment if queued with metadata.attachment, else text)
+    const attachment = message.metadata?.attachment;
+    let sendResult;
+    if (
+      attachment &&
+      typeof attachment.base64 === 'string' &&
+      attachment.fileName &&
+      provider.sendDocument
+    ) {
+      const docBuffer = Buffer.from(attachment.base64, 'base64');
+      sendResult = await provider.sendDocument(
+        message.phone,
+        docBuffer,
+        attachment.fileName,
+        attachment.mimetype || 'application/octet-stream',
+        finalBody
+      );
+    } else {
+      sendResult = await provider.sendMessage(message.phone, finalBody);
+    }
 
     if (sendResult.success) {
-      // Mark as sent and persist provider message ID & raw proto for retry decryption
-      const rawMsgJson = JSON.stringify(sendResult.rawMessage || {});
+      // Mark as sent, persist provider message ID & BufferJSON-safe raw proto, and strip base64 blob from metadata to keep DB slim
+      const rawMsgJson = JSON.stringify(sendResult.rawMessage || {}, BufferJSON.replacer);
       await query(
         `UPDATE public.wa_messages
          SET status = 'sent', 
              sent_at = NOW(), 
              error = NULL,
              metadata = jsonb_set(
-               jsonb_set(COALESCE(metadata, '{}'::jsonb), '{provider_message_id}', to_jsonb($2::text)),
+               jsonb_set(
+                 COALESCE(metadata, '{}'::jsonb) #- '{attachment,base64}',
+                 '{provider_message_id}',
+                 to_jsonb($2::text)
+               ),
                '{raw_message}', 
                $3::jsonb
              )

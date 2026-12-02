@@ -17,6 +17,7 @@ import {
   X,
   TrendingUp,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface WarehouseBin {
   id: string;
@@ -280,20 +281,39 @@ export function WarehouseBinsManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Grid className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Grid className="w-7 h-7 text-[#14532D]" />
             Warehouse Bins & Rack Location Mapping
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Visual rack layouts, pick-and-place bin allocations, and warehouse storage capacity tracking.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Warehouse Bins & Locations"
+            filePrefix="TOLAND-Warehouse-Bins"
+            columns={[
+              { header: 'Bin Code', key: 'bin_code' },
+              { header: 'Zone', key: 'zone' },
+              { header: 'Rack', key: 'rack' },
+              { header: 'Shelf', key: 'shelf' },
+              { header: 'Type', key: 'item_type' },
+              { header: 'SKU', key: 'sku' },
+              { header: 'Stored Qty', key: 'current_qty' },
+              { header: 'Capacity', key: 'capacity_qty' },
+            ]}
+            rows={bins}
+            summaryPairs={[
+              { label: 'Total Bins', value: metrics.totalBins },
+              { label: 'Utilization', value: `${metrics.utilizationPct}%` },
+            ]}
+          />
           <button
             onClick={() => setIsTransferModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-gray-50 text-gray-800 dark:text-neutral-200 text-sm font-medium transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-medium transition"
           >
             <ArrowRightLeft className="w-4 h-4 text-blue-600" />
             Transfer Stock
@@ -310,23 +330,23 @@ export function WarehouseBinsManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Total Bins</span>
-            <Grid className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <Grid className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalBins}
           </p>
           <p className="text-xs text-gray-500 mt-1">Mapped warehouse slots</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Capacity Utilized</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">
+          <p className="text-2xl font-bold text-emerald-600 mt-2">
             {metrics.utilizationPct}%
           </p>
           <p className="text-xs text-gray-500 mt-1">
@@ -334,23 +354,23 @@ export function WarehouseBinsManager({
           </p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Stored Inventory</span>
-            <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Package className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalStored.toLocaleString()} pcs
           </p>
           <p className="text-xs text-gray-500 mt-1">Across all zones</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Empty Bins</span>
-            <Box className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Box className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             {metrics.emptyBins}
           </p>
           <p className="text-xs text-gray-500 mt-1">Available for allocation</p>
@@ -358,14 +378,14 @@ export function WarehouseBinsManager({
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white dark:bg-neutral-900 p-4 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <div className="flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <MapPin className="w-4 h-4 text-[#14532D]" />
             <select
               value={selectedZone}
               onChange={(e) => setSelectedZone(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-semibold"
+              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
             >
               <option value="all">-- All Warehouse Zones --</option>
               {zonesList.map((z) => (
@@ -383,7 +403,7 @@ export function WarehouseBinsManager({
               placeholder="Search bin, SKU or product..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-1 focus:ring-emerald-500"
             />
           </div>
         </div>
@@ -394,7 +414,7 @@ export function WarehouseBinsManager({
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
               activeTab === 'visual'
                 ? 'bg-[#14532D] text-white'
-                : 'bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-400'
+                : 'bg-gray-100 text-gray-600'
             }`}
           >
             Visual Rack Grid
@@ -404,7 +424,7 @@ export function WarehouseBinsManager({
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
               activeTab === 'table'
                 ? 'bg-[#14532D] text-white'
-                : 'bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-400'
+                : 'bg-gray-100 text-gray-600'
             }`}
           >
             List Directory
@@ -416,17 +436,17 @@ export function WarehouseBinsManager({
       {activeTab === 'visual' && (
         <div className="space-y-6">
           {Object.keys(visualHierarchy).length === 0 ? (
-            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-12 text-center text-gray-400">
+            <div className="bg-white border border-gray-200 rounded-xl p-12 text-center text-gray-400">
               No bins found matching current filters. Click "Generate Rack Grid" to create storage slots.
             </div>
           ) : (
             Object.entries(visualHierarchy).map(([zoneName, racks]) => (
               <div
                 key={zoneName}
-                className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-5 shadow-sm space-y-4"
+                className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-4"
               >
-                <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+                  <h3 className="font-bold text-base text-gray-900 flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-emerald-600" />
                     {zoneName}
                   </h3>
@@ -439,10 +459,10 @@ export function WarehouseBinsManager({
                   {Object.entries(racks).map(([rackName, rackBins]) => (
                     <div
                       key={rackName}
-                      className="border border-gray-200 dark:border-neutral-800 rounded-xl p-4 bg-gray-50/50 dark:bg-neutral-950/40 space-y-3"
+                      className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3"
                     >
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-bold text-gray-700 dark:text-neutral-300 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                           Rack {rackName}
                         </span>
                         <span className="text-[11px] text-gray-400">{rackBins.length} Bins</span>
@@ -462,26 +482,26 @@ export function WarehouseBinsManager({
                               onClick={() => openEdit(b)}
                               className={`p-2.5 rounded-lg border text-xs cursor-pointer transition transform hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between ${
                                 isEmpty
-                                  ? 'bg-white dark:bg-neutral-900 border-dashed border-gray-300 dark:border-neutral-700 hover:border-emerald-500'
+                                  ? 'bg-white border-dashed border-gray-300 hover:border-emerald-500'
                                   : isFull
-                                  ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 hover:border-rose-400'
-                                  : 'bg-white dark:bg-neutral-900 border-gray-200 dark:border-neutral-700 hover:border-emerald-500'
+                                  ? 'bg-rose-50 border-rose-200 hover:border-rose-400'
+                                  : 'bg-white border-gray-200 hover:border-emerald-500'
                               }`}
                             >
                               <div>
-                                <div className="flex justify-between items-center text-[10px] font-mono text-gray-500">
+                                <div className="flex justify-between items-center text-[11px] font-mono text-gray-500">
                                   <span>{b.shelf}</span>
-                                  <span className="font-bold text-gray-900 dark:text-white">
+                                  <span className="font-bold text-gray-900">
                                     {b.bin_code.split('-').slice(-1)[0]}
                                   </span>
                                 </div>
-                                <p className="font-bold text-xs text-gray-900 dark:text-white truncate mt-1">
+                                <p className="font-bold text-xs text-gray-900 truncate mt-1">
                                   {b.sku || b.product?.name || (isEmpty ? 'Empty Slot' : 'General')}
                                 </p>
                               </div>
 
-                              <div className="mt-2 pt-1 border-t border-gray-100 dark:border-neutral-800">
-                                <div className="flex justify-between text-[10px] mb-0.5">
+                              <div className="mt-2 pt-1 border-t border-gray-100">
+                                <div className="flex justify-between text-[11px] mb-0.5">
                                   <span className="text-gray-400">Qty:</span>
                                   <span
                                     className={`font-semibold ${
@@ -495,7 +515,7 @@ export function WarehouseBinsManager({
                                     {b.current_qty}/{b.capacity_qty}
                                   </span>
                                 </div>
-                                <div className="w-full bg-gray-200 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                                <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
                                   <div
                                     className={`h-1.5 rounded-full ${
                                       isFull
@@ -523,9 +543,9 @@ export function WarehouseBinsManager({
 
       {/* Table Directory View */}
       {activeTab === 'table' && (
-        <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
           <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+            <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
               <tr>
                 <th className="px-4 py-3">Bin Code</th>
                 <th className="px-4 py-3">Zone / Location</th>
@@ -537,27 +557,27 @@ export function WarehouseBinsManager({
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+            <tbody className="divide-y divide-gray-200">
               {bins.map((b) => {
                 const occ =
                   b.capacity_qty > 0 ? Math.round((b.current_qty / b.capacity_qty) * 100) : 0;
                 return (
-                  <tr key={b.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                    <td className="px-4 py-3 font-mono font-semibold text-gray-900 dark:text-white">
+                  <tr key={b.id} className="hover:bg-gray-50/50">
+                    <td className="px-4 py-3 font-mono font-semibold text-gray-900">
                       {b.bin_code}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600 dark:text-neutral-300">
+                    <td className="px-4 py-3 text-xs text-gray-600">
                       {b.zone}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 font-mono">
                       {b.rack} / {b.shelf}
                     </td>
-                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                    <td className="px-4 py-3 font-medium text-gray-900">
                       {b.sku || b.product?.name || (
                         <span className="text-gray-400 italic">Unassigned</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                    <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                       {b.current_qty}
                     </td>
                     <td className="px-4 py-3 text-right text-gray-500 text-xs">
@@ -567,10 +587,10 @@ export function WarehouseBinsManager({
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                           occ >= 90
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                            ? 'bg-rose-100 text-rose-800'
                             : occ > 0
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
-                            : 'bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-gray-400'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-gray-100 text-gray-600'
                         }`}
                       >
                         {occ}%
@@ -579,7 +599,7 @@ export function WarehouseBinsManager({
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => openEdit(b)}
-                        className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                        className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                       >
                         <Edit2 className="w-3.5 h-3.5 inline mr-1" /> Edit
                       </button>
@@ -595,9 +615,9 @@ export function WarehouseBinsManager({
       {/* Bulk Generate Rack Modal */}
       {isGenerateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base font-bold text-gray-900">
                 Generate Warehouse Rack Grid
               </h3>
               <button
@@ -610,13 +630,13 @@ export function WarehouseBinsManager({
 
             <form onSubmit={handleBulkGenerate} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Warehouse Zone *
                 </label>
                 <select
                   value={generateForm.zone}
                   onChange={(e) => setGenerateForm({ ...generateForm, zone: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
                 >
                   {DEFAULT_ZONES.map((z) => (
                     <option key={z} value={z}>
@@ -626,9 +646,9 @@ export function WarehouseBinsManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Rack Identifier *
                   </label>
                   <input
@@ -637,11 +657,11 @@ export function WarehouseBinsManager({
                     placeholder="e.g. R01 / R02"
                     value={generateForm.rack}
                     onChange={(e) => setGenerateForm({ ...generateForm, rack: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Capacity Per Bin
                   </label>
                   <input
@@ -651,14 +671,14 @@ export function WarehouseBinsManager({
                     onChange={(e) =>
                       setGenerateForm({ ...generateForm, capacity_per_bin: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     No. of Shelves (Vertical)
                   </label>
                   <input
@@ -669,11 +689,11 @@ export function WarehouseBinsManager({
                     onChange={(e) =>
                       setGenerateForm({ ...generateForm, shelves_count: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-center"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Bins Per Shelf (Horizontal)
                   </label>
                   <input
@@ -684,12 +704,12 @@ export function WarehouseBinsManager({
                     onChange={(e) =>
                       setGenerateForm({ ...generateForm, bins_per_shelf: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold text-center"
                   />
                 </div>
               </div>
 
-              <div className="bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 text-gray-700 dark:text-emerald-300">
+              <div className="bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 text-gray-700">
                 This will automatically generate{' '}
                 <strong>{generateForm.shelves_count * generateForm.bins_per_shelf} storage slots</strong>{' '}
                 for Rack {generateForm.rack}.
@@ -699,7 +719,7 @@ export function WarehouseBinsManager({
                 <button
                   type="button"
                   onClick={() => setIsGenerateModalOpen(false)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700"
+                  className="px-3 py-1.5 rounded border border-gray-300"
                 >
                   Cancel
                 </button>
@@ -719,9 +739,9 @@ export function WarehouseBinsManager({
       {/* Stock Transfer Modal */}
       {isTransferModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base font-bold text-gray-900">
                 Transfer Stock Between Warehouse Bins
               </h3>
               <button
@@ -734,14 +754,14 @@ export function WarehouseBinsManager({
 
             <form onSubmit={handleTransfer} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Source Bin (Pick From) *
                 </label>
                 <select
                   required
                   value={transferForm.source_bin_id}
                   onChange={(e) => setTransferForm({ ...transferForm, source_bin_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 >
                   <option value="">-- Choose Source Bin --</option>
                   {bins
@@ -755,14 +775,14 @@ export function WarehouseBinsManager({
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Target Bin (Place Into) *
                 </label>
                 <select
                   required
                   value={transferForm.target_bin_id}
                   onChange={(e) => setTransferForm({ ...transferForm, target_bin_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 >
                   <option value="">-- Choose Target Bin --</option>
                   {bins
@@ -776,7 +796,7 @@ export function WarehouseBinsManager({
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Transfer Quantity (Pieces) *
                 </label>
                 <input
@@ -786,7 +806,7 @@ export function WarehouseBinsManager({
                   placeholder="e.g. 50"
                   value={transferForm.transfer_qty}
                   onChange={(e) => setTransferForm({ ...transferForm, transfer_qty: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold"
                 />
               </div>
 
@@ -794,14 +814,14 @@ export function WarehouseBinsManager({
                 <button
                   type="button"
                   onClick={() => setIsTransferModalOpen(false)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700"
+                  className="px-3 py-1.5 rounded border border-gray-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold transition"
+                  className="px-4 py-1.5 rounded bg-[#14532D] hover:bg-[#0F3F22] text-white font-semibold transition"
                 >
                   {loading ? 'Transferring...' : 'Execute Transfer'}
                 </button>
@@ -814,9 +834,9 @@ export function WarehouseBinsManager({
       {/* Edit Bin Modal */}
       {editingBin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-2 border-gray-200">
+              <h3 className="text-sm font-bold text-gray-900">
                 Edit Bin {editingBin.bin_code}
               </h3>
               <button onClick={() => setEditingBin(null)} className="text-gray-400 hover:text-gray-600">
@@ -826,7 +846,7 @@ export function WarehouseBinsManager({
 
             <form onSubmit={handleSaveBinEdit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Assigned SKU
                 </label>
                 <input
@@ -834,13 +854,13 @@ export function WarehouseBinsManager({
                   placeholder="e.g. TLD-DNM-32-DK"
                   value={editBinForm.sku}
                   onChange={(e) => setEditBinForm({ ...editBinForm, sku: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Current Qty
                   </label>
                   <input
@@ -850,11 +870,11 @@ export function WarehouseBinsManager({
                     onChange={(e) =>
                       setEditBinForm({ ...editBinForm, current_qty: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Capacity Qty
                   </label>
                   <input
@@ -864,7 +884,7 @@ export function WarehouseBinsManager({
                     onChange={(e) =>
                       setEditBinForm({ ...editBinForm, capacity_qty: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold"
                   />
                 </div>
               </div>
@@ -873,7 +893,7 @@ export function WarehouseBinsManager({
                 <button
                   type="button"
                   onClick={() => setEditingBin(null)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700"
+                  className="px-3 py-1.5 rounded border border-gray-300"
                 >
                   Cancel
                 </button>

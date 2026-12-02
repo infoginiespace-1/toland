@@ -21,6 +21,8 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface ReviewItem {
   id: string;
@@ -95,7 +97,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
         prev.map((r) => (r.id === id ? { ...r, status: newStatus } : r))
       );
     } catch (err: any) {
-      alert(`Error updating review: ${err.message}`);
+      showAppToast(`Error updating review: ${err.message}`, 'error');
     } finally {
       setLoadingId(null);
     }
@@ -117,7 +119,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
         prev.map((r) => (r.id === id ? { ...r, is_featured: !currentFeatured } : r))
       );
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      showAppToast(`Error: ${err.message}`, 'error');
     } finally {
       setLoadingId(null);
     }
@@ -125,7 +127,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
 
   // Handle Delete
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to permanently delete this review?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to permanently delete this review?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setLoadingId(id);
@@ -137,7 +139,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
 
       setReviews((prev) => prev.filter((r) => r.id !== id));
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      showAppToast(`Error: ${err.message}`, 'error');
     } finally {
       setLoadingId(null);
     }
@@ -179,25 +181,44 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
           </p>
         </div>
 
-        <button
-          onClick={() => router.refresh()}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-alt border border-border text-xs font-bold text-text hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Sync Realtime</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Customer Reviews"
+            filePrefix="TOLAND-Reviews"
+            columns={[
+              { header: 'Customer', key: 'customer_name' },
+              { header: 'Product', accessor: (r) => r.product?.name || 'Storefront' },
+              { header: 'Rating', key: 'rating' },
+              { header: 'Status', key: 'status' },
+              { header: 'Featured', accessor: (r) => (r.is_featured ? 'Yes' : 'No') },
+              { header: 'Comment', key: 'comment' },
+            ]}
+            rows={filteredReviews}
+            summaryPairs={[
+              { label: 'Reviews', value: filteredReviews.length },
+              { label: 'Avg Rating', value: avgRating },
+            ]}
+          />
+          <button
+            onClick={() => router.refresh()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-alt border border-border text-xs font-bold text-text hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Sync Realtime</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-white border border-border shadow-subtle space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Total Reviews</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Total Reviews</span>
           <div className="text-2xl font-black text-text">{totalReviews}</div>
           <p className="text-[11px] text-muted">Submitted across store</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-border shadow-subtle space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Average Rating</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Average Rating</span>
           <div className="text-2xl font-black text-amber-500 flex items-center gap-1">
             <span>{avgRating}</span>
             <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
@@ -206,13 +227,13 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-border shadow-subtle space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Approved Status</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Approved Status</span>
           <div className="text-2xl font-black text-emerald-600">{approvedCount}</div>
           <p className="text-[11px] text-muted">Live on product catalog</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-border shadow-subtle space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Featured on Home</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Featured on Home</span>
           <div className="text-2xl font-black text-primary flex items-center gap-1">
             <Sparkles className="w-5 h-5 text-emerald-500" />
             <span>{featuredCount}</span>
@@ -242,7 +263,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
               onClick={() => setFilterStatus(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${
                 filterStatus === st
-                  ? 'bg-primary text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-sm'
                   : 'bg-surface-alt text-muted hover:text-text hover:bg-slate-100'
               }`}
             >
@@ -284,7 +305,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
                       <span className="text-xs font-bold text-text">{r.customer_name}</span>
 
                       {r.is_verified_buyer && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>Verified Purchase</span>
                         </span>
@@ -292,7 +313,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
 
                       {/* Status Badge */}
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold capitalize ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold capitalize ${
                           r.status === 'approved'
                             ? 'bg-emerald-100 text-emerald-800'
                             : r.status === 'pending'
@@ -304,7 +325,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
                       </span>
 
                       {r.is_featured && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
                           <Sparkles className="w-3 h-3 text-purple-600" />
                           <span>Featured on Home</span>
                         </span>
@@ -342,7 +363,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
                               <span>Customer Fit Photo</span>
                               <ZoomIn className="w-3 h-3 text-primary" />
                             </div>
-                            <div className="text-[10px] text-muted">Click to inspect full photo</div>
+                            <div className="text-[11px] text-muted">Click to inspect full photo</div>
                           </div>
                         </button>
                       </div>
@@ -442,7 +463,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
       {/* Customer Fit Photo Fullscreen Zoom Modal */}
       {zoomImageUrl && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
           onClick={() => setZoomImageUrl(null)}
         >
           <div

@@ -72,7 +72,7 @@ export function CustomerCancelOrderButton({
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-border space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center gap-2 text-rose-600 font-bold text-sm border-b border-border pb-3">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <span>Cancel Order #{orderNo}</span>

@@ -6,7 +6,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-14.2%20App%20Router-000000?logo=next.js&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Mode-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-**TOLAND** is a full-stack, enterprise-grade e-commerce storefront and industrial manufacturing management system (ERP + CRM + WhatsApp Automation) custom-built for **Toland Private Limited**, an authentic denim jeans and casual wear apparel manufacturer based in **Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)**.
+**TOLAND** is a full-stack, enterprise-grade e-commerce storefront and industrial manufacturing management system (ERP + CRM + WhatsApp Automation) custom-built for **Toland Private Limited**, an authentic denim jeans and casual wear apparel manufacturer based in **Nalanda, Bihar 803101 (India)**.
 
 Unified on a single **Supabase** backend with **Next.js 14 App Router** and a self-hosted **Baileys WhatsApp Web Automation Bridge**.
 
@@ -24,7 +24,7 @@ Unified on a single **Supabase** backend with **Next.js 14 App Router** and a se
 ## 🏭 Manufacturing Factory Profile
 
 - **Legal Entity**: Toland Private Limited (`toland.pvt.ltd`)
-- **Factory & Mill Address**: Sheikhpura, Barbigha, Khetalpura 811101, Bihar, India
+- **Factory & Mill Address**: Nalanda, Bihar 803101, India
 - **Core Product Lines**: Raw Selvedge Denim, Comfort Stretch Jeans, Heavy Cotton Chinos, Twill Overshirts.
 - **Operations Supported**: Raw fabric procurement, laser cutting, multi-needle stitching, enzyme stone wash, industrial finishing, barcoded packaging, B2B wholesale distribution, and B2C direct-to-consumer e-commerce.
 
@@ -185,4 +185,4 @@ For in-depth operational guides, refer to the documents in `docs/`:
 ---
 
 *© 2026 Toland Private Limited (toland.pvt.ltd). All rights reserved.*  
-*Sheikhpura, Barbigha, Khetalpura 811101, Bihar, India.*
+*Nalanda, Bihar 803101, India.*

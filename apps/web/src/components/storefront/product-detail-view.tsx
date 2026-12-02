@@ -384,7 +384,7 @@ export function ProductDetailView({
     : `https://toland-web.vercel.app/products/${product.slug}`;
 
   const waInquiryUrl = `https://wa.me/918797186001?text=${encodeURIComponent(
-    `Namaste TOLAND Team! 🙏\n\nMai aapki factory denim dekh raha hu:\n👖 *${product.name}*\n▫️ Fit: ${selectedVariant?.fit || 'Regular'}\n▫️ Wash: ${selectedVariant?.wash || 'Raw'}\n▫️ Waist Size: ${selectedVariant?.size || 'Free Size'}\n▫️ Price: ₹${currentPrice} (MRP: ₹${product.mrp})\n\n🔗 View Product: ${productShareUrl}\n\nKya ye piece Sheikhpura unit me ready stock me dispatch ke liye available hai?`
+    `Namaste TOLAND Team! 🙏\n\nMai aapki factory denim dekh raha hu:\n👖 *${product.name}*\n▫️ Fit: ${selectedVariant?.fit || 'Regular'}\n▫️ Wash: ${selectedVariant?.wash || 'Raw'}\n▫️ Waist Size: ${selectedVariant?.size || 'Free Size'}\n▫️ Price: ₹${currentPrice} (MRP: ₹${product.mrp})\n\n🔗 View Product: ${productShareUrl}\n\nKya ye piece Nalanda unit me ready stock me dispatch ke liye available hai?`
   )}`;
 
   // Submit Review Handler
@@ -488,7 +488,7 @@ export function ProductDetailView({
             )}
 
             <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5 sm:gap-2">
-              <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-3xs sm:text-xs font-bold uppercase bg-surface/90 backdrop-blur-xs text-text border border-border">
+              <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-3xs sm:text-xs font-bold uppercase bg-surface/90 backdrop-blur-sm text-text border border-border">
                 {product.category?.name || 'Denim'}
               </span>
               <button
@@ -505,7 +505,7 @@ export function ProductDetailView({
                     category: product.category?.name,
                   });
                 }}
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 backdrop-blur-xs border border-border flex items-center justify-center text-text hover:text-rose-500 shadow-sm transition-transform active:scale-90 cursor-pointer"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 backdrop-blur-sm border border-border flex items-center justify-center text-text hover:text-rose-500 shadow-sm transition-transform active:scale-90 cursor-pointer"
                 aria-label="Save to Wishlist"
               >
                 <Heart
@@ -536,7 +536,7 @@ export function ProductDetailView({
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-border flex items-center justify-center shadow-sm transition-transform active:scale-90 cursor-pointer ${
                   isCompared(product.id)
                     ? 'bg-primary text-white border-primary'
-                    : 'bg-white/95 backdrop-blur-xs text-text hover:text-primary'
+                    : 'bg-white/95 backdrop-blur-sm text-text hover:text-primary'
                 }`}
                 title={isCompared(product.id) ? 'Remove from Compare' : 'Add to Compare'}
                 aria-label="Compare Denim"
@@ -569,7 +569,7 @@ export function ProductDetailView({
 
             {currentImage ? (
               isCurrentVideo ? (
-                <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-slate-900 overflow-hidden">
+                <div className="relative w-full h-full flex items-center justify-center bg-white overflow-hidden">
                   {isCurrentLandscape && (
                     <video
                       src={currentImage}
@@ -599,7 +599,7 @@ export function ProductDetailView({
                   />
                 </div>
               ) : (
-                <div className="relative w-full h-full flex items-center justify-center bg-white dark:bg-slate-900 overflow-hidden">
+                <div className="relative w-full h-full flex items-center justify-center bg-white overflow-hidden">
                   {isCurrentLandscape && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -633,7 +633,7 @@ export function ProductDetailView({
                   <Layers className="w-12 h-12 sm:w-16 sm:h-16" />
                 </div>
                 <h2 className="text-base sm:text-lg font-black text-text max-w-sm">{product.name}</h2>
-                <p className="text-3xs sm:text-xs text-muted mt-1">Authentic Sheikhpura In-House Wash</p>
+                <p className="text-3xs sm:text-xs text-muted mt-1">Authentic Nalanda In-House Wash</p>
                 <span className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-800 text-3xs font-bold uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   <span>Studio Photos Pending Upload</span>
@@ -644,7 +644,7 @@ export function ProductDetailView({
             {/* Bottom Controls: Clean Dots & Slide Counter Indicator */}
             {images && images.length > 1 && (
               <div className="absolute bottom-3 inset-x-0 z-20 flex items-center justify-center pointer-events-none">
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-xs shadow-sm pointer-events-auto">
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-sm shadow-sm pointer-events-auto">
                   {images.map((_, dotIdx) => (
                     <button
                       key={dotIdx}
@@ -663,7 +663,7 @@ export function ProductDetailView({
                       aria-label={`Go to image ${dotIdx + 1}`}
                     />
                   ))}
-                  <span className="text-[10px] text-white font-mono font-bold ml-1">
+                  <span className="text-[11px] text-white font-mono font-bold ml-1">
                     {activeImageIndex + 1}/{images.length}
                   </span>
                 </div>
@@ -776,7 +776,7 @@ export function ProductDetailView({
               )}
             </div>
             <div className="text-right">
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-success bg-success/15 px-2.5 py-1 rounded-full border border-success/30">
+              <span className="text-[11px] uppercase tracking-wider font-semibold text-success bg-success/15 px-2.5 py-1 rounded-full border border-success/30">
                 GST Included (12%)
               </span>
               <div className="text-[11px] text-muted mt-1">HSN Code: {product.hsn_code || '620342'}</div>
@@ -866,7 +866,7 @@ export function ProductDetailView({
                   <span>Waist Size {selectedVariant?.size || 'This style'} is Currently Sold Out</span>
                 </div>
                 <p className="text-3xs text-amber-800 leading-relaxed">
-                  Our Sheikhpura unit produces fresh selvedge denim weekly. Enter your WhatsApp number to get an instant priority alert the moment this size finishes packing:
+                  Our Nalanda unit produces fresh selvedge denim weekly. Enter your WhatsApp number to get an instant priority alert the moment this size finishes packing:
                 </p>
                 {notifyFeedback ? (
                   <div className="p-3 rounded-xl bg-white border border-amber-200 text-xs font-bold text-emerald-800 flex items-center gap-1.5">
@@ -941,18 +941,18 @@ export function ProductDetailView({
             <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center text-xs text-muted pt-1">
               <div className="p-2 sm:p-2.5 rounded-xl bg-surface-alt border border-border">
                 <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 mx-auto text-primary mb-0.5 sm:mb-1" />
-                <span className="font-semibold text-text text-[10px] sm:text-xs block truncate">Free Shipping</span>
-                <div className="text-[9px] sm:text-[11px] text-muted truncate">Orders &gt; ₹999</div>
+                <span className="font-semibold text-text text-[11px] sm:text-xs block truncate">Free Shipping</span>
+                <div className="text-[11px] sm:text-[11px] text-muted truncate">Orders &gt; ₹999</div>
               </div>
               <div className="p-2 sm:p-2.5 rounded-xl bg-surface-alt border border-border">
                 <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4 mx-auto text-primary mb-0.5 sm:mb-1" />
-                <span className="font-semibold text-text text-[10px] sm:text-xs block truncate">7-Day Return</span>
-                <div className="text-[9px] sm:text-[11px] text-muted truncate">Doorstep pickup</div>
+                <span className="font-semibold text-text text-[11px] sm:text-xs block truncate">7-Day Return</span>
+                <div className="text-[11px] sm:text-[11px] text-muted truncate">Doorstep pickup</div>
               </div>
               <div className="p-2 sm:p-2.5 rounded-xl bg-surface-alt border border-border">
                 <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 mx-auto text-primary mb-0.5 sm:mb-1" />
-                <span className="font-semibold text-text text-[10px] sm:text-xs block truncate">Direct Mill</span>
-                <div className="text-[9px] sm:text-[11px] text-muted truncate">100% Cotton</div>
+                <span className="font-semibold text-text text-[11px] sm:text-xs block truncate">Direct Mill</span>
+                <div className="text-[11px] sm:text-[11px] text-muted truncate">100% Cotton</div>
               </div>
             </div>
           </div>
@@ -1058,7 +1058,7 @@ export function ProductDetailView({
               </div>
               <div className="p-3 bg-surface-alt rounded-lg border border-border">
                 <span className="text-muted block text-2xs uppercase">Origin</span>
-                <span className="font-bold text-text">Sheikhpura, Bihar (India)</span>
+                <span className="font-bold text-text">Nalanda, Bihar (India)</span>
               </div>
             </div>
           </div>
@@ -1129,7 +1129,7 @@ export function ProductDetailView({
                       ))}
                     </div>
                     {rev.is_verified_buyer !== false && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                         <span>Verified</span>
                       </span>
@@ -1155,7 +1155,7 @@ export function ProductDetailView({
                           (e.target as HTMLElement).style.display = 'none';
                         }}
                       />
-                      <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[9px] font-bold tracking-wider uppercase">
+                      <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[11px] font-bold tracking-wider uppercase">
                         Fit Photo
                       </span>
                     </div>
@@ -1182,7 +1182,7 @@ export function ProductDetailView({
 
       {/* WRITE A REVIEW MODAL */}
       {reviewModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 relative max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div>
@@ -1320,7 +1320,7 @@ export function ProductDetailView({
                       </div>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted mt-1">
+                  <p className="text-[11px] text-muted mt-1">
                     Add a picture wearing this denim to showcase real fit and styling to buyers.
                   </p>
                 </div>
@@ -1355,7 +1355,7 @@ export function ProductDetailView({
 
       {/* SIZE CHART MODAL */}
       {sizeChartOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-surface-alt border border-border rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div>

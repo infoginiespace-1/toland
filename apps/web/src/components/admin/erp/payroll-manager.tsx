@@ -20,6 +20,8 @@ import {
   AlertCircle,
   MessageSquare,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 
 interface Karigar {
   id: string;
@@ -332,17 +334,40 @@ export function PayrollManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Banknote className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Banknote className="w-7 h-7 text-[#14532D]" />
             Karigar Attendance & Piece-Rate Payroll
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Track daily workshop attendance, stitch operation piece rates, advance deductions & weekly pay settlements.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Karigar Piece-Rate Payroll"
+            filePrefix="TOLAND-Karigar-Payroll"
+            columns={[
+              { header: 'Karigar', accessor: (w) => w.karigar?.name || '' },
+              { header: 'Op Code', key: 'operation_code' },
+              { header: 'Week Start', key: 'week_start_date' },
+              { header: 'Week End', key: 'week_end_date' },
+              { header: 'Qty Pcs', key: 'pieces_completed' },
+              { header: 'Gross (INR)', key: 'gross_amount' },
+              { header: 'Advance (INR)', key: 'advance_deducted' },
+              { header: 'Net Payable (INR)', key: 'net_payable' },
+              { header: 'Status', key: 'payment_status' },
+            ]}
+            rows={filteredWages}
+            summaryPairs={[
+              { label: 'Logs', value: filteredWages.length },
+              {
+                label: 'Net Payroll',
+                value: `₹${filteredWages.reduce((s, w) => s + Number(w.net_payable || 0), 0).toLocaleString('en-IN')}`,
+              },
+            ]}
+          />
           <button
             onClick={() => setIsWageModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
@@ -355,12 +380,12 @@ export function PayrollManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Active Karigars</span>
-            <Users className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <Users className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalKarigars}
           </p>
           <p className="text-xs text-gray-500 mt-1">
@@ -368,34 +393,34 @@ export function PayrollManager({
           </p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Pieces Logged</span>
-            <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <TrendingUp className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalPieces.toLocaleString()} pcs
           </p>
           <p className="text-xs text-gray-500 mt-1">Across all operations logged</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Gross Earned</span>
-            <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             ₹{metrics.totalGross.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-xs text-gray-500 mt-1">Total value produced</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Pending Payout</span>
-            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             ₹{metrics.pendingPayout.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
           <p className="text-xs text-gray-500 mt-1">Net payable to karigars</p>
@@ -403,13 +428,13 @@ export function PayrollManager({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('wages')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'wages'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Banknote className="w-4 h-4" />
@@ -420,8 +445,8 @@ export function PayrollManager({
           onClick={() => setActiveTab('attendance')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'attendance'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <UserCheck className="w-4 h-4" />
@@ -432,8 +457,8 @@ export function PayrollManager({
           onClick={() => setActiveTab('rates')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'rates'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -452,7 +477,7 @@ export function PayrollManager({
                 placeholder="Search by karigar or operation..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -460,7 +485,7 @@ export function PayrollManager({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="all">All Statuses</option>
                 <option value="pending">Pending Settlement</option>
@@ -470,9 +495,9 @@ export function PayrollManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Karigar</th>
                   <th className="px-4 py-3">Period</th>
@@ -480,12 +505,12 @@ export function PayrollManager({
                   <th className="px-4 py-3 text-right">Pcs Done</th>
                   <th className="px-4 py-3 text-right">Gross (₹)</th>
                   <th className="px-4 py-3 text-right">Adv. Deducted</th>
-                  <th className="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">Net Payable</th>
+                  <th className="px-4 py-3 text-right font-bold text-gray-900">Net Payable</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredWages.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-gray-400">
@@ -494,8 +519,8 @@ export function PayrollManager({
                   </tr>
                 ) : (
                   filteredWages.map((w) => (
-                    <tr key={w.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                    <tr key={w.id} className="hover:bg-gray-50/50">
+                      <td className="px-4 py-3 font-medium text-gray-900">
                         {w.karigar?.name || 'Unknown Karigar'}
                         {w.karigar?.phone && (
                           <span className="block text-xs text-gray-400 font-normal">
@@ -507,7 +532,7 @@ export function PayrollManager({
                         {w.week_start_date} to {w.week_end_date}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-block px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-neutral-800 text-gray-700 dark:text-neutral-300 font-mono">
+                        <span className="inline-block px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700 font-mono">
                           {w.operation_code}
                         </span>
                       </td>
@@ -520,17 +545,17 @@ export function PayrollManager({
                       <td className="px-4 py-3 text-right text-rose-500">
                         {Number(w.advance_deducted) > 0 ? `-₹${Number(w.advance_deducted).toFixed(2)}` : '₹0'}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                      <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                         ₹{Number(w.net_payable).toFixed(2)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
                             w.payment_status === 'paid'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-400'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : w.payment_status === 'carried_forward'
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-400'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-400'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           {w.payment_status.replace('_', ' ')}
@@ -540,14 +565,14 @@ export function PayrollManager({
                         <button
                           onClick={() => handleSendWhatsAppSlip(w)}
                           title="Send Wage Slip on WhatsApp"
-                          className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 transition"
+                          className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition"
                         >
                           <MessageSquare className="w-3.5 h-3.5 inline mr-1" /> WA
                         </button>
                         <button
                           onClick={() => setSelectedWageSlip(w)}
                           title="View Wage Slip"
-                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                         >
                           <Printer className="w-3.5 h-3.5 inline mr-1" /> Slip
                         </button>
@@ -573,9 +598,9 @@ export function PayrollManager({
       {/* Tab 2: Attendance Register */}
       {activeTab === 'attendance' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white dark:bg-neutral-900 p-4 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm">
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <div className="flex items-center gap-3">
-              <Calendar className="w-5 h-5 text-[#14532D] dark:text-emerald-400" />
+              <Calendar className="w-5 h-5 text-[#14532D]" />
               <div>
                 <label className="text-xs font-semibold text-gray-500 uppercase block">
                   Select Workshop Attendance Date
@@ -584,18 +609,18 @@ export function PayrollManager({
                   type="date"
                   value={attendanceDate}
                   onChange={(e) => setAttendanceDate(e.target.value)}
-                  className="mt-0.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-semibold"
+                  className="mt-0.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold"
                 />
               </div>
             </div>
             <div className="text-sm text-gray-500">
-              Total Workshop Karigars: <strong className="text-gray-900 dark:text-white">{karigars.length}</strong>
+              Total Workshop Karigars: <strong className="text-gray-900">{karigars.length}</strong>
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Karigar Name</th>
                   <th className="px-4 py-3">Department</th>
@@ -604,7 +629,7 @@ export function PayrollManager({
                   <th className="px-4 py-3 text-right">Quick Mark</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {karigars.map((k) => {
                   const record = attendance.find(
                     (a) => a.karigar_id === k.id && a.date === attendanceDate
@@ -613,8 +638,8 @@ export function PayrollManager({
                   const otHours = record?.overtime_hours || 0;
 
                   return (
-                    <tr key={k.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                    <tr key={k.id} className="hover:bg-gray-50/50">
+                      <td className="px-4 py-3 font-medium text-gray-900">
                         {k.name}
                         {k.phone && <span className="block text-xs text-gray-400">{k.phone}</span>}
                       </td>
@@ -625,12 +650,12 @@ export function PayrollManager({
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium uppercase ${
                             currentStatus === 'present'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : currentStatus === 'overtime'
-                              ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400'
+                              ? 'bg-purple-100 text-purple-800'
                               : currentStatus === 'half_day'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
-                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-rose-100 text-rose-800'
                           }`}
                         >
                           {currentStatus}
@@ -646,7 +671,7 @@ export function PayrollManager({
                           onBlur={(e) =>
                             handleSaveAttendance(k.id, currentStatus, Number(e.target.value) || 0)
                           }
-                          className="w-16 px-2 py-1 text-center text-xs rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                          className="w-16 px-2 py-1 text-center text-xs rounded border border-gray-300 bg-white"
                         />
                       </td>
                       <td className="px-4 py-3 text-right space-x-1.5">
@@ -655,7 +680,7 @@ export function PayrollManager({
                           className={`px-2.5 py-1 text-xs font-medium rounded transition ${
                             currentStatus === 'present'
                               ? 'bg-emerald-700 text-white'
-                              : 'bg-gray-100 dark:bg-neutral-800 text-gray-700 hover:bg-emerald-50'
+                              : 'bg-gray-100 text-gray-700 hover:bg-emerald-50'
                           }`}
                         >
                           Present
@@ -665,7 +690,7 @@ export function PayrollManager({
                           className={`px-2.5 py-1 text-xs font-medium rounded transition ${
                             currentStatus === 'half_day'
                               ? 'bg-amber-600 text-white'
-                              : 'bg-gray-100 dark:bg-neutral-800 text-gray-700 hover:bg-amber-50'
+                              : 'bg-gray-100 text-gray-700 hover:bg-amber-50'
                           }`}
                         >
                           Half Day
@@ -675,7 +700,7 @@ export function PayrollManager({
                           className={`px-2.5 py-1 text-xs font-medium rounded transition ${
                             currentStatus === 'absent'
                               ? 'bg-rose-600 text-white'
-                              : 'bg-gray-100 dark:bg-neutral-800 text-gray-700 hover:bg-rose-50'
+                              : 'bg-gray-100 text-gray-700 hover:bg-rose-50'
                           }`}
                         >
                           Absent
@@ -693,9 +718,9 @@ export function PayrollManager({
       {/* Tab 3: Operation Rates Master */}
       {activeTab === 'rates' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Operation Name</th>
@@ -705,21 +730,21 @@ export function PayrollManager({
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {rates.map((r) => (
-                  <tr key={r.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
+                  <tr key={r.id} className="hover:bg-gray-50/50">
                     <td className="px-4 py-3 capitalize text-xs font-semibold text-gray-500">
                       {r.category}
                     </td>
-                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                    <td className="px-4 py-3 font-medium text-gray-900">
                       {r.operation_name}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-neutral-800 font-mono text-gray-700 dark:text-neutral-300">
+                      <span className="px-2 py-0.5 rounded text-xs bg-gray-100 font-mono text-gray-700">
                         {r.operation_code}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                    <td className="px-4 py-3 text-right font-bold text-[#14532D]">
                       ₹{Number(r.rate_per_piece).toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-center text-xs text-gray-500">
@@ -731,7 +756,7 @@ export function PayrollManager({
                           setEditingRate(r);
                           setEditRateVal(Number(r.rate_per_piece));
                         }}
-                        className="p-1 text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                        className="p-1 text-gray-400 hover:text-gray-900"
                         title="Edit Rate"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -747,30 +772,71 @@ export function PayrollManager({
 
       {/* Log Wage Modal */}
       {isWageModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-lg w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">
                 Log Piece-Rate Wage Entry
               </h3>
               <button
                 onClick={() => setIsWageModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-neutral-300"
+                className="text-gray-400 hover:text-gray-600 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleLogWage} className="space-y-4 text-sm">
+            <ErpOcrScanner
+              documentType="karigar_tally_sheet"
+              compact
+              title="AI Karigar Tally Sheet / Slip OCR"
+              description="Upload tailor piece-rate slip photo — auto-fills karigar, pieces & advance."
+              onExtracted={(ext) => {
+                const rawKar = String(ext.karigar_name || ext.vendor || '').toLowerCase();
+                const matchedKar = karigars.find(
+                  (k) =>
+                    rawKar &&
+                    (k.name.toLowerCase().includes(rawKar) || rawKar.includes(k.name.toLowerCase()))
+                );
+                const rawOp = String(ext.operation_name || '').toLowerCase();
+                const matchedRate = rates.find(
+                  (r) =>
+                    rawOp &&
+                    (r.operation_name.toLowerCase().includes(rawOp) ||
+                      rawOp.includes(r.operation_name.toLowerCase()))
+                );
+                setWageForm((prev) => ({
+                  ...prev,
+                  karigar_id: matchedKar?.id || prev.karigar_id,
+                  operation_code: matchedRate?.operation_code || prev.operation_code,
+                  pieces_completed: ext.pieces_completed ? String(ext.pieces_completed) : prev.pieces_completed,
+                  rate_per_piece:
+                    ext.rate_per_piece && Number(ext.rate_per_piece) > 0
+                      ? Number(ext.rate_per_piece)
+                      : matchedRate
+                      ? Number(matchedRate.rate_per_piece)
+                      : prev.rate_per_piece,
+                  advance_deducted:
+                    ext.advance_deducted !== undefined
+                      ? String(ext.advance_deducted)
+                      : prev.advance_deducted,
+                  week_start_date: ext.week_start_date || prev.week_start_date,
+                  week_end_date: ext.week_end_date || ext.date || prev.week_end_date,
+                  notes: ext.notes || prev.notes,
+                }));
+              }}
+            />
+
+            <form onSubmit={handleLogWage} className="space-y-3.5 sm:space-y-4 text-sm">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Select Karigar *
                 </label>
                 <select
                   required
                   value={wageForm.karigar_id}
                   onChange={(e) => setWageForm({ ...wageForm, karigar_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 focus:ring-1 focus:ring-emerald-500"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="">-- Choose Karigar --</option>
                   {karigars.map((k) => (
@@ -781,9 +847,9 @@ export function PayrollManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Week Start *
                   </label>
                   <input
@@ -791,11 +857,11 @@ export function PayrollManager({
                     required
                     value={wageForm.week_start_date}
                     onChange={(e) => setWageForm({ ...wageForm, week_start_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Week End *
                   </label>
                   <input
@@ -803,19 +869,19 @@ export function PayrollManager({
                     required
                     value={wageForm.week_end_date}
                     onChange={(e) => setWageForm({ ...wageForm, week_end_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Operation Performed *
                 </label>
                 <select
                   value={wageForm.operation_code}
                   onChange={(e) => handleOperationSelect(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 >
                   {rates.map((r) => (
                     <option key={r.operation_code} value={r.operation_code}>
@@ -825,9 +891,9 @@ export function PayrollManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Pieces Completed *
                   </label>
                   <input
@@ -837,11 +903,11 @@ export function PayrollManager({
                     placeholder="e.g. 150"
                     value={wageForm.pieces_completed}
                     onChange={(e) => setWageForm({ ...wageForm, pieces_completed: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-semibold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Rate Per Piece (₹)
                   </label>
                   <input
@@ -849,13 +915,13 @@ export function PayrollManager({
                     step="0.5"
                     value={wageForm.rate_per_piece}
                     onChange={(e) => setWageForm({ ...wageForm, rate_per_piece: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Advance Deductions (₹)
                 </label>
                 <input
@@ -864,13 +930,13 @@ export function PayrollManager({
                   placeholder="0"
                   value={wageForm.advance_deducted}
                   onChange={(e) => setWageForm({ ...wageForm, advance_deducted: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-rose-600 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm text-rose-600 font-semibold"
                 />
               </div>
 
               {/* Live Preview Box */}
-              <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3.5 space-y-1">
-                <div className="flex justify-between text-xs text-gray-600 dark:text-emerald-300">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-1">
+                <div className="flex justify-between text-xs text-gray-600">
                   <span>Gross Earnings:</span>
                   <span>
                     ₹
@@ -884,7 +950,7 @@ export function PayrollManager({
                   <span>Advance Deducted:</span>
                   <span>-₹{Number(wageForm.advance_deducted || 0).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-emerald-900 dark:text-emerald-200 border-t border-emerald-200 dark:border-emerald-800 pt-1">
+                <div className="flex justify-between text-sm font-bold text-emerald-900 border-t border-emerald-200 pt-1">
                   <span>Net Weekly Payout:</span>
                   <span>
                     ₹
@@ -902,7 +968,7 @@ export function PayrollManager({
                 <button
                   type="button"
                   onClick={() => setIsWageModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs font-medium"
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs font-medium"
                 >
                   Cancel
                 </button>
@@ -922,9 +988,9 @@ export function PayrollManager({
       {/* Wage Slip Printable Modal */}
       {selectedWageSlip && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D] dark:text-emerald-400">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D]">
                 Official Karigar Wage Slip
               </span>
               <button
@@ -935,36 +1001,36 @@ export function PayrollManager({
               </button>
             </div>
 
-            <div className="border border-dashed border-gray-300 dark:border-neutral-700 p-4 rounded-xl space-y-3 bg-neutral-50 dark:bg-neutral-800/40 font-mono text-xs">
-              <div className="text-center pb-2 border-b border-gray-200 dark:border-neutral-700">
-                <h4 className="font-bold text-sm text-gray-900 dark:text-white uppercase font-sans">
-                  Toland Denim Manufacturing Unit
+            <div className="border border-dashed border-gray-300 p-4 rounded-xl space-y-3 bg-neutral-50 font-mono text-xs">
+              <div className="text-center pb-2 border-b border-gray-200">
+                <h4 className="font-bold text-sm text-gray-900 uppercase font-sans">
+                  TOLAND
                 </h4>
-                <p className="text-gray-500 text-[10px] font-sans">
-                  Industrial Area, Patna, Bihar | Karigar Piece-Rate Receipt
+                <p className="text-gray-500 text-[11px] font-sans">
+                  Nalanda, Bihar | Karigar Piece-Rate Receipt
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-gray-700 dark:text-neutral-300">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-gray-700">
                 <div>
-                  <span className="text-gray-400 block text-[10px]">KARIGAR:</span>
+                  <span className="text-gray-400 block text-[11px]">KARIGAR:</span>
                   <strong>{selectedWageSlip.karigar?.name}</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">PHONE:</span>
+                  <span className="text-gray-400 block text-[11px]">PHONE:</span>
                   <span>{selectedWageSlip.karigar?.phone || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">PAYROLL PERIOD:</span>
+                  <span className="text-gray-400 block text-[11px]">PAYROLL PERIOD:</span>
                   <span>{selectedWageSlip.week_start_date} to {selectedWageSlip.week_end_date}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">OPERATION:</span>
+                  <span className="text-gray-400 block text-[11px]">OPERATION:</span>
                   <span>{selectedWageSlip.operation_code}</span>
                 </div>
               </div>
 
-              <div className="border-t border-b border-gray-200 dark:border-neutral-700 py-2 space-y-1">
+              <div className="border-t border-b border-gray-200 py-2 space-y-1">
                 <div className="flex justify-between">
                   <span>Pieces Completed:</span>
                   <span>{selectedWageSlip.pieces_completed} pcs</span>
@@ -977,13 +1043,13 @@ export function PayrollManager({
                   <span>Advance Deductions:</span>
                   <span>-₹{Number(selectedWageSlip.advance_deducted).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-emerald-600 text-sm pt-1 border-t border-gray-200 dark:border-neutral-700">
+                <div className="flex justify-between font-bold text-emerald-600 text-sm pt-1 border-t border-gray-200">
                   <span>NET PAYABLE:</span>
                   <span>₹{Number(selectedWageSlip.net_payable).toFixed(2)}</span>
                 </div>
               </div>
 
-              <div className="flex justify-between pt-4 text-[10px] text-gray-400">
+              <div className="flex justify-between pt-4 text-[11px] text-gray-400">
                 <div>Workshop Supervisor: ________________</div>
                 <div>Karigar Signature: ________________</div>
               </div>
@@ -1011,8 +1077,8 @@ export function PayrollManager({
       {/* Edit Rate Modal */}
       {editingRate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-5 space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+          <div className="bg-white rounded-2xl max-w-sm w-full border border-gray-200 shadow-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <h3 className="text-sm font-bold text-gray-900">
               Edit Standard Piece Rate
             </h3>
             <p className="text-xs text-gray-500">
@@ -1020,7 +1086,7 @@ export function PayrollManager({
             </p>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                 Rate Per Piece (₹)
               </label>
               <input
@@ -1029,14 +1095,14 @@ export function PayrollManager({
                 min="0"
                 value={editRateVal}
                 onChange={(e) => setEditRateVal(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-semibold"
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold"
               />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setEditingRate(null)}
-                className="px-3 py-1.5 text-xs rounded border border-gray-300 dark:border-neutral-700"
+                className="px-3 py-1.5 text-xs rounded border border-gray-300"
               >
                 Cancel
               </button>

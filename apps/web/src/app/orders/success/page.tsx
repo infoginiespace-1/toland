@@ -31,7 +31,7 @@ function OrderSuccessContent({ orderNo }: OrderSuccessContentProps) {
           Thank You! Your Order is Confirmed.
         </h1>
         <p className="text-xs sm:text-sm text-muted max-w-md mx-auto leading-relaxed">
-          Your denim apparel has been routed to our Sheikhpura factory floor for final inspection and packing.
+          Your denim apparel has been routed to our Nalanda factory floor for final inspection and packing.
         </p>
       </div>
 
@@ -54,7 +54,7 @@ function OrderSuccessContent({ orderNo }: OrderSuccessContentProps) {
         <div className="pt-2">
           <Link
             href={`/orders/${displayOrderNo}`}
-            className="w-full py-3 rounded-xl bg-primary text-white text-xs font-extrabold uppercase tracking-wide hover:bg-primary-hover shadow-xs flex items-center justify-center gap-2 transition-all"
+            className="w-full py-3 rounded-xl bg-primary text-white text-xs font-extrabold uppercase tracking-wide hover:bg-primary-hover shadow-sm flex items-center justify-center gap-2 transition-all"
           >
             <span>Track Order Status</span>
             <ArrowRight className="w-4 h-4" />
@@ -69,7 +69,7 @@ function OrderSuccessContent({ orderNo }: OrderSuccessContentProps) {
             <Truck className="w-3.5 h-3.5 text-primary" />
             <span>Fast Dispatch</span>
           </div>
-          <p className="text-3xs text-muted">Orders dispatch within 24-48 business hours from Sheikhpura.</p>
+          <p className="text-3xs text-muted">Orders dispatch within 24-48 business hours from Nalanda.</p>
         </div>
 
         <div className="p-4 rounded-xl bg-surface-alt border border-border space-y-1">

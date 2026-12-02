@@ -93,7 +93,7 @@ export default async function CodConfirmPage({ params }: ConfirmPageProps) {
           {/* Order Snapshot Box */}
           <div className="rounded-2xl bg-[#F0F7F2] border border-[#CFE0D5] p-4 text-left space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-[#CFE0D5]/60 text-xs">
-              <span className="text-muted font-bold uppercase tracking-wider text-[10px]">
+              <span className="text-muted font-bold uppercase tracking-wider text-[11px]">
                 Order Reference
               </span>
               <span className="font-mono font-black text-primary">#{order.order_no}</span>
@@ -107,7 +107,7 @@ export default async function CodConfirmPage({ params }: ConfirmPageProps) {
             </div>
 
             <div className="text-xs space-y-1 pt-1 border-t border-[#CFE0D5]/60">
-              <span className="text-muted block text-[10px] uppercase font-bold">Delivery Address:</span>
+              <span className="text-muted block text-[11px] uppercase font-bold">Delivery Address:</span>
               <p className="font-medium text-text leading-relaxed">
                 {order.address_line1}, {order.city}, {order.state} - {order.pincode}
               </p>
@@ -125,7 +125,7 @@ export default async function CodConfirmPage({ params }: ConfirmPageProps) {
               <div className="flex items-start gap-3 p-3 rounded-xl bg-white border border-[#CFE0D5]">
                 <Package className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-text block">1. Inspection & Packing (Sheikhpura Unit)</span>
+                  <span className="font-bold text-text block">1. Inspection & Packing (Nalanda Unit)</span>
                   <p className="text-muted text-[11px]">
                     Aapki jeans quality check aur packaging stage par hai.
                   </p>
@@ -175,7 +175,7 @@ export default async function CodConfirmPage({ params }: ConfirmPageProps) {
             <span>TOLAND DENIM & APPAREL · 100% Factory Direct Quality</span>
           </p>
           <p className="text-[11px]">
-            Manufactured in Sheikhpura, Bihar · 7-Day Easy Doorstep Return & Size Exchange
+            Manufactured in Nalanda, Bihar · 7-Day Easy Doorstep Return & Size Exchange
           </p>
         </div>
       </div>

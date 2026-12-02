@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     await supabase.from('wa_messages').insert({
       direction: 'outbound',
       phone: formattedPhone,
-      body: `Namaste ${name}!\n\nThank you for reaching out to TOLAND Private Limited (Sheikhpura, Bihar).\n\nWe have received your wholesale / B2B inquiry for ${estimatedQty} pieces. Our sales and manufacturing team will connect with you on WhatsApp shortly with our trade catalog and bulk rate sheet.`,
+      body: `Namaste ${name}!\n\nThank you for reaching out to TOLAND Private Limited (Nalanda, Bihar).\n\nWe have received your wholesale / B2B inquiry for ${estimatedQty} pieces. Our sales and manufacturing team will connect with you on WhatsApp shortly with our trade catalog and bulk rate sheet.`,
       priority: 2,
       status: 'queued',
     } as any);

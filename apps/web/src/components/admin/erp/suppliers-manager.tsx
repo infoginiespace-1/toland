@@ -17,6 +17,8 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface SupplierItem {
   id: string;
@@ -114,7 +116,7 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
   };
 
   const handleDelete = async (s: SupplierItem) => {
-    if (!confirm(`Delete supplier "${s.name}"?`)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Delete supplier "${s.name}"?`, confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(s.id);
@@ -125,7 +127,7 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete');
       router.refresh();
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      showAppToast(`Error: ${err.message}`, 'error');
     } finally {
       setDeletingId(null);
     }
@@ -156,18 +158,34 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Supplier</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Raw Material Suppliers"
+            filePrefix="TOLAND-Suppliers"
+            columns={[
+              { header: 'Supplier Name', key: 'name' },
+              { header: 'Contact Person', key: 'contact_person' },
+              { header: 'Phone', key: 'phone' },
+              { header: 'Email', key: 'email' },
+              { header: 'GSTIN', key: 'gst_number' },
+              { header: 'Address', key: 'address' },
+            ]}
+            rows={filtered}
+            summaryPairs={[{ label: 'Total Vendors', value: filtered.length }]}
+          />
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Supplier</span>
+          </button>
+        </div>
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-xs flex items-center gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm flex items-center gap-3">
         <Search className="w-4 h-4 text-muted" />
         <input
           type="text"
@@ -179,7 +197,7 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
       </div>
 
       {/* Suppliers Table */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -274,10 +292,10 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 animate-in zoom-in-95 duration-200">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 z-10 max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">
                 {editingSupplier ? `Edit Supplier: ${editingSupplier.name}` : 'Register New Supplier'}
@@ -314,7 +332,7 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Contact Person
@@ -342,7 +360,7 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Email Address

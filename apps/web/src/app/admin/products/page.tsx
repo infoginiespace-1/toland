@@ -108,7 +108,7 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Total Styles
           </span>
@@ -116,7 +116,7 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
           <span className="text-3xs text-primary font-bold">Catalog Models</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Active Storefront
           </span>
@@ -124,15 +124,15 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
           <span className="text-3xs text-muted">Live for customers</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Finished Stock
           </span>
           <div className="text-2xl font-black text-primary mt-1">{totalStockUnits}</div>
-          <span className="text-3xs text-muted">Total units in Sheikhpura</span>
+          <span className="text-3xs text-muted">Total units in Nalanda</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Low Stock Alerts
           </span>

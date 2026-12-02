@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const waBody =
       `Namaste!\n\n` +
       `We have registered your stock alert for *${productName || 'TOLAND Denim'}* (Waist Size: ${size || 'Standard'}).\n\n` +
-      `Our Sheikhpura cutting and stitching unit is processing new batches. As soon as this size finishes final AQL QC and packing, we will send you a priority alert to grab your pair!\n\n` +
+      `Our Nalanda cutting and stitching unit is processing new batches. As soon as this size finishes final AQL QC and packing, we will send you a priority alert to grab your pair!\n\n` +
       `Thank you for choosing genuine factory direct denim!`;
 
     await adminDb.from('wa_messages').insert({

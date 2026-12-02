@@ -19,6 +19,8 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface FollowupItem {
   id: string;
@@ -144,14 +146,14 @@ export function FollowupsManager({
       if (!res.ok) throw new Error(data.error || 'Failed to update follow-up');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error updating status');
+      showAppToast(err?.message || 'Error updating status', 'error');
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this follow-up?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to delete this follow-up?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(id);
@@ -162,7 +164,7 @@ export function FollowupsManager({
       if (!res.ok) throw new Error(data.error || 'Failed to delete follow-up');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting follow-up');
+      showAppToast(err?.message || 'Error deleting follow-up', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -191,13 +193,31 @@ export function FollowupsManager({
             Stay on top of fabric swatch dispatches, price negotiations, and wholesale client check-ins.
           </p>
         </div>
-        <button
-          onClick={handleOpenAddModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Schedule Follow-up
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Scheduled Follow-ups"
+            filePrefix="TOLAND-Followups"
+            columns={[
+              { header: 'Contact', accessor: (f) => f.lead?.name || f.customer?.name || 'CRM' },
+              { header: 'Phone', accessor: (f) => f.lead?.phone || f.customer?.phone || '' },
+              { header: 'Due Date', accessor: (f) => new Date(f.due_at).toLocaleString('en-IN') },
+              { header: 'Status', accessor: (f) => (f.done ? 'Completed' : 'Pending') },
+              { header: 'Note', key: 'note' },
+            ]}
+            rows={displayList}
+            summaryPairs={[
+              { label: 'Pending', value: pendingList.length },
+              { label: 'Completed', value: completedList.length },
+            ]}
+          />
+          <button
+            onClick={handleOpenAddModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Schedule Follow-up
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -253,8 +273,8 @@ export function FollowupsManager({
             onClick={() => setTab('due_soon')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
               tab === 'due_soon'
-                ? 'bg-rose-700 text-white shadow-sm'
-                : 'bg-rose-50 text-rose-800 hover:bg-rose-100'
+                ? 'bg-[#14532D] text-white shadow-sm'
+                : 'bg-[#F0F7F2] text-gray-700 hover:bg-[#E3EFE7]'
             }`}
           >
             Due Soon ({dueSoonList.length})
@@ -360,7 +380,7 @@ export function FollowupsManager({
                       </span>
 
                       {isOverdue && (
-                        <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.2 rounded">
+                        <span className="text-[11px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.2 rounded">
                           OVERDUE
                         </span>
                       )}
@@ -386,8 +406,8 @@ export function FollowupsManager({
 
       {/* SCHEDULE MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">

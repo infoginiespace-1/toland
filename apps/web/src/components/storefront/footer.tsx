@@ -66,7 +66,7 @@ export function StorefrontFooter() {
               <span className="text-2xl font-extrabold tracking-tight text-text flex items-center">
                 TOLAND
               </span>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-muted block mt-0.5">
+              <span className="text-[11px] uppercase tracking-widest font-semibold text-muted block mt-0.5">
                 Toland Private Limited
               </span>
             </Link>
@@ -79,7 +79,7 @@ export function StorefrontFooter() {
             <div className="space-y-2 text-xs text-muted">
               <div className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                <span>Sheikhpura, Barbigha, Khetalpura 811101, Bihar, India</span>
+                <span>Nalanda, Bihar 803101, India</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-primary shrink-0" />
@@ -139,7 +139,7 @@ export function StorefrontFooter() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-primary transition-colors">
-                  Sheikhpura Facility Tour
+                  Nalanda Facility Tour
                 </Link>
               </li>
               <li>
@@ -190,7 +190,7 @@ export function StorefrontFooter() {
             © {new Date().getFullYear()} TOLAND Private Limited. All rights reserved. GST Registered Denim Manufacturer.
           </div>
           <div className="flex items-center gap-4">
-            <span className="font-semibold text-text">Sheikhpura · Barbigha · Bihar 811101</span>
+            <span className="font-semibold text-text">Nalanda · Bihar 803101</span>
           </div>
         </div>
       </div>

@@ -13,6 +13,8 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Product {
   id: string;
@@ -214,7 +216,7 @@ export function WholesaleManager({
       nextStatus === 'dispatched'
         ? `Mark ${order.quote_no} Dispatched? Finished SKU inventory will be deducted automatically.`
         : `Update ${order.quote_no} status to ${nextStatus}?`;
-    if (!confirm(confirmMsg)) return;
+    if (!(await askAppConfirm({ title: 'Confirm Action', message: confirmMsg, confirmLabel: 'Confirm', danger: false }))) return;
 
     const res = await fetch('/api/admin/erp/wholesale', {
       method: 'PUT',
@@ -224,7 +226,7 @@ export function WholesaleManager({
     if (res.ok) router.refresh();
     else {
       const d = await res.json();
-      alert(d.error || 'Failed to update status');
+      showAppToast(d.error || 'Failed to update status', 'error');
     }
   };
 
@@ -246,7 +248,7 @@ export function WholesaleManager({
       setPayOrder(null);
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error');
+      showAppToast(err?.message || 'Error', 'error');
     } finally {
       setLoading(false);
     }
@@ -286,17 +288,37 @@ export function WholesaleManager({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New B2B Quote</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="B2B Quotes & Credit Khata"
+            filePrefix="TOLAND-Wholesale-Khata"
+            columns={[
+              { header: 'Quote #', key: 'quote_no' },
+              { header: 'Buyer', key: 'buyer_name' },
+              { header: 'Company', key: 'buyer_company' },
+              { header: 'Phone', key: 'buyer_phone' },
+              { header: 'Status', key: 'status' },
+              { header: 'Billed (INR)', key: 'total_amount' },
+              { header: 'Paid (INR)', key: 'paid_amount' },
+            ]}
+            rows={filtered}
+            summaryPairs={[
+              { label: 'Total Billed', value: `₹${totalBilled.toLocaleString('en-IN')}` },
+              { label: 'Collected', value: `₹${totalCollected.toLocaleString('en-IN')}` },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New B2B Quote</span>
+          </button>
+        </div>
       </div>
 
       {/* Khata Summary */}
@@ -482,7 +504,7 @@ export function WholesaleManager({
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">Create B2B Proforma Quote</h2>
               <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-muted">
@@ -593,7 +615,7 @@ export function WholesaleManager({
                 })}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">GST (%)</label>
                   <input
@@ -650,7 +672,7 @@ export function WholesaleManager({
       {payOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setPayOrder(null)} />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <h2 className="text-base font-black">Update Khata Payment ({payOrder.quote_no})</h2>
             <form onSubmit={handlePaymentSubmit} className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-[#F0F7F2] flex justify-between font-bold">
@@ -706,13 +728,13 @@ export function WholesaleManager({
             </div>
             <div className="flex justify-between border-b-2 border-slate-900 pb-4">
               <div>
-                <h2 className="text-xl font-black">TOLAND PRIVATE LIMITED</h2>
+                <h2 className="text-xl font-black">TOLAND</h2>
                 <p className="text-xs text-slate-600">
-                  Sheikhpura, Barbigha, Khetalpura 811101, Bihar &middot; Wholesale Desk
+                  Nalanda, Bihar &middot; Wholesale Desk
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-[10px] font-bold uppercase text-slate-500">PROFORMA INVOICE</span>
+                <span className="text-[11px] font-bold uppercase text-slate-500">PROFORMA INVOICE</span>
                 <div className="font-mono font-black text-lg text-[#14532D]">
                   {printOrder.quote_no}
                 </div>
@@ -727,7 +749,7 @@ export function WholesaleManager({
             </div>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b-2 border-slate-900 uppercase text-[10px]">
+                <tr className="border-b-2 border-slate-900 uppercase text-[11px]">
                   <th className="py-2">Style & Size</th>
                   <th className="py-2 text-right">Qty</th>
                   <th className="py-2 text-right">Rate</th>

@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { postD2cOrderAccounting } from '@/lib/d2c-orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,7 @@ export async function PUT(request: NextRequest) {
 
     const { data: order, error: fetchErr } = (await adminDb
       .from('orders')
-      .select('id, order_no, address_snapshot')
+      .select('id, order_no, total, tax, payment_method, payment_status, address_snapshot')
       .eq('id', order_id)
       .single()) as any;
 
@@ -35,7 +36,7 @@ export async function PUT(request: NextRequest) {
 
     const labelMap: Record<string, string> = {
       exchange_approved: 'Exchange Approved · Courier Pickup Scheduled',
-      exchange_dispatched: 'Replacement Pair Dispatched from Sheikhpura',
+      exchange_dispatched: 'Replacement Pair Dispatched from Nalanda',
       return_refunded: 'Return Completed & Refund Processed',
       return_rejected: 'Return / Exchange Request Closed',
     };
@@ -53,6 +54,11 @@ export async function PUT(request: NextRequest) {
       await (adminDb.from('orders') as any)
         .update({ status: 'returned', payment_status: 'refunded', updated_at: new Date().toISOString() })
         .eq('id', order_id);
+
+      // Post refund debit voucher into Accounting Day Book if order had been paid
+      if (order.payment_status === 'paid') {
+        await postD2cOrderAccounting(adminDb, order, 'refund');
+      }
 
       // Restore finished garment stock to warehouse inventory
       const { data: orderItems } = await adminDb

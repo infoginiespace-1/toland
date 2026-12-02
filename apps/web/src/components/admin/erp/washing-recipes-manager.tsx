@@ -16,6 +16,7 @@ import {
   Droplets,
   FlaskConical,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface WashingRecipe {
   id: string;
@@ -100,7 +101,7 @@ export function WashingRecipesManager({
     const avgJeansWeightKg = 0.65; // ~650g dry denim
     const totalDryWeightKg = count * avgJeansWeightKg;
 
-    // Liquor ratio parsing (e.g. "1:7" -> 7 liters per kg dry weight)
+    // Liquor ratio parsing (e.g."1:7" -> 7 liters per kg dry weight)
     const ratioNum = Number(activeR.liquor_ratio.split(':')[1]) || 7;
     const waterLiters = Math.round(totalDryWeightKg * ratioNum);
 
@@ -174,17 +175,35 @@ export function WashingRecipesManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Sparkles className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Sparkles className="w-7 h-7 text-[#14532D]" />
             Denim Washing Recipe & Chemical Formulation Master
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Standardize enzyme, stone wash, and tint chemical recipes to maintain batch-to-batch denim shade consistency.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Denim Washing Recipes"
+            filePrefix="TOLAND-Washing-Recipes"
+            columns={[
+              { header: 'Code', key: 'recipe_code' },
+              { header: 'Recipe Name', key: 'recipe_name' },
+              { header: 'Style/Fit', key: 'style_or_fit' },
+              { header: 'Wash Type', key: 'wash_type' },
+              { header: 'Ratio', key: 'liquor_ratio' },
+              { header: 'Enzyme (g/pc)', key: 'enzyme_grams_per_piece' },
+              { header: 'Cost/Pc (INR)', key: 'estimated_cost_per_piece' },
+            ]}
+            rows={filteredRecipes}
+            summaryPairs={[
+              { label: 'Recipes', value: filteredRecipes.length },
+              { label: 'Avg Cost/Pc', value: `₹${metrics.avgCost}` },
+            ]}
+          />
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
@@ -197,45 +216,45 @@ export function WashingRecipesManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Master Formulations</span>
-            <FlaskConical className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <FlaskConical className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.total}
           </p>
           <p className="text-xs text-gray-500 mt-1">Standardized wash styles</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Avg Chemical Cost</span>
-            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-2">
+          <p className="text-2xl font-bold text-emerald-600 mt-2">
             ₹{metrics.avgCost} / pc
           </p>
           <p className="text-xs text-gray-500 mt-1">Enzyme, stones & softeners</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Avg Wash Cycle</span>
-            <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Clock className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.avgMins} mins
           </p>
           <p className="text-xs text-gray-500 mt-1">Drum rotation & rinse</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Avg Bio-Enzyme</span>
-            <Droplets className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+            <Droplets className="w-4 h-4 text-cyan-600" />
           </div>
-          <p className="text-2xl font-bold text-cyan-600 dark:text-cyan-400 mt-2">
+          <p className="text-2xl font-bold text-cyan-600 mt-2">
             {metrics.avgEnzyme} g / pc
           </p>
           <p className="text-xs text-gray-500 mt-1">Cellulase dosage</p>
@@ -244,19 +263,19 @@ export function WashingRecipesManager({
 
       {/* Laundry Drum Batch Dosage Calculator Box */}
       {batchDosage && (
-        <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 shadow-sm space-y-4">
+        <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-5 rounded-2xl border border-emerald-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h3 className="font-bold text-sm text-emerald-950 dark:text-emerald-200 uppercase tracking-wider flex items-center gap-2">
-                <Calculator className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+              <h3 className="font-bold text-sm text-emerald-950 uppercase tracking-wider flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-emerald-700" />
                 Live Laundry Drum Batch Chemical Calculator
               </h3>
-              <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
+              <p className="text-xs text-emerald-800 mt-0.5">
                 Calculate exact chemical kilograms & water volume required for a wash load.
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 bg-white dark:bg-neutral-900 px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700">
+              <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-emerald-300">
                 <span className="text-xs font-bold text-gray-500 uppercase">Batch Size:</span>
                 <input
                   type="number"
@@ -271,7 +290,7 @@ export function WashingRecipesManager({
               <select
                 value={selectedCalcRecipeId}
                 onChange={(e) => setSelectedCalcRecipeId(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-neutral-900 text-xs font-bold"
+                className="px-3 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-bold"
               >
                 {recipes.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -283,43 +302,43 @@ export function WashingRecipesManager({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-            <div className="bg-white/80 dark:bg-neutral-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Dry Denim Weight:</span>
-              <p className="text-lg font-bold text-gray-900 dark:text-white mt-1">
+            <div className="bg-white/80 p-3 rounded-xl border border-emerald-200">
+              <span className="text-gray-400 uppercase text-[11px] block font-semibold">Dry Denim Weight:</span>
+              <p className="text-lg font-bold text-gray-900 mt-1">
                 {batchDosage.totalDryWeightKg} kg
               </p>
             </div>
 
-            <div className="bg-white/80 dark:bg-neutral-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Water Volume (L):</span>
+            <div className="bg-white/80 p-3 rounded-xl border border-emerald-200">
+              <span className="text-gray-400 uppercase text-[11px] block font-semibold">Water Volume (L):</span>
               <p className="text-lg font-bold text-blue-600 mt-1">
                 {batchDosage.waterLiters} Liters
               </p>
-              <span className="text-[10px] text-gray-400">Ratio {batchDosage.activeR.liquor_ratio}</span>
+              <span className="text-[11px] text-gray-400">Ratio {batchDosage.activeR.liquor_ratio}</span>
             </div>
 
-            <div className="bg-white/80 dark:bg-neutral-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Bio-Enzyme Required:</span>
+            <div className="bg-white/80 p-3 rounded-xl border border-emerald-200">
+              <span className="text-gray-400 uppercase text-[11px] block font-semibold">Bio-Enzyme Required:</span>
               <p className="text-lg font-bold text-emerald-600 mt-1">
                 {batchDosage.enzymeKg} kg
               </p>
-              <span className="text-[10px] text-gray-400">{batchDosage.activeR.enzyme_grams_per_piece} g/pc</span>
+              <span className="text-[11px] text-gray-400">{batchDosage.activeR.enzyme_grams_per_piece} g/pc</span>
             </div>
 
-            <div className="bg-white/80 dark:bg-neutral-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Pumice Stone Load:</span>
+            <div className="bg-white/80 p-3 rounded-xl border border-emerald-200">
+              <span className="text-gray-400 uppercase text-[11px] block font-semibold">Pumice Stone Load:</span>
               <p className="text-lg font-bold text-purple-600 mt-1">
                 {batchDosage.stonesKg} kg
               </p>
-              <span className="text-[10px] text-gray-400">Volcanic stones</span>
+              <span className="text-[11px] text-gray-400">Volcanic stones</span>
             </div>
 
-            <div className="bg-white/80 dark:bg-neutral-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Total Wash Cost:</span>
-              <p className="text-lg font-bold text-[#14532D] dark:text-emerald-400 mt-1">
+            <div className="bg-white/80 p-3 rounded-xl border border-emerald-200">
+              <span className="text-gray-400 uppercase text-[11px] block font-semibold">Total Wash Cost:</span>
+              <p className="text-lg font-bold text-[#14532D] mt-1">
                 ₹{batchDosage.totalCost.toLocaleString('en-IN')}
               </p>
-              <span className="text-[10px] text-gray-400">₹{batchDosage.activeR.estimated_cost_per_piece}/pc</span>
+              <span className="text-[11px] text-gray-400">₹{batchDosage.activeR.estimated_cost_per_piece}/pc</span>
             </div>
           </div>
         </div>
@@ -335,7 +354,7 @@ export function WashingRecipesManager({
               placeholder="Search recipe code, style, shade..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -343,7 +362,7 @@ export function WashingRecipesManager({
             <select
               value={washTypeFilter}
               onChange={(e) => setWashTypeFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm"
+              className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
             >
               <option value="all">All Wash Types</option>
               <option value="stone_wash">Stone Wash</option>
@@ -358,63 +377,63 @@ export function WashingRecipesManager({
           {filteredRecipes.map((r) => (
             <div
               key={r.id}
-              className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-sm space-y-3"
+              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3"
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="px-2 py-0.5 rounded font-mono text-xs font-bold bg-gray-100 dark:bg-neutral-800 text-gray-700 dark:text-neutral-300">
+                  <span className="px-2 py-0.5 rounded font-mono text-xs font-bold bg-gray-100 text-gray-700">
                     {r.recipe_code}
                   </span>
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white mt-1">
+                  <h3 className="font-bold text-base text-gray-900 mt-1">
                     {r.recipe_name}
                   </h3>
                   <p className="text-xs text-gray-500">{r.style_or_fit}</p>
                 </div>
                 <div className="text-right">
-                  <span className="font-bold text-base text-[#14532D] dark:text-emerald-400">
+                  <span className="font-bold text-base text-[#14532D]">
                     ₹{r.estimated_cost_per_piece}
                   </span>
-                  <span className="block text-[10px] text-gray-400 uppercase">per piece</span>
+                  <span className="block text-[11px] text-gray-400 uppercase">per piece</span>
                 </div>
               </div>
 
               {/* Formulation Parameters Grid */}
-              <div className="grid grid-cols-4 gap-2 bg-gray-50 dark:bg-neutral-800/40 p-2.5 rounded-lg text-xs">
+              <div className="grid grid-cols-4 gap-2 bg-gray-50 p-2.5 rounded-lg text-xs">
                 <div>
-                  <span className="text-gray-400 block text-[10px]">ENZYME:</span>
+                  <span className="text-gray-400 block text-[11px]">ENZYME:</span>
                   <strong>{r.enzyme_grams_per_piece} g/pc</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">STONES:</span>
+                  <span className="text-gray-400 block text-[11px]">STONES:</span>
                   <strong>{r.pumice_stone_kg_per_100pcs} kg/100</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">TIME:</span>
+                  <span className="text-gray-400 block text-[11px]">TIME:</span>
                   <strong>{r.cycle_duration_mins} mins</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px]">TEMP:</span>
+                  <span className="text-gray-400 block text-[11px]">TEMP:</span>
                   <strong>{r.water_temperature_c}°C</strong>
                 </div>
               </div>
 
               {r.target_shade && (
-                <div className="text-xs text-gray-600 dark:text-neutral-300">
-                  <strong className="text-gray-400 text-[10px] uppercase block">Target Shade Effect:</strong>
+                <div className="text-xs text-gray-600">
+                  <strong className="text-gray-400 text-[11px] uppercase block">Target Shade Effect:</strong>
                   <span>{r.target_shade}</span>
                 </div>
               )}
 
               {r.technician_notes && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-800/50">
+                <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <strong>Technician Note:</strong> {r.technician_notes}
                 </p>
               )}
 
-              <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-neutral-800">
+              <div className="flex justify-end pt-2 border-t border-gray-100">
                 <button
                   onClick={() => setSelectedRecipeCard(r)}
-                  className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 text-xs font-semibold flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-xs font-semibold flex items-center gap-1.5 transition"
                 >
                   <Printer className="w-3.5 h-3.5" /> Print Drum Operator Card
                 </button>
@@ -426,21 +445,21 @@ export function WashingRecipesManager({
 
       {/* Add Recipe Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-lg w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">
                 Create Denim Washing Chemical Recipe
               </h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateRecipe} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleCreateRecipe} className="space-y-3.5 sm:space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Recipe Code *
                   </label>
                   <input
@@ -448,17 +467,17 @@ export function WashingRecipesManager({
                     required
                     value={recipeForm.recipe_code}
                     onChange={(e) => setRecipeForm({ ...recipeForm, recipe_code: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Wash Type *
                   </label>
                   <select
                     value={recipeForm.wash_type}
                     onChange={(e) => setRecipeForm({ ...recipeForm, wash_type: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-semibold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-semibold"
                   >
                     <option value="stone_wash">Stone Wash</option>
                     <option value="enzyme_bio">Bio Enzyme</option>
@@ -469,7 +488,7 @@ export function WashingRecipesManager({
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Recipe Name *
                 </label>
                 <input
@@ -478,13 +497,13 @@ export function WashingRecipesManager({
                   placeholder="e.g. Heavy Enzyme Stone Wash & 3D Whisker Tint"
                   value={recipeForm.recipe_name}
                   onChange={(e) => setRecipeForm({ ...recipeForm, recipe_name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Enzyme (g / piece)
                   </label>
                   <input
@@ -494,11 +513,11 @@ export function WashingRecipesManager({
                     onChange={(e) =>
                       setRecipeForm({ ...recipeForm, enzyme_grams_per_piece: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Pumice Stone (kg / 100 pcs)
                   </label>
                   <input
@@ -507,14 +526,14 @@ export function WashingRecipesManager({
                     onChange={(e) =>
                       setRecipeForm({ ...recipeForm, pumice_stone_kg_per_100pcs: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Cycle (Mins)
                   </label>
                   <input
@@ -523,11 +542,11 @@ export function WashingRecipesManager({
                     onChange={(e) =>
                       setRecipeForm({ ...recipeForm, cycle_duration_mins: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold text-center"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Water Temp (°C)
                   </label>
                   <input
@@ -536,11 +555,11 @@ export function WashingRecipesManager({
                     onChange={(e) =>
                       setRecipeForm({ ...recipeForm, water_temperature_c: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold text-center"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Cost / Pc (₹)
                   </label>
                   <input
@@ -549,20 +568,20 @@ export function WashingRecipesManager({
                     onChange={(e) =>
                       setRecipeForm({ ...recipeForm, estimated_cost_per_piece: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold text-center text-emerald-600"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold text-center text-emerald-600"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Target Shade & Finishing Notes
                 </label>
                 <textarea
                   rows={2}
                   value={recipeForm.technician_notes}
                   onChange={(e) => setRecipeForm({ ...recipeForm, technician_notes: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                 />
               </div>
 
@@ -570,7 +589,7 @@ export function WashingRecipesManager({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700"
+                  className="px-4 py-2 rounded-lg border border-gray-300"
                 >
                   Cancel
                 </button>
@@ -590,9 +609,9 @@ export function WashingRecipesManager({
       {/* Printable Drum Card Modal */}
       {selectedRecipeCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D] dark:text-emerald-400">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-2 border-gray-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D]">
                 Laundry Drum Batch Card
               </span>
               <button onClick={() => setSelectedRecipeCard(null)} className="text-gray-400 hover:text-gray-600">
@@ -600,12 +619,12 @@ export function WashingRecipesManager({
               </button>
             </div>
 
-            <div className="border border-gray-400 dark:border-neutral-600 p-4 rounded-xl space-y-3 bg-white dark:bg-neutral-950 font-mono text-xs">
-              <div className="text-center pb-2 border-b border-gray-200 dark:border-neutral-800">
-                <h4 className="font-extrabold text-sm text-gray-900 dark:text-white uppercase font-sans">
-                  Toland Denim Laundry Unit
+            <div className="border border-gray-400 p-4 rounded-xl space-y-3 bg-white font-mono text-xs">
+              <div className="text-center pb-2 border-b border-gray-200">
+                <h4 className="font-extrabold text-sm text-gray-900 uppercase font-sans">
+                  TOLAND
                 </h4>
-                <p className="text-gray-500 text-[10px] font-sans">
+                <p className="text-gray-500 text-[11px] font-sans">
                   Operator Recipe Card | Recipe #{selectedRecipeCard.recipe_code}
                 </p>
               </div>
@@ -642,7 +661,7 @@ export function WashingRecipesManager({
               </div>
 
               {selectedRecipeCard.technician_notes && (
-                <div className="border-t border-gray-200 dark:border-neutral-800 pt-2 text-[11px] font-sans text-gray-600 dark:text-neutral-300">
+                <div className="border-t border-gray-200 pt-2 text-[11px] font-sans text-gray-600">
                   <strong>Notes:</strong> {selectedRecipeCard.technician_notes}
                 </div>
               )}

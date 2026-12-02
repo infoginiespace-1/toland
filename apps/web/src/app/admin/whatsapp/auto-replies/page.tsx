@@ -1,11 +1,18 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { AutoReplyManager } from '@/components/admin/whatsapp/autoreply-manager';
+import { WhatsAppSubNav } from '@/components/admin/whatsapp/whatsapp-subnav';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminWhatsAppAutoRepliesPage() {
-  const supabase = createClient();
+  let supabase: any;
+  try {
+    supabase = createAdminClient();
+  } catch {
+    supabase = createClient();
+  }
 
   const [{ data: rules }, { data: templates }] = await Promise.all([
     supabase
@@ -20,7 +27,8 @@ export default async function AdminWhatsAppAutoRepliesPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12">
+      <WhatsAppSubNav templatesCount={(templates || []).length} />
       <AutoReplyManager
         rules={(rules || []) as any[]}
         templates={(templates || []) as any[]}

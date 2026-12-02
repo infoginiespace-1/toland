@@ -64,7 +64,7 @@ export default function CartPage() {
         <div className="space-y-2">
           <h1 className="text-2xl font-black text-text">Your Denim Bag is Empty</h1>
           <p className="text-xs sm:text-sm text-muted max-w-sm mx-auto">
-            Discover our heavyweight ring-spun cotton denim styles crafted directly in Sheikhpura, Bihar.
+            Discover our heavyweight ring-spun cotton denim styles crafted directly in Nalanda, Bihar.
           </p>
         </div>
         <Link
@@ -125,7 +125,7 @@ export default function CartPage() {
           {items.map((item) => (
             <div
               key={item.variantId}
-              className="p-3.5 sm:p-5 rounded-2xl bg-surface-alt border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 shadow-2xs"
+              className="p-3.5 sm:p-5 rounded-2xl bg-surface-alt border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 shadow-subtle"
             >
               <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full sm:w-auto">
                 <div className="w-14 h-16 sm:w-16 sm:h-20 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0 overflow-hidden">
@@ -217,7 +217,7 @@ export default function CartPage() {
         {/* Right Col: Coupon & Order Summary */}
         <div className="space-y-6">
           {/* Coupon Box */}
-          <div className="p-6 rounded-2xl bg-surface-alt border border-border space-y-4 shadow-xs">
+          <div className="p-6 rounded-2xl bg-surface-alt border border-border space-y-4 shadow-sm">
             <div className="flex items-center gap-2">
               <Tag className="w-4 h-4 text-primary" />
               <h2 className="text-xs font-bold uppercase tracking-wider text-text">Apply Coupon</h2>

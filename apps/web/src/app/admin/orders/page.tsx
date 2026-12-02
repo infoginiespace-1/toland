@@ -1,12 +1,12 @@
 import React from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { ShoppingBag, Truck, CheckCircle2, Clock, Package } from 'lucide-react';
 import { OrdersTableClient } from '@/components/admin/orders-table-client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminOrdersPage() {
-  const supabase = createClient();
+  const supabase = createAdminClient();
 
   const { data: ordersData } = await supabase
     .from('orders')
@@ -33,7 +33,7 @@ export default async function AdminOrdersPage() {
   const pendingPacking = orders.filter((o) => o.status === 'confirmed').length;
   const inTransit = orders.filter((o) => o.status === 'shipped').length;
   const totalRevenue = orders
-    .filter((o) => o.status !== 'cancelled')
+    .filter((o) => o.status !== 'cancelled' && o.status !== 'returned')
     .reduce((acc, o) => acc + Number(o.total || 0), 0);
 
   return (
@@ -56,7 +56,7 @@ export default async function AdminOrdersPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Total Orders
           </span>
@@ -64,7 +64,7 @@ export default async function AdminOrdersPage() {
           <span className="text-3xs text-primary font-bold">Lifetime Bookings</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Pending Factory Pack
           </span>
@@ -72,7 +72,7 @@ export default async function AdminOrdersPage() {
           <span className="text-3xs text-muted">Ready for inspection</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             In Transit (Courier)
           </span>
@@ -80,7 +80,7 @@ export default async function AdminOrdersPage() {
           <span className="text-3xs text-muted">Out for delivery</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Total Gross Revenue
           </span>

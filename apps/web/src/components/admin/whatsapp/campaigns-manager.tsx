@@ -13,10 +13,13 @@ import {
   Search,
   AlertTriangle,
   Loader2,
-  X,
   FileSpreadsheet,
   Send,
+  Trash2,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ModalDialog } from '@/components/ui/modal-dialog';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface CampaignItem {
   id: string;
@@ -50,6 +53,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
   const [scheduleTime, setScheduleTime] = useState('');
   const [loading, setLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -137,9 +141,34 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
       }
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error updating campaign');
+      showAppToast(err?.message || 'Error updating campaign', 'error');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleDeleteCampaign = async (id: string, campaignName: string) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Campaign',
+      message: `Delete campaign "${campaignName}"? Any unsent queued messages for this campaign will also be removed.`,
+      confirmLabel: 'Delete Campaign',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(id);
+      const res = await fetch(`/api/admin/whatsapp/campaigns?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete campaign');
+      showAppToast(`Campaign "${campaignName}" deleted.`, 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error deleting campaign', 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -163,18 +192,31 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
             Bulk outreach engine for seasonal product drops, festive booking drives, and VIP customer retention.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="WhatsApp Broadcast Campaigns"
+            filePrefix="TOLAND-WA-Campaigns"
+            columns={[
+              { header: 'Campaign', key: 'name' },
+              { header: 'Template', key: 'template_key' },
+              { header: 'Audience', accessor: (c) => c.segment_filter?.audience || 'all' },
+              { header: 'Status', key: 'status' },
+              { header: 'Created', accessor: (c) => new Date(c.created_at).toLocaleDateString('en-IN') },
+            ]}
+            rows={filteredCampaigns}
+            summaryPairs={[{ label: 'Campaigns', value: filteredCampaigns.length }]}
+          />
           <button
             type="button"
             onClick={handleRecoverAbandonedCarts}
             disabled={cartRecoverLoading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-900 rounded-lg hover:bg-amber-500/20 text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-            title="Automatically send 5% discount recovery message to recent abandoned checkout customers"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F0F7F2] border border-[#CFE0D5] text-[#14532D] rounded-lg hover:bg-[#E3EFE7] text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
+            title="Send 5% discount recovery message to non-ordered recent leads"
           >
             {cartRecoverLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Send className="w-3.5 h-3.5 text-amber-700" />
+              <Send className="w-3.5 h-3.5 text-[#14532D]" />
             )}
             <span>Recover Abandoned Carts</span>
           </button>
@@ -202,7 +244,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
         </div>
       )}
 
-      <div className="bg-white p-3.5 rounded-xl border border-[#CFE0D5] shadow-xs">
+      <div className="bg-white p-3.5 rounded-xl border border-[#CFE0D5] shadow-sm">
         <div className="relative max-w-sm">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -226,9 +268,10 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
           const campStats = statsByCampaign[camp.id];
           const statusColors: Record<string, string> = {
             running: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-            scheduled: 'bg-blue-100 text-blue-800 border-blue-300',
+            scheduled: 'bg-[#F0F7F2] text-[#14532D] border-[#CFE0D5]',
             completed: 'bg-gray-100 text-gray-800 border-gray-300',
-            paused: 'bg-amber-100 text-amber-800 border-amber-300',
+            paused: 'bg-slate-100 text-slate-700 border-slate-300',
+            cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
           };
 
           const audienceLabel = camp.segment_filter?.audience === 'all'
@@ -248,7 +291,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-gray-900">{camp.name}</h3>
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border capitalize ${
                       statusColors[camp.status] || 'bg-gray-100 text-gray-700'
                     }`}
                   >
@@ -290,7 +333,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
                   <button
                     onClick={() => handleUpdateStatus(camp.id, 'paused')}
                     disabled={updatingId === camp.id}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition cursor-pointer"
                   >
                     <Pause className="w-3.5 h-3.5" />
                     Pause
@@ -301,7 +344,7 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
                   <button
                     onClick={() => handleUpdateStatus(camp.id, 'running')}
                     disabled={updatingId === camp.id}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold transition cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     Resume
@@ -312,12 +355,26 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
                   <button
                     onClick={() => handleUpdateStatus(camp.id, 'running')}
                     disabled={updatingId === camp.id}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#14532D] text-white hover:bg-[#14532D]/90 text-xs font-semibold transition shadow-xs"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#14532D] text-white hover:bg-[#14532D]/90 text-xs font-semibold transition shadow-sm cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     Broadcast Now
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteCampaign(camp.id, camp.name)}
+                  disabled={deletingId === camp.id}
+                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer disabled:opacity-40"
+                  title="Delete Campaign"
+                >
+                  {deletingId === camp.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                </button>
               </div>
             </div>
           );
@@ -325,106 +382,98 @@ export function CampaignsManager({ campaigns, templates, statsByCampaign = {} }:
       </div>
 
       {/* LAUNCH CAMPAIGN MODAL */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
-                  <Radio className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-gray-900">Launch Broadcast Campaign</h3>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {error && (
-              <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Campaign Title *</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Winter Selvedge Denim Launch 2026"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Target Audience</label>
-                <select
-                  value={targetAudience}
-                  onChange={(e) => setTargetAudience(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                >
-                  <option value="vip">VIP Denim Club Members</option>
-                  <option value="wholesale">Wholesale Distributors & Stockists</option>
-                  <option value="all">All Opted-in WhatsApp Customers</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Approved Message Template *</label>
-                <select
-                  value={templateKey}
-                  onChange={(e) => setTemplateKey(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                  required
-                >
-                  {templates.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.name} (#{t.key})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Schedule Broadcast Time (Leave blank for immediate dispatch)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={scheduleTime}
-                  onChange={(e) => setScheduleTime(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50"
-                >
-                  {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Confirm Campaign
-                </button>
-              </div>
-            </form>
+      <ModalDialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Radio className="w-4 h-4 text-[#14532D]" />
+            <span>Launch Broadcast Campaign</span>
+          </span>
+        }
+        subtitle="Select an approved template, audience segment, and optional dispatch schedule"
+        maxWidthClass="max-w-md"
+      >
+        {error && (
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
-        </div>
-      )}
+        )}
+
+        <form onSubmit={handleCreateSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Campaign Title *</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Winter Selvedge Denim Launch 2026"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Target Audience</label>
+            <select
+              value={targetAudience}
+              onChange={(e) => setTargetAudience(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            >
+              <option value="vip">VIP Denim Club Members</option>
+              <option value="wholesale">Wholesale Distributors & Stockists</option>
+              <option value="all">All Opted-in WhatsApp Customers</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Approved Message Template *</label>
+            <select
+              value={templateKey}
+              onChange={(e) => setTemplateKey(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+              required
+            >
+              {templates.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.name} (#{t.key})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Schedule Broadcast Time (Leave blank for immediate dispatch)
+            </label>
+            <input
+              type="datetime-local"
+              value={scheduleTime}
+              onChange={(e) => setScheduleTime(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              Confirm Campaign
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

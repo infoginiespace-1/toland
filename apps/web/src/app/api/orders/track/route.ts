@@ -16,7 +16,10 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = createAdminClient();
-    const isOrderNo = rawQuery.toUpperCase().startsWith('TLND') || rawQuery.includes('-');
+    const isOrderNo =
+      rawQuery.toUpperCase().startsWith('TLD') ||
+      rawQuery.toUpperCase().startsWith('TLND') ||
+      rawQuery.includes('-');
 
     if (isOrderNo) {
       // Direct Order No lookup
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Fetch recent orders matching this phone inside address_snapshot
+      // Query matching phone inside JSONB address_snapshot directly (with high scan safety limit)
       const { data: allOrders, error } = await supabase
         .from('orders')
         .select(`
@@ -87,15 +90,16 @@ export async function GET(request: NextRequest) {
             )
           )
         `)
+        .filter('address_snapshot->>phone', 'ilike', `%${cleanedPhone}%`)
         .order('created_at', { ascending: false })
-        .limit(10);
+        .limit(50);
 
       if (error) throw error;
 
-      // Filter in memory for phone matches
+      // Exact last-10-digit verification in memory
       const matchingOrders = (allOrders || []).filter((ord: any) => {
-        const phoneInAddress = String(ord.address_snapshot?.phone || '').replace(/\D/g, '');
-        return phoneInAddress.includes(cleanedPhone);
+        const phoneInAddress = String(ord.address_snapshot?.phone || '').replace(/\D/g, '').slice(-10);
+        return phoneInAddress === cleanedPhone;
       });
 
       if (matchingOrders.length === 0) {

@@ -4,16 +4,13 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DevicePairingCard } from '@/components/admin/whatsapp/device-pairing-card';
 import { LiveInboxClient } from '@/components/admin/whatsapp/live-inbox-client';
+import { WhatsAppSubNav } from '@/components/admin/whatsapp/whatsapp-subnav';
 import {
   MessageSquare,
   QrCode,
   PauseCircle,
   PlayCircle,
   ShieldCheck,
-  FileSpreadsheet,
-  Radio,
-  Bot,
-  Sliders,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +58,7 @@ export default async function AdminWhatsAppPage() {
     { data: templatesData },
     { data: crmCustomers },
     { data: crmLeads },
+    { data: recentOrders },
     { count: queuedCount },
     { count: sentTodayCount },
   ] = await Promise.all([
@@ -76,14 +74,19 @@ export default async function AdminWhatsAppPage() {
       .from('wa_messages')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(200),
+      .limit(400),
     supabase
       .from('wa_templates')
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: true }),
-    supabase.from('customers_crm').select('phone, name'),
+    supabase.from('customers_crm').select('phone, name, stage'),
     supabase.from('leads').select('phone, name'),
+    supabase
+      .from('orders')
+      .select('order_no, status, total, address_snapshot, created_at')
+      .order('created_at', { ascending: false })
+      .limit(250),
     supabase
       .from('wa_messages')
       .select('*', { count: 'exact', head: true })
@@ -109,15 +112,53 @@ export default async function AdminWhatsAppPage() {
   const recentMessages = (recentMessagesData || []) as any[];
   const templates = (templatesData || []) as any[];
 
-  // Build phone -> contact name lookup map
+  // Build phone -> contact name & CRM/Order context lookup maps
   const contactNames: Record<string, string> = {};
+  const contactContexts: Record<
+    string,
+    {
+      name?: string;
+      stage?: string;
+      latestOrder?: { order_no: string; status: string; total: number };
+    }
+  > = {};
+
   (crmLeads || []).forEach((l: any) => {
     const p10 = String(l.phone || '').replace(/\D/g, '').slice(-10);
-    if (p10 && l.name) contactNames[p10] = l.name;
+    if (p10.length === 10 && l.name) {
+      contactNames[p10] = l.name;
+      contactContexts[p10] = { ...(contactContexts[p10] || {}), name: l.name, stage: 'lead' };
+    }
   });
   (crmCustomers || []).forEach((c: any) => {
     const p10 = String(c.phone || '').replace(/\D/g, '').slice(-10);
-    if (p10 && c.name) contactNames[p10] = c.name;
+    if (p10.length === 10) {
+      if (c.name) contactNames[p10] = c.name;
+      contactContexts[p10] = {
+        ...(contactContexts[p10] || {}),
+        name: c.name || contactContexts[p10]?.name,
+        stage: c.stage || contactContexts[p10]?.stage,
+      };
+    }
+  });
+  (recentOrders || []).forEach((o: any) => {
+    const p10 = String(o.address_snapshot?.phone || '').replace(/\D/g, '').slice(-10);
+    if (p10.length === 10) {
+      if (!contactNames[p10] && o.address_snapshot?.name) {
+        contactNames[p10] = o.address_snapshot.name;
+      }
+      if (!contactContexts[p10]?.latestOrder) {
+        contactContexts[p10] = {
+          ...(contactContexts[p10] || {}),
+          name: contactContexts[p10]?.name || o.address_snapshot?.name,
+          latestOrder: {
+            order_no: o.order_no,
+            status: o.status,
+            total: Number(o.total || 0),
+          },
+        };
+      }
+    }
   });
 
   const isConnected = session?.status === 'connected';
@@ -166,49 +207,14 @@ export default async function AdminWhatsAppPage() {
       </div>
 
       {/* Sub-Navigation Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <Link
-          href="/admin/whatsapp"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#14532D] text-white font-semibold whitespace-nowrap"
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span>Live Inbox &amp; Bridge</span>
-        </Link>
-        <Link
-          href="/admin/whatsapp/auto-replies"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#CFE0D5] text-slate-700 hover:border-[#14532D] font-semibold whitespace-nowrap transition-colors"
-        >
-          <Bot className="w-3.5 h-3.5 text-[#14532D]" />
-          <span>Auto-Reply Bot</span>
-        </Link>
-        <Link
-          href="/admin/whatsapp/campaigns"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#CFE0D5] text-slate-700 hover:border-[#14532D] font-semibold whitespace-nowrap transition-colors"
-        >
-          <Radio className="w-3.5 h-3.5 text-[#14532D]" />
-          <span>Broadcast Campaigns</span>
-        </Link>
-        <Link
-          href="/admin/whatsapp/templates"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#CFE0D5] text-slate-700 hover:border-[#14532D] font-semibold whitespace-nowrap transition-colors"
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-[#14532D]" />
-          <span>Templates ({templates.length})</span>
-        </Link>
-        <Link
-          href="/admin/whatsapp/settings"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#CFE0D5] text-slate-700 hover:border-[#14532D] font-semibold whitespace-nowrap transition-colors"
-        >
-          <Sliders className="w-3.5 h-3.5 text-[#14532D]" />
-          <span>Anti-Ban Engine</span>
-        </Link>
-      </div>
+      <WhatsAppSubNav templatesCount={templates.length} />
 
       {/* Real-Time Two-Way Inbox */}
       <LiveInboxClient
         initialMessages={recentMessages}
         templates={templates}
         contactNames={contactNames}
+        contactContexts={contactContexts}
       />
 
       {/* Device Pairing, Anti-Ban Safeguards & Queue Limits Grid */}
@@ -216,7 +222,7 @@ export default async function AdminWhatsAppPage() {
         <DevicePairingCard initialSession={session} />
 
         {/* Anti-Ban Safeguards Card */}
-        <div className="bg-white border border-[#CFE0D5] rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4">
+        <div className="bg-white border border-[#CFE0D5] rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Anti-Ban Safeguards</h2>
@@ -261,7 +267,7 @@ export default async function AdminWhatsAppPage() {
         </div>
 
         {/* Realtime Queue & Volume Limits */}
-        <div className="bg-white border border-[#CFE0D5] rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4">
+        <div className="bg-white border border-[#CFE0D5] rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Queue &amp; Rate Limits</h2>

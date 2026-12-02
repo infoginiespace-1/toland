@@ -139,7 +139,7 @@ function ReturnsContent() {
             onClick={() => setActiveTab('request')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'request'
-                ? 'bg-primary text-white shadow-xs'
+                ? 'bg-primary text-white shadow-sm'
                 : 'bg-surface-alt border border-border text-muted hover:text-text'
             }`}
           >
@@ -149,7 +149,7 @@ function ReturnsContent() {
             onClick={() => setActiveTab('policy')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'policy'
-                ? 'bg-primary text-white shadow-xs'
+                ? 'bg-primary text-white shadow-sm'
                 : 'bg-surface-alt border border-border text-muted hover:text-text'
             }`}
           >
@@ -174,7 +174,7 @@ function ReturnsContent() {
                 Your {submitSuccess.actionLabel} Request is Confirmed!
               </h2>
               <p className="text-xs text-muted max-w-md mx-auto leading-relaxed">
-                Our Sheikhpura dispatch team has scheduled a reverse courier pickup. A WhatsApp confirmation with reverse pickup instructions has been dispatched to your phone.
+                Our Nalanda dispatch team has scheduled a reverse courier pickup. A WhatsApp confirmation with reverse pickup instructions has been dispatched to your phone.
               </p>
 
               <div className="p-4 rounded-2xl bg-surface-alt border border-border max-w-sm mx-auto text-left text-xs space-y-1.5">
@@ -189,7 +189,7 @@ function ReturnsContent() {
               <div className="pt-2 flex items-center justify-center gap-3">
                 <Link
                   href="/track-order"
-                  className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-xs transition-colors"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-sm transition-colors"
                 >
                   Track Live Orders
                 </Link>
@@ -230,7 +230,7 @@ function ReturnsContent() {
                 <button
                   type="submit"
                   disabled={searching}
-                  className="px-6 py-3 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary-hover shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+                  className="px-6 py-3 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary-hover shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                   <span>Find My Order</span>
@@ -273,7 +273,7 @@ function ReturnsContent() {
                     onClick={() => setActionType('exchange')}
                     className={`p-3.5 rounded-xl border text-left transition-all ${
                       actionType === 'exchange'
-                        ? 'border-primary bg-primary/5 text-primary font-bold shadow-xs'
+                        ? 'border-primary bg-primary/5 text-primary font-bold shadow-sm'
                         : 'border-border bg-surface-alt text-muted'
                     }`}
                   >
@@ -286,7 +286,7 @@ function ReturnsContent() {
                     onClick={() => setActionType('return')}
                     className={`p-3.5 rounded-xl border text-left transition-all ${
                       actionType === 'return'
-                        ? 'border-primary bg-primary/5 text-primary font-bold shadow-xs'
+                        ? 'border-primary bg-primary/5 text-primary font-bold shadow-sm'
                         : 'border-border bg-surface-alt text-muted'
                     }`}
                   >
@@ -346,7 +346,7 @@ function ReturnsContent() {
                         onClick={() => setReplacementSize(s)}
                         className={`py-2 rounded-xl text-xs font-bold font-mono border transition-all ${
                           replacementSize === s
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-muted hover:text-text'
                         }`}
                       >
@@ -416,7 +416,7 @@ function ReturnsContent() {
               </div>
               <h3 className="font-bold text-xs uppercase tracking-wider text-text">Raise in 7 Days</h3>
               <p className="text-2xs text-muted leading-relaxed">
-                Submit request on this portal or ping our Sheikhpura WhatsApp desk within 7 calendar days of package arrival.
+                Submit request on this portal or ping our Nalanda WhatsApp desk within 7 calendar days of package arrival.
               </p>
             </div>
             <div className="bg-white p-6 rounded-2xl border border-border shadow-card space-y-2">
@@ -434,7 +434,7 @@ function ReturnsContent() {
               </div>
               <h3 className="font-bold text-xs uppercase tracking-wider text-text">Replacement / Refund</h3>
               <p className="text-2xs text-muted leading-relaxed">
-                Replacement size dispatches immediately from Sheikhpura. Refunds credit directly to your UPI/Bank within 3–5 days.
+                Replacement size dispatches immediately from Nalanda. Refunds credit directly to your UPI/Bank within 3–5 days.
               </p>
             </div>
           </div>

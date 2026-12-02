@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { generateAccountingDocNo, postAccountingVoucher } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -142,6 +143,26 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      // Record advance deduction inside Karigar Advance Khata (best-effort)
+      if (advance > 0) {
+        try {
+          const entryNo = await generateAccountingDocNo(supabase, 'ADV', 'TLD-ADV');
+          await supabase.from('erp_karigar_advances').insert({
+            entry_no: entryNo,
+            karigar_id,
+            entry_date: week_end_date,
+            entry_type: 'wage_deduction',
+            amount: advance,
+            payment_mode: 'payroll_deduction',
+            wage_id: data.id,
+            notes: `Deducted in weekly wage (${week_start_date} to ${week_end_date})`,
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
+
       return NextResponse.json({ success: true, wage: data });
     }
 
@@ -196,7 +217,7 @@ export async function POST(request: NextRequest) {
       const digits = String(targetPhone).replace(/\D/g, '');
       const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
 
-      const slipText = `*TOLAND APPARELS - KARIGAR WAGE SLIP* 🧾\n\n` +
+      const slipText = `*TOLAND - KARIGAR WAGE SLIP* 🧾\n\n` +
         `Namaste *${wage.karigar?.name || 'Karigar'}* ji,\n` +
         `Aapka workshop hisaab tafseel:\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
@@ -209,7 +230,7 @@ export async function POST(request: NextRequest) {
         `✅ *NET PAYABLE: ₹${Number(wage.net_payable).toFixed(2)}*\n` +
         `📌 *Status:* ${String(wage.payment_status).toUpperCase()}\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
-        `Toland Denim Manufacturing Unit, Patna, Bihar. 🙏`;
+        `TOLAND, Nalanda, Bihar. 🙏`;
 
       const adminDb = createAdminClient();
       await (adminDb.from('wa_messages') as any).insert({
@@ -264,6 +285,24 @@ export async function PUT(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      if (payment_status === 'paid' && Number(data?.net_payable || 0) > 0) {
+        await postAccountingVoucher(supabase, {
+          voucher_type: 'payroll',
+          account_id: body.account_id || null,
+          party_type: 'karigar',
+          party_id: data.karigar_id,
+          party_name: data.karigar?.name || 'Karigar',
+          taxable_amount: Number(data.net_payable),
+          total_amount: Number(data.net_payable),
+          payment_mode: body.payment_mode || 'cash',
+          utr_ref: body.utr_ref || data.operation_code,
+          source_module: 'erp_payroll',
+          source_id: data.id,
+          notes: `Karigar wage payout (${data.week_start_date} to ${data.week_end_date})`,
+        });
+      }
+
       return NextResponse.json({ success: true, wage: data });
     }
 
@@ -318,7 +357,7 @@ export async function PUT(request: NextRequest) {
       const digits = String(targetPhone).replace(/\D/g, '');
       const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
 
-      const slipText = `*TOLAND APPARELS - KARIGAR WAGE SLIP* 🧾\n\n` +
+      const slipText = `*TOLAND - KARIGAR WAGE SLIP* 🧾\n\n` +
         `Namaste *${wage.karigar?.name || 'Karigar'}* ji,\n` +
         `Aapka workshop hisaab tafseel:\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
@@ -331,7 +370,7 @@ export async function PUT(request: NextRequest) {
         `✅ *NET PAYABLE: ₹${Number(wage.net_payable).toFixed(2)}*\n` +
         `📌 *Status:* ${String(wage.payment_status).toUpperCase()}\n` +
         `━━━━━━━━━━━━━━━━━━━━\n` +
-        `Toland Denim Manufacturing Unit, Patna, Bihar. 🙏`;
+        `TOLAND, Nalanda, Bihar. 🙏`;
 
       const adminDb = createAdminClient();
       await (adminDb.from('wa_messages') as any).insert({

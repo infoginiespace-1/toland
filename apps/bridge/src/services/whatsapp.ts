@@ -1,6 +1,9 @@
 import makeWASocket, {
+  BufferJSON,
+  CacheStore,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
   proto,
   WASocket,
   Browsers,
@@ -12,7 +15,43 @@ import { usePostgresAuthState } from '../db/auth-state';
 import { config } from '../config';
 import { WhatsAppProvider, SendResult } from '../providers/types';
 
-const logger = pino({ level: 'info' });
+const socketLogger = pino({ level: 'warn' });
+
+/**
+ * Bounded in-memory TTL store implementing Baileys CacheStore interface
+ * for msgRetryCounterCache and userDevicesCache without extra native deps.
+ */
+class MemoryCacheStore implements CacheStore {
+  private map = new Map<string, { value: unknown; expiresAt: number }>();
+
+  constructor(private readonly ttlMs: number, private readonly maxSize = 2000) {}
+
+  get<T>(key: string): T | undefined {
+    const entry = this.map.get(key);
+    if (!entry) return undefined;
+    if (Date.now() > entry.expiresAt) {
+      this.map.delete(key);
+      return undefined;
+    }
+    return entry.value as T;
+  }
+
+  set<T>(key: string, value: T): void {
+    if (this.map.size >= this.maxSize) {
+      const oldestKey = this.map.keys().next().value;
+      if (oldestKey) this.map.delete(oldestKey);
+    }
+    this.map.set(key, { value, expiresAt: Date.now() + this.ttlMs });
+  }
+
+  del(key: string): void {
+    this.map.delete(key);
+  }
+
+  flushAll(): void {
+    this.map.clear();
+  }
+}
 
 // Deep recursive unwrapper for modern WhatsApp messages (ephemeral, viewOnce, interactive buttons)
 export function extractMessageContent(rawMessage: proto.IMessage | null | undefined): string {
@@ -58,6 +97,8 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
   private reconnectAttempts = 0;
   private clearCredsFn: (() => Promise<void>) | null = null;
   private messageStore = new Map<string, proto.IMessage>();
+  private msgRetryCounterCache = new MemoryCacheStore(60 * 60 * 1000, 2000);
+  private userDevicesCache = new MemoryCacheStore(5 * 60 * 1000, 1000);
   private lastAutoReplyMap = new Map<string, number>();
 
   constructor() {}
@@ -178,14 +219,21 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
 
       this.sock = makeWASocket({
         version,
-        logger: pino({ level: 'silent' }),
+        logger: socketLogger as any,
         printQRInTerminal: false,
-        auth: state,
+        auth: {
+          creds: state.creds,
+          keys: makeCacheableSignalKeyStore(state.keys, socketLogger as any),
+        },
         browser: Browsers.ubuntu('Chrome'),
         syncFullHistory: false,
         connectTimeoutMs: 60000,
         keepAliveIntervalMs: 25000,
         defaultQueryTimeoutMs: 60000,
+        retryRequestDelayMs: 350,
+        maxMsgRetryCount: 5,
+        msgRetryCounterCache: this.msgRetryCounterCache,
+        userDevicesCache: this.userDevicesCache,
         markOnlineOnConnect: true,
         // Crucial: getMessage enables Baileys to re-encrypt and answer retry requests,
         // permanently solving "Waiting for this message. This may take a while."
@@ -204,15 +252,17 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
               );
               const row = res.rows[0];
               if (row) {
-                if (row.metadata?.raw_message) {
+                if (row.metadata?.raw_message && Object.keys(row.metadata.raw_message).length > 0) {
                   console.log(`[Baileys] Served retry message ${key.id} from DB raw_message proto`);
-                  return row.metadata.raw_message as proto.IMessage;
+                  return JSON.parse(
+                    JSON.stringify(row.metadata.raw_message),
+                    BufferJSON.reviver
+                  ) as proto.IMessage;
                 }
                 if (row.body) {
                   console.log(`[Baileys] Served retry message ${key.id} from DB fallback text`);
                   return {
-                    extendedTextMessage: { text: row.body },
-                    conversation: row.body,
+                    conversation: String(row.body),
                   } as proto.IMessage;
                 }
               }
@@ -323,7 +373,8 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const remoteJid = msg.key.remoteJid || '';
           if (remoteJid.includes('@g.us') || remoteJid.includes('broadcast') || remoteJid === 'status@broadcast') continue;
 
-          // Resolve actual phone from senderPn, participantPn, or remoteJidAlt if multi-device @lid JID is used
+          // Resolve actual phone for CRM/DB attribution, while keeping replyTarget on the inbound JID channel
+          // so Signal E2EE session (@lid or @s.whatsapp.net) stays consistent without session split.
           const keyAny = msg.key as any;
           const pnJid =
             keyAny.senderPn ||
@@ -333,7 +384,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const preferredJid = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
           const cleanDigits = preferredJid.replace(/[^0-9]/g, '');
           const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
-          const replyTarget = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
+          const replyTarget = remoteJid;
 
           // Extract text using deep recursive unwrapper (handles ephemeral, viewOnce, interactive buttons)
           const text = extractMessageContent(msg.message);
@@ -469,7 +520,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           } catch {}
 
           const defaultGreeting =
-            `Namaste {{name}}! Welcome to *TOLAND Denim Pvt. Ltd.* (Sheikhpura, Bihar).\n\n` +
+            `Namaste {{name}}! Welcome to *TOLAND Denim Pvt. Ltd.* (Nalanda, Bihar).\n\n` +
             `• Shop Factory-Direct Denim: https://toland-web.vercel.app/products\n` +
             `• Track Your Order: https://toland-web.vercel.app/track-order\n` +
             `• Bulk Wholesale Rates (50+ pcs): https://toland-web.vercel.app/b2b\n\n` +
@@ -478,6 +529,8 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const rawBody = rule.body || defaultGreeting;
           const resolvedBody = rawBody
             .replace(/\{\{\s*name\s*\}\}/gi, buyerName)
+            .replace(/\{\{\s*customer_name\s*\}\}/gi, buyerName)
+            .replace(/\{\{\s*1\s*\}\}/g, buyerName)
             .replace(/\{\{\s*phone\s*\}\}/gi, senderPhone);
 
           console.log(`[Baileys AutoReply] Rule matched (${rule.match_type}: "${rule.keyword}") for ${senderPhone}`);
@@ -498,6 +551,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
                 JSON.stringify({
                   auto_reply_rule: rule.keyword,
                   provider_message_id: sendRes.messageId || null,
+                  raw_message: sendRes.rawMessage || null,
                 }),
               ]
             );
@@ -575,10 +629,10 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
 
       if (geminiKey) {
         const systemPrompt = `
-You are the official WhatsApp AI Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Sheikhpura, Bihar, India.
+You are the official WhatsApp AI Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Nalanda, Bihar, India.
 
 Key Brand Facts:
-- We manufacture premium jeans in-house at our Sheikhpura factory.
+- We manufacture premium jeans in-house at our Nalanda factory.
 - Fits: Slim Fit, Regular Straight, Relaxed Comfort.
 - Washes: Raw Indigo, Mid-Blue Whiskered, Vintage Tint, Deep Black.
 - Pricing: Direct factory pricing ₹699 - ₹999 (MRP ₹1,499+).
@@ -602,7 +656,7 @@ Instructions:
 - Do not use markdown headers (###), just friendly emojis and bullet points.
 `;
 
-        const models = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+        const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
         for (const m of models) {
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiKey}`;
@@ -631,7 +685,7 @@ Instructions:
       if (!aiReplyText) {
         aiReplyText =
           `Namaste ${buyerName}! 🙏\n\n` +
-          `Welcome to *TOLAND Denim* (Sheikhpura Manufacturing Unit).\n\n` +
+          `Welcome to *TOLAND Denim* (Nalanda Manufacturing Unit).\n\n` +
           `• Shop Factory-Direct Jeans: https://toland-web.vercel.app/products\n` +
           `• Track Your Order: https://toland-web.vercel.app/track-order\n` +
           `• Bulk Wholesale Rates (50+ pcs): https://toland-web.vercel.app/b2b\n\n` +
@@ -655,6 +709,7 @@ Instructions:
               auto_reply_type: 'gemini_ai_fallback',
               inbound_message: text,
               provider_message_id: sendRes.messageId || null,
+              raw_message: sendRes.rawMessage || null,
             }),
           ]
         );
@@ -687,7 +742,8 @@ Instructions:
 
     try {
       const jid = this.formatJid(phone);
-      const res = await this.sock.sendMessage(jid, { text }, quoted ? { quoted } : undefined);
+      const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
+      const res = await this.sock.sendMessage(jid, { text }, safeQuoted);
 
       if (res?.key?.id && res.message) {
         this.messageStore.set(res.key.id, res.message);
@@ -697,16 +753,67 @@ Instructions:
         }
       }
 
+      const serializableRaw = res?.message
+        ? JSON.parse(JSON.stringify(res.message, BufferJSON.replacer))
+        : undefined;
+
       return {
         success: true,
         messageId: res?.key?.id ?? undefined,
-        rawMessage: res?.message ?? undefined,
+        rawMessage: serializableRaw,
       };
     } catch (err: any) {
       console.error(`[Baileys] Error sending message to ${phone}:`, err);
       return {
         success: false,
         error: err?.message || 'Unknown send error',
+      };
+    }
+  }
+
+  // Send PDF, XLSX, or CSV document attachment with optional caption
+  public async sendDocument(
+    phone: string,
+    documentBuffer: Buffer,
+    fileName: string,
+    mimetype: string,
+    caption?: string
+  ): Promise<SendResult> {
+    if (!this.sock) {
+      return { success: false, error: 'WhatsApp service not connected' };
+    }
+
+    try {
+      const jid = this.formatJid(phone);
+      const res = await this.sock.sendMessage(jid, {
+        document: documentBuffer,
+        fileName,
+        mimetype,
+        caption: caption || undefined,
+      });
+
+      if (res?.key?.id && res.message) {
+        this.messageStore.set(res.key.id, res.message);
+        if (this.messageStore.size > 1000) {
+          const firstKey = this.messageStore.keys().next().value;
+          if (firstKey) this.messageStore.delete(firstKey);
+        }
+      }
+
+      const serializableRaw = res?.message
+        ? JSON.parse(JSON.stringify(res.message, BufferJSON.replacer))
+        : undefined;
+
+      return {
+        success: true,
+        messageId: res?.key?.id ?? undefined,
+        rawMessage: serializableRaw,
+      };
+    } catch (err: any) {
+      console.error(`[Baileys] Error sending document ${fileName} to ${phone}:`, err);
+      return {
+        success: false,
+        error: err?.message || 'Unknown document send error',
       };
     }
   }

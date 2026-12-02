@@ -16,6 +16,7 @@ import {
   DollarSign,
   ChevronRight,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface Product {
   id: string;
@@ -189,31 +190,47 @@ export function CostingAnalytics({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Calculator className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Calculator className="w-7 h-7 text-[#14532D]" />
             Landed Cost-Per-Piece & Factory Output Analytics
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Analyze true unit economics, calculate cutting marker size ratios, and track factory stage throughput.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-[#14532D] dark:text-emerald-300">
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Landed Costing & Size Marker"
+            filePrefix="TOLAND-Costing-Marker"
+            columns={[
+              { header: 'Size', key: 'size' },
+              { header: 'Ratio', key: 'ratio' },
+              { header: 'Cut Qty (Pcs)', key: 'qty' },
+            ]}
+            rows={markerBreakdown.sizes}
+            summaryPairs={[
+              { label: 'Landed Cost / Pc', value: `₹${unitEconomics.totalLandedCost}` },
+              { label: 'Wholesale Margin', value: `${unitEconomics.wholesaleMarginPct}%` },
+              { label: 'Retail Margin', value: `${unitEconomics.retailMarginPct}%` },
+              { label: 'Fabric Needed (m)', value: markerBreakdown.fabricWithScrapMeters },
+            ]}
+          />
+          <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#14532D]">
             True Landed: ₹{unitEconomics.totalLandedCost} / pc
           </span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('costing')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'costing'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <PieChart className="w-4 h-4" />
@@ -224,8 +241,8 @@ export function CostingAnalytics({
           onClick={() => setActiveTab('marker')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'marker'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Scissors className="w-4 h-4" />
@@ -236,8 +253,8 @@ export function CostingAnalytics({
           onClick={() => setActiveTab('throughput')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'throughput'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <TrendingUp className="w-4 h-4" />
@@ -249,21 +266,21 @@ export function CostingAnalytics({
       {activeTab === 'costing' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Controls Column */}
-          <div className="lg:col-span-6 bg-white dark:bg-neutral-900 p-5 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+          <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+            <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider flex items-center gap-2">
               <Calculator className="w-4 h-4 text-emerald-600" />
               Direct Cost Component Parameters
             </h3>
 
             <div className="space-y-3.5 text-xs">
               {/* Fabric Cost */}
-              <div className="bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700 space-y-2">
-                <span className="font-semibold text-gray-900 dark:text-white uppercase block">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+                <span className="font-semibold text-gray-900 uppercase block">
                   1. Fabric Consumption & Scrap
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div>
-                    <label className="text-[10px] text-gray-500 uppercase block">Consumption (m)</label>
+                    <label className="text-[11px] text-gray-500 uppercase block">Consumption (m)</label>
                     <input
                       type="number"
                       step="0.05"
@@ -271,38 +288,38 @@ export function CostingAnalytics({
                       onChange={(e) =>
                         setCostParams({ ...costParams, fabricMeters: Number(e.target.value) })
                       }
-                      className="w-full px-2 py-1 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                      className="w-full px-2 py-1 rounded border border-gray-300 bg-white font-bold"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-gray-500 uppercase block">Rate / Meter (₹)</label>
+                    <label className="text-[11px] text-gray-500 uppercase block">Rate / Meter (₹)</label>
                     <input
                       type="number"
                       value={costParams.fabricRatePerMeter}
                       onChange={(e) =>
                         setCostParams({ ...costParams, fabricRatePerMeter: Number(e.target.value) })
                       }
-                      className="w-full px-2 py-1 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                      className="w-full px-2 py-1 rounded border border-gray-300 bg-white font-bold"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-gray-500 uppercase block">Scrap % (Ends)</label>
+                    <label className="text-[11px] text-gray-500 uppercase block">Scrap % (Ends)</label>
                     <input
                       type="number"
                       value={costParams.fabricScrapPct}
                       onChange={(e) =>
                         setCostParams({ ...costParams, fabricScrapPct: Number(e.target.value) })
                       }
-                      className="w-full px-2 py-1 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                      className="w-full px-2 py-1 rounded border border-gray-300 bg-white font-bold"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Trims & CMT */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
-                  <label className="text-[10px] text-gray-500 uppercase block font-semibold mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                  <label className="text-[11px] text-gray-500 uppercase block font-semibold mb-1">
                     2. Trims & Accessories (₹)
                   </label>
                   <input
@@ -311,13 +328,13 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, trimsAndAccessories: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                   />
-                  <p className="text-[10px] text-gray-400 mt-1">Buttons, zipper, rivets, labels</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Buttons, zipper, rivets, labels</p>
                 </div>
 
-                <div className="bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
-                  <label className="text-[10px] text-gray-500 uppercase block font-semibold mb-1">
+                <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                  <label className="text-[11px] text-gray-500 uppercase block font-semibold mb-1">
                     3. CMT Stitching Labor (₹)
                   </label>
                   <input
@@ -326,16 +343,16 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, cmtStitchingLabor: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                   />
-                  <p className="text-[10px] text-gray-400 mt-1">Karigar piece-rate operations</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Karigar piece-rate operations</p>
                 </div>
               </div>
 
               {/* Wash & Overhead */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
-                  <label className="text-[10px] text-gray-500 uppercase block font-semibold mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                  <label className="text-[11px] text-gray-500 uppercase block font-semibold mb-1">
                     4. Laundry / Denim Wash (₹)
                   </label>
                   <input
@@ -344,13 +361,13 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, washLaundryCost: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                   />
-                  <p className="text-[10px] text-gray-400 mt-1">Enzyme, stone wash & tint</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Enzyme, stone wash & tint</p>
                 </div>
 
-                <div className="bg-gray-50 dark:bg-neutral-800/40 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
-                  <label className="text-[10px] text-gray-500 uppercase block font-semibold mb-1">
+                <div className="bg-gray-50 p-3 rounded-xl border border-gray-200">
+                  <label className="text-[11px] text-gray-500 uppercase block font-semibold mb-1">
                     5. Finishing & Packing (₹)
                   </label>
                   <input
@@ -359,16 +376,16 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, finishingAndPacking: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold"
+                    className="w-full px-2.5 py-1.5 rounded border border-gray-300 bg-white font-bold"
                   />
-                  <p className="text-[10px] text-gray-400 mt-1">Trimming, iron, polybag, overhead</p>
+                  <p className="text-[11px] text-gray-400 mt-1">Trimming, iron, polybag, overhead</p>
                 </div>
               </div>
 
               {/* Selling Prices Target */}
-              <div className="grid grid-cols-2 gap-3 bg-emerald-50 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50 p-3 rounded-xl border border-emerald-200">
                 <div>
-                  <label className="text-[10px] text-emerald-800 dark:text-emerald-300 uppercase block font-semibold mb-1">
+                  <label className="text-[11px] text-emerald-800 uppercase block font-semibold mb-1">
                     B2B Wholesale Price (₹)
                   </label>
                   <input
@@ -377,11 +394,11 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, wholesaleSellPrice: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-neutral-800 font-bold text-emerald-800 dark:text-emerald-300"
+                    className="w-full px-2.5 py-1.5 rounded border border-emerald-300 bg-white font-bold text-emerald-800"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-emerald-800 dark:text-emerald-300 uppercase block font-semibold mb-1">
+                  <label className="text-[11px] text-emerald-800 uppercase block font-semibold mb-1">
                     D2C Retail MRP (₹)
                   </label>
                   <input
@@ -390,7 +407,7 @@ export function CostingAnalytics({
                     onChange={(e) =>
                       setCostParams({ ...costParams, retailSellPrice: Number(e.target.value) })
                     }
-                    className="w-full px-2.5 py-1.5 rounded border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-neutral-800 font-bold text-emerald-800 dark:text-emerald-300"
+                    className="w-full px-2.5 py-1.5 rounded border border-emerald-300 bg-white font-bold text-emerald-800"
                   />
                 </div>
               </div>
@@ -399,14 +416,14 @@ export function CostingAnalytics({
 
           {/* Results Summary Column */}
           <div className="lg:col-span-6 space-y-4">
-            <div className="bg-white dark:bg-neutral-900 p-5 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm space-y-4">
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white uppercase tracking-wider">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
                 True Cost Breakdown Per Garment
               </h3>
 
               {/* Cost Component Bar */}
               <div className="space-y-2">
-                <div className="h-6 w-full rounded-lg overflow-hidden flex text-[10px] font-bold text-white text-center">
+                <div className="h-6 w-full rounded-lg overflow-hidden flex text-[11px] font-bold text-white text-center">
                   <div
                     style={{ width: `${unitEconomics.fabricSharePct}%` }}
                     className="bg-blue-600 flex items-center justify-center truncate"
@@ -470,7 +487,7 @@ export function CostingAnalytics({
                     <span className="text-gray-500">Pack/OH:</span>
                     <strong>₹{costParams.finishingAndPacking}</strong>
                   </div>
-                  <div className="flex items-center gap-1.5 font-bold text-[#14532D] dark:text-emerald-400">
+                  <div className="flex items-center gap-1.5 font-bold text-[#14532D]">
                     <span>Landed:</span>
                     <span>₹{unitEconomics.totalLandedCost}</span>
                   </div>
@@ -480,14 +497,14 @@ export function CostingAnalytics({
               {/* Profitability Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 {/* Wholesale Tier */}
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 tracking-wider">
+                <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-200 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-emerald-700 tracking-wider">
                     B2B Wholesale Profitability
                   </span>
-                  <p className="text-2xl font-bold text-emerald-900 dark:text-emerald-200">
+                  <p className="text-2xl font-bold text-emerald-900">
                     {unitEconomics.wholesaleMarginPct}% <span className="text-xs font-normal">Margin</span>
                   </p>
-                  <div className="flex justify-between text-xs text-emerald-800 dark:text-emerald-300 pt-1">
+                  <div className="flex justify-between text-xs text-emerald-800 pt-1">
                     <span>Profit / Piece:</span>
                     <strong>+₹{unitEconomics.wholesaleProfit}</strong>
                   </div>
@@ -498,14 +515,14 @@ export function CostingAnalytics({
                 </div>
 
                 {/* Retail D2C Tier */}
-                <div className="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-xl border border-blue-200 dark:border-blue-800 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-400 tracking-wider">
+                <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-blue-700 tracking-wider">
                     D2C Retail Profitability
                   </span>
-                  <p className="text-2xl font-bold text-blue-900 dark:text-blue-200">
+                  <p className="text-2xl font-bold text-blue-900">
                     {unitEconomics.retailMarginPct}% <span className="text-xs font-normal">Margin</span>
                   </p>
-                  <div className="flex justify-between text-xs text-blue-800 dark:text-blue-300 pt-1">
+                  <div className="flex justify-between text-xs text-blue-800 pt-1">
                     <span>Profit / Piece:</span>
                     <strong>+₹{unitEconomics.retailProfit}</strong>
                   </div>
@@ -523,15 +540,15 @@ export function CostingAnalytics({
       {/* Tab 2: Cutting Marker & Size Ratio Calculator */}
       {activeTab === 'marker' && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-neutral-900 p-5 rounded-xl border border-gray-200 dark:border-neutral-800 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+            <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider flex items-center gap-2">
               <Scissors className="w-4 h-4 text-emerald-600" />
               Size Ratio & Cutting Marker Planner
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Planned Production Run Quantity (Pieces)
                 </label>
                 <input
@@ -540,17 +557,17 @@ export function CostingAnalytics({
                   step="50"
                   value={markerOrderQty}
                   onChange={(e) => setMarkerOrderQty(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold text-sm"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Marker Size Ratio (Standard Indian Denim Ratio)
                 </label>
                 <div className="grid grid-cols-6 gap-2 text-center text-xs">
                   {Object.entries(sizeRatios).map(([key, val]) => (
-                    <div key={key} className="bg-gray-50 dark:bg-neutral-800/50 p-2 rounded-lg border border-gray-200 dark:border-neutral-700">
+                    <div key={key} className="bg-gray-50 p-2 rounded-lg border border-gray-200">
                       <span className="font-bold text-gray-500 uppercase block">Size {key.replace('r', '')}</span>
                       <input
                         type="number"
@@ -559,7 +576,7 @@ export function CostingAnalytics({
                         onChange={(e) =>
                           setSizeRatios({ ...sizeRatios, [key]: Number(e.target.value) })
                         }
-                        className="w-full text-center mt-1 py-1 font-bold border rounded bg-white dark:bg-neutral-900"
+                        className="w-full text-center mt-1 py-1 font-bold border rounded bg-white"
                       />
                     </div>
                   ))}
@@ -568,10 +585,10 @@ export function CostingAnalytics({
             </div>
 
             {/* Marker Results */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-gray-200 dark:border-neutral-800">
-              <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-xl border border-gray-200 dark:border-neutral-700 text-xs">
-                <span className="text-gray-400 block text-[10px] uppercase font-semibold">Lay Plies Needed:</span>
-                <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-gray-200">
+              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs">
+                <span className="text-gray-400 block text-[11px] uppercase font-semibold">Lay Plies Needed:</span>
+                <p className="text-xl font-bold text-gray-900 mt-1">
                   {markerBreakdown.pliesNeeded} Plies
                 </p>
                 <p className="text-[11px] text-gray-500 mt-0.5">
@@ -579,8 +596,8 @@ export function CostingAnalytics({
                 </p>
               </div>
 
-              <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-xl border border-gray-200 dark:border-neutral-700 text-xs">
-                <span className="text-gray-400 block text-[10px] uppercase font-semibold">Total Cut Yield:</span>
+              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs">
+                <span className="text-gray-400 block text-[11px] uppercase font-semibold">Total Cut Yield:</span>
                 <p className="text-xl font-bold text-emerald-600 mt-1">
                   {markerBreakdown.totalActualCut} Garments
                 </p>
@@ -589,8 +606,8 @@ export function CostingAnalytics({
                 </p>
               </div>
 
-              <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-xl border border-gray-200 dark:border-neutral-700 text-xs">
-                <span className="text-gray-400 block text-[10px] uppercase font-semibold">Total Fabric Required:</span>
+              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs">
+                <span className="text-gray-400 block text-[11px] uppercase font-semibold">Total Fabric Required:</span>
                 <p className="text-xl font-bold text-blue-600 mt-1">
                   {markerBreakdown.fabricWithScrapMeters.toLocaleString()} m
                 </p>
@@ -601,9 +618,9 @@ export function CostingAnalytics({
             </div>
 
             {/* Size Breakdown Table */}
-            <div className="rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden text-xs">
+            <div className="rounded-xl border border-gray-200 overflow-hidden text-xs">
               <table className="w-full text-left">
-                <thead className="bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-400 font-semibold uppercase">
+                <thead className="bg-gray-100 text-gray-600 font-semibold uppercase">
                   <tr>
                     <th className="p-2.5">Waist Size</th>
                     <th className="p-2.5 text-center">Marker Ratio</th>
@@ -611,12 +628,12 @@ export function CostingAnalytics({
                     <th className="p-2.5 text-right">% of Run</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+                <tbody className="divide-y divide-gray-200">
                   {markerBreakdown.sizes.map((s) => (
-                    <tr key={s.size} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="p-2.5 font-bold text-gray-900 dark:text-white">Size {s.size}"</td>
+                    <tr key={s.size} className="hover:bg-gray-50/50">
+                      <td className="p-2.5 font-bold text-gray-900">Size {s.size}"</td>
                       <td className="p-2.5 text-center font-mono">{s.ratio}</td>
-                      <td className="p-2.5 text-right font-bold text-[#14532D] dark:text-emerald-400">
+                      <td className="p-2.5 text-right font-bold text-[#14532D]">
                         {s.qty} pcs
                       </td>
                       <td className="p-2.5 text-right text-gray-500">
@@ -638,25 +655,25 @@ export function CostingAnalytics({
       {activeTab === 'throughput' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+            <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
               <span className="text-xs font-semibold text-gray-400 uppercase block">1. Cutting Stage</span>
-              <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">100% Spreads</p>
+              <p className="text-xl font-bold text-gray-900 mt-1">100% Spreads</p>
               <p className="text-xs text-gray-500 mt-1">Markers cut & bundles numbered</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+            <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
               <span className="text-xs font-semibold text-gray-400 uppercase block">2. Stitching Line</span>
               <p className="text-xl font-bold text-blue-600 mt-1">Karigar Assembly</p>
               <p className="text-xs text-gray-500 mt-1">Inseam, waistband & bartacks</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+            <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
               <span className="text-xs font-semibold text-gray-400 uppercase block">3. Denim Laundry</span>
               <p className="text-xl font-bold text-purple-600 mt-1">Wet Wash QC</p>
               <p className="text-xs text-gray-500 mt-1">Enzyme wash & shade check</p>
             </div>
 
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+            <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
               <span className="text-xs font-semibold text-gray-400 uppercase block">4. Final Bins</span>
               <p className="text-xl font-bold text-emerald-600 mt-1">Carton Packed</p>
               <p className="text-xs text-gray-500 mt-1">B2B wholesale ready</p>

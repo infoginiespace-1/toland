@@ -22,11 +22,11 @@ interface DevicePairingCardProps {
 export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
   const [session, setSession] = useState(initialSession);
   const [activeTab, setActiveTab] = useState<'qr' | 'code'>('qr');
-  const [phone, setPhone] = useState('8797186001');
+  const [phone, setPhone] = useState('');
   const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [loadingCode, setLoadingCode] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
-  const [testPhone, setTestPhone] = useState('8797186001');
+  const [testPhone, setTestPhone] = useState('');
   const [testSending, setTestSending] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -162,7 +162,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: testPhone,
-          message: `Hello! This is a test message from TOLAND Denim Sheikhpura bridge. Connected successfully at ${new Date().toLocaleTimeString()}.`,
+          message: `Hello! This is a test message from TOLAND Denim Nalanda bridge. Connected successfully at ${new Date().toLocaleTimeString()}.`,
         }),
       });
 
@@ -289,7 +289,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
                 onClick={() => setActiveTab('qr')}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
                   activeTab === 'qr'
-                    ? 'bg-primary text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'text-muted hover:text-text'
                 }`}
               >
@@ -301,7 +301,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
                 onClick={() => setActiveTab('code')}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
                   activeTab === 'code'
-                    ? 'bg-primary text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'text-muted hover:text-text'
                 }`}
               >
@@ -379,7 +379,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
                     <label className="block text-xs font-semibold text-text mb-1">
                       Business Phone Number
                     </label>
-                    <div className="relative rounded-lg shadow-2xs">
+                    <div className="relative rounded-lg shadow-subtle">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted font-mono text-xs">
                         +91
                       </div>
@@ -387,7 +387,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
                         type="tel"
                         value={phone.replace(/^\+?91/, '')}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="8797186001"
+                        placeholder="98XXXXXXXX"
                         required
                         className="w-full pl-12 pr-3 py-2 rounded-lg border border-border bg-surface text-xs font-mono font-semibold text-text focus:outline-none focus:ring-1 focus:ring-primary"
                       />

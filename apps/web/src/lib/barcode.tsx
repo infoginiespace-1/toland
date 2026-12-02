@@ -5,7 +5,7 @@
  */
 
 // Code 128 pattern dictionary for values 0..106
-// Each entry represents the width of alternating bars and spaces (total 6 digits, e.g. "212222" = 2 bar, 1 space, 2 bar, 2 space, 2 bar, 2 space)
+// Each entry represents the width of alternating bars and spaces (total 6 digits, e.g."212222" = 2 bar, 1 space, 2 bar, 2 space, 2 bar, 2 space)
 const CODE128_PATTERNS: string[] = [
   '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213', // 0-9
   '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132', // 10-19
@@ -142,7 +142,7 @@ export function BarcodeSvg({
         ))}
       </svg>
       {showText && (
-        <span className="font-mono text-[10px] tracking-[0.2em] font-extrabold text-black mt-0.5">
+        <span className="font-mono text-[11px] tracking-[0.2em] font-extrabold text-black mt-0.5">
           {cleanVal}
         </span>
       )}

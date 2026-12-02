@@ -37,6 +37,19 @@ export async function POST(request: NextRequest) {
       (optouts || []).map((o: any) => String(o.phone || '').replace(/\D/g, '').slice(-10))
     );
 
+    // Exclude customers who already placed a non-cancelled order in the last 48 hours
+    const { data: recentOrders } = await (adminDb
+      .from('orders')
+      .select('address_snapshot, status')
+      .gte('created_at', twoDaysAgo)
+      .neq('status', 'cancelled')) as any;
+
+    const orderedPhoneSet = new Set(
+      (recentOrders || [])
+        .map((o: any) => String(o.address_snapshot?.phone || '').replace(/\D/g, '').slice(-10))
+        .filter((p: string) => p.length === 10)
+    );
+
     // Also check if we already sent an abandoned cart reminder in the last 24 hours
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: alreadySent } = await adminDb
@@ -58,6 +71,7 @@ export async function POST(request: NextRequest) {
         !cleanPhone ||
         cleanPhone.length < 10 ||
         optoutSet.has(cleanPhone) ||
+        orderedPhoneSet.has(cleanPhone) ||
         sentSet.has(cleanPhone)
       ) {
         continue;
@@ -68,7 +82,7 @@ export async function POST(request: NextRequest) {
 
       const recoveryMessage =
         `Namaste ${customerName}! 🙏\n\n` +
-        `Aapki shopping bag me *TOLAND Authentic Sheikhpura Factory Denim* wait kar rahi hai! 👖✨\n\n` +
+        `Aapki shopping bag me *TOLAND Authentic Nalanda Factory Denim* wait kar rahi hai! 👖✨\n\n` +
         `Direct factory rate par dispatch ke liye humne aapki bag par ek exclusive 5% voucher activate kiya hai:\n` +
         `🎟️ Coupon: *TOLAND5* (Flat 5% Extra OFF)\n\n` +
         `👉 *Complete Your Order Now:*\nhttps://toland-web.vercel.app/cart?coupon=TOLAND5\n\n` +

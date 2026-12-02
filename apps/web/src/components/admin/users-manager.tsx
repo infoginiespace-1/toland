@@ -30,6 +30,7 @@ import {
   getRoleDefaultPermissions,
   hasCustomPermissionOverride,
 } from '@/lib/rbac';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 export interface AdminUserItem {
   id: string;
@@ -97,11 +98,11 @@ function GroupedPermissionsSelector({
           <span className="text-xs font-bold text-slate-900">
             Admin Panel Modules &amp; Tab Access
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700">
+          <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-mono font-bold text-slate-700">
             {selectedPermissions.length} tabs ticked
           </span>
           {isCustom && (
-            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700">
+            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700">
               Customized
             </span>
           )}
@@ -145,43 +146,51 @@ function GroupedPermissionsSelector({
                       <div className="text-xs font-extrabold text-slate-900">
                         {group.label}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[11px] text-slate-500">
                         {group.description}
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
+                  <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
                     {checkedCount}/{groupKeys.length}
                   </span>
                 </label>
 
                 <div className="space-y-1.5">
-                  {group.items.map((item) => {
+                  {group.items.map((item, idx) => {
                     const checked = selectedSet.has(item.key);
+                    const prevSub = idx > 0 ? group.items[idx - 1].subGroup : undefined;
+                    const showSubHeader = item.subGroup && item.subGroup !== prevSub;
                     return (
-                      <label
-                        key={item.key}
-                        className={`flex items-start gap-2.5 p-2 rounded-xl border transition-colors cursor-pointer select-none ${
-                          checked
-                            ? 'bg-white border-primary/30 shadow-2xs'
-                            : 'bg-transparent border-transparent hover:bg-white/70'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSingle(item.key)}
-                          className="w-4 h-4 mt-0.5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-800 leading-tight">
-                            {item.label}
+                      <React.Fragment key={item.key}>
+                        {showSubHeader && (
+                          <div className="pt-2 pb-0.5 px-1 text-[11px] font-extrabold uppercase tracking-wider text-primary/80 border-t border-slate-200/80 mt-1.5">
+                            {item.subGroup}
                           </div>
-                          <div className="text-[10px] text-slate-500 leading-snug mt-0.5">
-                            {item.description}
+                        )}
+                        <label
+                          className={`flex items-start gap-2.5 p-2 rounded-xl border transition-colors cursor-pointer select-none ${
+                            checked
+                              ? 'bg-white border-primary/30 shadow-subtle'
+                              : 'bg-transparent border-transparent hover:bg-white/70'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSingle(item.key)}
+                            className="w-4 h-4 mt-0.5 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-800 leading-tight">
+                              {item.label}
+                            </div>
+                            <div className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                              {item.description}
+                            </div>
                           </div>
-                        </div>
-                      </label>
+                        </label>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -446,10 +455,28 @@ export function UsersManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Users & Staff Directory"
+            filePrefix="TOLAND-Users"
+            columns={[
+              { header: 'Name', key: 'name' },
+              { header: 'Role', key: 'role' },
+              { header: 'Phone', key: 'phone' },
+              { header: 'Email', key: 'email' },
+              { header: 'Orders', key: 'ordersCount' },
+              { header: 'Total Spent (INR)', key: 'totalSpent' },
+              { header: 'Permissions Count', accessor: (u) => u.permissions.length },
+            ]}
+            rows={users}
+            summaryPairs={[
+              { label: 'Total Users', value: stats.total },
+              { label: 'Team Staff', value: stats.teamCount },
+            ]}
+          />
           <button
             type="button"
             onClick={() => setShowRoleGuide(!showRoleGuide)}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-subtle cursor-pointer"
           >
             <Info className="w-4 h-4 text-primary" />
             <span>{showRoleGuide ? 'Hide Role Matrix' : 'Role Permissions Guide'}</span>
@@ -499,7 +526,7 @@ export function UsersManager({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Total Registered Users
           </span>
@@ -507,7 +534,7 @@ export function UsersManager({
             {stats.total}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Team &amp; Admin Roles
           </span>
@@ -515,7 +542,7 @@ export function UsersManager({
             {stats.teamCount}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Verified Customers
           </span>
@@ -523,7 +550,7 @@ export function UsersManager({
             {stats.verifiedCustomers}
           </div>
         </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Pending OTP Verification
           </span>
@@ -535,7 +562,7 @@ export function UsersManager({
 
       {/* Role Matrix Guide */}
       {showRoleGuide && (
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
+        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Shield className="w-4 h-4 text-primary" />
@@ -555,11 +582,11 @@ export function UsersManager({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${meta.badgeClass}`}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase ${meta.badgeClass}`}
                     >
                       {meta.label}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-500">
+                    <span className="text-[11px] font-mono text-slate-500">
                       {meta.modules.length} tabs
                     </span>
                   </div>
@@ -574,7 +601,7 @@ export function UsersManager({
       )}
 
       {/* Search & Role Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-subtle">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -619,7 +646,7 @@ export function UsersManager({
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-subtle overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -659,14 +686,14 @@ export function UsersManager({
                               {u.isProtected && (
                                 <span
                                   title="Sole Protected Super Admin"
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-bold uppercase"
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold uppercase"
                                 >
                                   <Lock className="w-2.5 h-2.5" />
                                   Super Admin
                                 </span>
                               )}
                               {u.isSelf && !u.isProtected && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold uppercase">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold uppercase">
                                   You
                                 </span>
                               )}
@@ -693,7 +720,7 @@ export function UsersManager({
                         <div className="flex flex-wrap gap-1">
                           {u.email && (
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
                                 u.emailConfirmed
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -703,7 +730,7 @@ export function UsersManager({
                             </span>
                           )}
                           {u.phoneConfirmed && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
                               WhatsApp Verified
                             </span>
                           )}
@@ -753,7 +780,7 @@ export function UsersManager({
                           )}
 
                           {u.isProtected && (
-                            <span className="text-[10px] text-slate-500 font-semibold">
+                            <span className="text-[11px] text-slate-500 font-semibold">
                               All 26 tabs (Locked)
                             </span>
                           )}
@@ -785,7 +812,7 @@ export function UsersManager({
                           })}
                         </div>
                         {u.lastSignInAt && (
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[11px] text-slate-400">
                             Last:{' '}
                             {new Date(u.lastSignInAt).toLocaleDateString('en-IN', {
                               day: 'numeric',
@@ -823,7 +850,7 @@ export function UsersManager({
 
       {/* Pre-Authorized Allowlist Summary */}
       {allowlist.length > 0 && (
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
+        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Team Role &amp; Permission Allowlist ({allowlist.length})
           </h2>
@@ -837,7 +864,7 @@ export function UsersManager({
                   {entry.email || entry.phone}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
                     ROLE_META[entry.role]?.badgeClass ||
                     'bg-slate-100 text-slate-700 border-slate-200'
                   }`}
@@ -845,7 +872,7 @@ export function UsersManager({
                   {ROLE_META[entry.role]?.shortLabel || entry.role}
                 </span>
                 {Array.isArray(entry.permissions) && (
-                  <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="text-[11px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full font-bold">
                     {entry.permissions.length} custom tabs
                   </span>
                 )}
@@ -942,7 +969,7 @@ export function UsersManager({
       {/* Delete User Confirmation Modal */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
                 <Trash2 className="w-5 h-5" />
@@ -1081,7 +1108,7 @@ export function UsersManager({
                     type="text"
                     value={inviteNotes}
                     onChange={(e) => setInviteNotes(e.target.value)}
-                    placeholder="e.g. Sheikhpura Factory Supervisor"
+                    placeholder="e.g. Nalanda Factory Supervisor"
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   />
                 </div>

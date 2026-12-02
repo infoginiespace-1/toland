@@ -30,7 +30,7 @@ const DEFAULT_SLIDES: BannerSlide[] = [
   },
   {
     id: 'default-2',
-    title: 'Sheikhpura In-House Stonewashing',
+    title: 'Nalanda In-House Stonewashing',
     subtitle: 'Authentic vintage fades crafted using natural pumice stones',
     image_path: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=1600&q=85',
     link: '/products',
@@ -124,9 +124,9 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
             {/* Dark Gradient Overlay for Readability */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10 flex flex-col justify-end p-4 sm:p-8 text-white">
               {/* Badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-mono text-[9px] sm:text-xs font-semibold uppercase tracking-wider w-fit mb-2 sm:mb-3 border border-white/25">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-wider w-fit mb-2 sm:mb-3 border border-white/25">
                 <Sparkles className="w-3 h-3 text-emerald-400" />
-                <span>Sheikhpura 811101 · Direct Mill</span>
+                <span>Nalanda 803101 · Direct Mill</span>
               </div>
 
               {/* Title & Subtitle */}

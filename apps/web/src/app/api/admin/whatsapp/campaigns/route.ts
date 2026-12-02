@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { resolveWhatsAppTemplateVars } from '@/lib/whatsapp-templates';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,14 +71,15 @@ async function enqueueCampaignRecipients(
     if (digits10.length < 10 || optoutSet.has(digits10) || seen.has(digits10)) continue;
     seen.add(digits10);
 
-    const personalizedBody = String(template.body).replace(
-      /\{\{\s*name\s*\}\}/gi,
-      r.name || 'Valued Customer'
-    );
+    const formattedPhone = `91${digits10}`;
+    const personalizedBody = resolveWhatsAppTemplateVars(String(template.body), {
+      name: r.name || 'Valued Customer',
+      phone: formattedPhone,
+    });
 
     rowsToInsert.push({
       direction: 'outbound',
-      phone: `91${digits10}`,
+      phone: formattedPhone,
       body: personalizedBody,
       priority: 3,
       template_key: campaign.template_key,
@@ -101,7 +102,6 @@ export async function GET() {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const adminDb = createAdminClient();
     const { data: campaigns, error } = await adminDb
@@ -124,7 +124,6 @@ export async function POST(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const body = await request.json();
     const { name, template_key, segment_filter = {}, scheduled_at } = body;
@@ -168,13 +167,17 @@ export async function PUT(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const body = await request.json();
     const { id, status } = body;
 
     if (!id || !status) {
       return NextResponse.json({ error: 'Campaign ID and status are required' }, { status: 400 });
+    }
+
+    const allowedStatuses = ['draft', 'scheduled', 'running', 'paused', 'completed', 'cancelled'];
+    if (!allowedStatuses.includes(status)) {
+      return NextResponse.json({ error: 'Invalid campaign status' }, { status: 400 });
     }
 
     const adminDb = createAdminClient();
@@ -189,11 +192,46 @@ export async function PUT(request: NextRequest) {
     let queuedCount = 0;
     if (status === 'running') {
       queuedCount = await enqueueCampaignRecipients(adminDb, updated);
+    } else if (status === 'cancelled') {
+      await (adminDb.from('wa_messages') as any)
+        .delete()
+        .eq('status', 'queued')
+        .contains('metadata', { campaign_id: id });
     }
 
     return NextResponse.json({ success: true, campaign: updated, queuedCount });
   } catch (err: any) {
     console.error('[Admin WhatsApp Campaigns PUT Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('wa_campaigns');
+    if (!auth.allowed) {
+      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) {
+      return NextResponse.json({ error: 'Campaign ID is required' }, { status: 400 });
+    }
+
+    const adminDb = createAdminClient();
+    // Clean up any unsent queued messages belonging to this campaign
+    await (adminDb.from('wa_messages') as any)
+      .delete()
+      .eq('status', 'queued')
+      .contains('metadata', { campaign_id: id });
+
+    const { error } = await (adminDb.from('wa_campaigns') as any).delete().eq('id', id);
+    if (error) throw error;
+
+    return NextResponse.json({ success: true, message: 'Campaign deleted successfully' });
+  } catch (err: any) {
+    console.error('[Admin WhatsApp Campaigns DELETE Error]:', err);
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }

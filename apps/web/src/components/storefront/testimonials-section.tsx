@@ -33,7 +33,7 @@ const DEFAULT_REVIEWS: CustomerReview[] = [
     customer_name: 'Mohd. Imran',
     rating: 5,
     title: 'Mid-blue wash looks super classy',
-    comment: 'Stonewash finishing is subtle and elegant. Double needle chainstitch is very strong. Fast express delivery from Sheikhpura to Patna in 24 hours. Highly recommended!',
+    comment: 'Stonewash finishing is subtle and elegant. Double needle chainstitch is very strong. Fast express delivery from Nalanda to Patna in 24 hours. Highly recommended!',
     is_verified_buyer: true,
   },
   {
@@ -71,7 +71,7 @@ export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) 
               Customer Ratings &amp; Verified Reviews
             </h2>
             <p className="text-xs sm:text-sm text-muted leading-relaxed">
-              Genuine experiences from retail buyers and boutique owners who wear and trust TOLAND Sheikhpura denim.
+              Genuine experiences from retail buyers and boutique owners who wear and trust TOLAND Nalanda denim.
             </p>
           </div>
 
@@ -135,11 +135,11 @@ export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) 
               <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-text">{rev.customer_name}</div>
-                  <div className="text-[10px] text-muted">Bihar / India</div>
+                  <div className="text-[11px] text-muted">Bihar / India</div>
                 </div>
 
                 {rev.is_verified_buyer !== false && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                     <span>Verified</span>
                   </span>

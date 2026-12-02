@@ -69,7 +69,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await (supabase.from('wa_messages') as any).insert({
         direction: 'outbound',
         phone: waPhone,
-        body: `✅ Thank you ${order.customer_name}!\n\nAapka Toland Denim order *${order.order_no}* successfully verify ho gaya hai.\n\nHamari Sheikhpura unit se packaging start ho chuki hai. Dispatch hote hi live tracking link WhatsApp par mil jayegi!`,
+        body: `✅ Thank you ${order.customer_name}!\n\nAapka Toland Denim order *${order.order_no}* successfully verify ho gaya hai.\n\nHamari Nalanda unit se packaging start ho chuki hai. Dispatch hote hi live tracking link WhatsApp par mil jayegi!`,
         priority: 1,
         status: 'queued',
         template_key: null,

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 export interface CompareProduct {
   id: string;
@@ -63,7 +64,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (items.length >= 3) {
-      alert('You can compare up to 3 denims side by side.');
+      showAppToast('You can compare up to 3 denims side by side.', 'warning');
       return false;
     }
 

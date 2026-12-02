@@ -14,10 +14,10 @@ export default async function AdminErpCostingPage() {
   ] = await Promise.all([
     supabase.from('products').select('*').order('name', { ascending: true }),
     supabase
-      .from('erp_boms')
+      .from('boms')
       .select(`
         *,
-        raw_material:erp_raw_materials(id, name, unit_price, category)
+        raw_material:raw_materials(id, name, unit_price, type)
       `),
     supabase.from('production_orders').select('*').order('created_at', { ascending: false }).limit(100),
   ]);

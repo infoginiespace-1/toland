@@ -8,15 +8,12 @@ import {
   Search,
   Edit,
   Trash2,
-  CheckCircle2,
-  XCircle,
-  Copy,
-  Tag,
   AlertTriangle,
   Loader2,
-  X,
-  Sparkles,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ModalDialog } from '@/components/ui/modal-dialog';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface TemplateItem {
   id: string;
@@ -133,7 +130,7 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this template?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to delete this template?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(id);
@@ -144,7 +141,7 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete template');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting template');
+      showAppToast(err?.message || 'Error deleting template', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -172,13 +169,28 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
             Pre-approved message layouts with dynamic variable placeholders for OTPs, orders, and campaigns.
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Create Template
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="WhatsApp Message Templates"
+            filePrefix="TOLAND-WA-Templates"
+            columns={[
+              { header: 'Key', key: 'key' },
+              { header: 'Name', key: 'name' },
+              { header: 'Category', key: 'category' },
+              { header: 'Active', accessor: (t) => (t.is_active ? 'Yes' : 'No') },
+              { header: 'Body', key: 'body' },
+            ]}
+            rows={filteredTemplates}
+            summaryPairs={[{ label: 'Templates', value: filteredTemplates.length }]}
+          />
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Create Template
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search */}
@@ -215,9 +227,9 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredTemplates.map((template) => {
           const categoryColors: Record<string, string> = {
-            otp: 'bg-purple-100 text-purple-800 border-purple-200',
-            transactional: 'bg-blue-100 text-blue-800 border-blue-200',
-            promo: 'bg-amber-100 text-amber-800 border-amber-200',
+            otp: 'bg-[#F0F7F2] text-[#14532D] border-[#CFE0D5]',
+            transactional: 'bg-slate-100 text-slate-700 border-slate-200',
+            promo: 'bg-emerald-50 text-emerald-800 border-emerald-200',
           };
 
           return (
@@ -236,14 +248,14 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
 
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border uppercase ${
                         categoryColors[template.category] || 'bg-gray-100 text-gray-700'
                       }`}
                     >
                       {template.category}
                     </span>
                     <span
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                         template.is_active
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-gray-200 text-gray-600'
@@ -264,7 +276,7 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
                     {template.variables.map((v, i) => (
                       <span
                         key={i}
-                        className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-[10px] text-gray-600"
+                        className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono text-[11px] text-gray-600"
                       >
                         {`{{${i + 1}}}`}: {v}
                       </span>
@@ -300,135 +312,125 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
       </div>
 
       {/* CREATE / EDIT TEMPLATE MODAL */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#CFE0D5]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-gray-900">
-                  {editingTemplate ? 'Edit Message Template' : 'New WhatsApp Template'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <ModalDialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <FileSpreadsheet className="w-4 h-4 text-[#14532D]" />
+            <span>{editingTemplate ? 'Edit Message Template' : 'New WhatsApp Template'}</span>
+          </span>
+        }
+        subtitle="Supports {{name}}, {{1}} (Customer Name), and {{phone}} placeholders"
+        maxWidthClass="max-w-lg"
+      >
+        {error && (
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Template Key *</label>
+              <input
+                type="text"
+                disabled={Boolean(editingTemplate)}
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="e.g. order_shipped"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] disabled:bg-gray-100 font-mono text-xs"
+                required
+              />
             </div>
 
-            {error && (
-              <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Template Key *</label>
-                  <input
-                    type="text"
-                    disabled={Boolean(editingTemplate)}
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                    placeholder="e.g. order_shipped"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] disabled:bg-gray-100 font-mono text-xs"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Display Title *</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Order Shipped Notification"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Category</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                >
-                  <option value="transactional">Transactional (Orders, Shipping, Receipts)</option>
-                  <option value="promo">Promotional / Campaign (Launches, Discounts)</option>
-                  <option value="otp">OTP / Security Code</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Message Text with Placeholders (e.g. &#123;&#123;1&#125;&#125;, &#123;&#123;2&#125;&#125;) *
-                </label>
-                <textarea
-                  rows={4}
-                  value={bodyText}
-                  onChange={(e) => setBodyText(e.target.value)}
-                  placeholder="Hello {{1}}, your TOLAND denim order #{{2}} of ₹{{3}} has been dispatched via {{4}}!"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] font-mono text-xs leading-relaxed"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Variable Names (comma separated)
-                </label>
-                <input
-                  type="text"
-                  value={variablesInput}
-                  onChange={(e) => setVariablesInput(e.target.value)}
-                  placeholder="e.g. customer_name, order_no, amount, tracking_url"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D] focus:ring-[#14532D]"
-                />
-                <label htmlFor="isActive" className="text-xs text-gray-700 font-medium cursor-pointer">
-                  Template is active for automatic triggers and broadcast campaigns
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50"
-                >
-                  {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Save Template
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Display Title *</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Order Shipped Notification"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+                required
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Category</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as any)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            >
+              <option value="transactional">Transactional (Orders, Shipping, Receipts)</option>
+              <option value="promo">Promotional / Campaign (Launches, Discounts)</option>
+              <option value="otp">OTP / Security Code</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Message Text with Placeholders (&#123;&#123;name&#125;&#125; or &#123;&#123;1&#125;&#125;, &#123;&#123;phone&#125;&#125;) *
+            </label>
+            <textarea
+              rows={4}
+              value={bodyText}
+              onChange={(e) => setBodyText(e.target.value)}
+              placeholder="Hello {{name}}, your TOLAND denim order update is ready!"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] font-mono text-xs leading-relaxed"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Variable Names (comma separated)
+            </label>
+            <input
+              type="text"
+              value={variablesInput}
+              onChange={(e) => setVariablesInput(e.target.value)}
+              placeholder="e.g. name, order_no, amount"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="checkbox"
+              id="isActive"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D] focus:ring-[#14532D]"
+            />
+            <label htmlFor="isActive" className="text-xs text-gray-700 font-medium cursor-pointer">
+              Template is active for automatic triggers and broadcast campaigns
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              Save Template
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

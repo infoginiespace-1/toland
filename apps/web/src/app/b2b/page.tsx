@@ -291,7 +291,7 @@ export default function B2BWholesalePage() {
       {/* Inquiry Form & WhatsApp Action */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Form Container */}
-        <div className="lg:col-span-2 p-8 rounded-3xl bg-surface-alt border border-border shadow-xs space-y-6">
+        <div className="lg:col-span-2 p-8 rounded-3xl bg-surface-alt border border-border shadow-sm space-y-6">
           <div className="space-y-1">
             <h2 className="text-xl font-black text-text">Request Wholesale Catalog & Rate Card</h2>
             <p className="text-xs text-muted">
@@ -455,7 +455,7 @@ export default function B2BWholesalePage() {
             </p>
             <div className="p-3 bg-surface rounded-xl border border-border text-xs font-mono text-text">
               TOLAND Private Limited<br />
-              Sheikhpura, Barbigha, Khetalpura 811101 (Bihar)
+              Nalanda, Bihar 803101
             </div>
           </div>
 
@@ -471,7 +471,7 @@ export default function B2BWholesalePage() {
               href="https://wa.me/918797186001?text=Hello%20TOLAND,%20I%20want%20to%20discuss%20a%20B2B%20wholesale%20denim%20order"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-success text-white text-xs font-bold hover:bg-success/90 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-success text-white text-xs font-bold hover:bg-success/90 transition-colors shadow-subtle"
             >
               <Phone className="w-3.5 h-3.5" />
               <span>Chat with B2B Sales</span>

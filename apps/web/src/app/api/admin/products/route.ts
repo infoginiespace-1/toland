@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -303,8 +304,19 @@ export async function PUT(request: NextRequest) {
       throw updateError;
     }
 
-    // 2. Refresh variants
+    // 2. Refresh variants & trigger Back-in-Stock WhatsApp alerts for 0 -> >0 transitions
     if (variants && variants.length > 0) {
+      const { data: oldVariants } = (await supabase
+        .from('product_variants')
+        .select('size, stock_qty')
+        .eq('product_id', id)) as any;
+
+      const prevStockBySize = new Map<string, number>();
+      for (const ov of oldVariants || []) {
+        const key = String(ov.size || '').trim();
+        prevStockBySize.set(key, Math.max(prevStockBySize.get(key) || 0, Number(ov.stock_qty || 0)));
+      }
+
       await supabase.from('product_variants').delete().eq('product_id', id);
       const variantRows = variants.map((v: any, index: number) => {
         const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
@@ -321,6 +333,63 @@ export async function PUT(request: NextRequest) {
         };
       });
       await supabase.from('product_variants').insert(variantRows as any);
+
+      // Find sizes that transitioned from 0 (or missing) to > 0 stock
+      const restockedSizes = new Set(
+        variantRows
+          .filter((vr: any) => {
+            const sz = String(vr.size || '').trim();
+            return Number(vr.stock_qty || 0) > 0 && (prevStockBySize.get(sz) ?? 0) <= 0;
+          })
+          .map((vr: any) => String(vr.size || '').trim())
+      );
+
+      if (restockedSizes.size > 0 && updatedProduct?.is_active !== false) {
+        try {
+          const adminDb = createAdminClient();
+          const { data: waitingLeads } = (await adminDb
+            .from('leads')
+            .select('id, phone, name, notes')
+            .eq('source', 'out_of_stock_alert')
+            .eq('stage', 'new')
+            .ilike('notes', `%Product ID: ${id}%`)) as any;
+
+          for (const lead of waitingLeads || []) {
+            const sizeMatch = String(lead.notes || '').match(/Size:\s*([^|]+)/i);
+            const reqSize = sizeMatch ? sizeMatch[1].trim() : '';
+            if (reqSize && reqSize !== 'N/A' && !restockedSizes.has(reqSize)) continue;
+
+            const cleanPhone = String(lead.phone || '').replace(/\D/g, '');
+            if (cleanPhone.length < 10) continue;
+
+            const prodLink = `https://toland-web.vercel.app/products/${updatedProduct?.slug || slug}`;
+            const waText =
+              `🎉 *BACK IN STOCK ALERT — TOLAND Denim!*\n\n` +
+              `Namaste! Aapke wait kiye hue *${updatedProduct?.name || name}*` +
+              `${reqSize && reqSize !== 'N/A' ? ` (Waist Size: *${reqSize}*)` : ''} ka fresh batch hamari Nalanda unit se ready ho kar stock me aa gaya hai!\n\n` +
+              `👉 *Order Now Before It Sells Out:*\n${prodLink}`;
+
+            await (adminDb.from('wa_messages') as any).insert({
+              direction: 'outbound',
+              phone: cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone,
+              body: waText,
+              priority: 1,
+              template_key: 'back_in_stock_alert',
+              status: 'queued',
+              metadata: { product_id: id, size: reqSize, lead_id: lead.id },
+            });
+
+            await (adminDb.from('leads') as any)
+              .update({
+                stage: 'contacted',
+                notes: `${lead.notes || ''} | Auto-notified back-in-stock on ${new Date().toISOString().split('T')[0]}`,
+              })
+              .eq('id', lead.id);
+          }
+        } catch (alertErr) {
+          console.warn('[Back-in-Stock Alert Warning]:', alertErr);
+        }
+      }
     }
 
     // 3. Refresh images

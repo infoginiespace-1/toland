@@ -180,8 +180,8 @@ export function PriceTagBarcodeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
-      <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-[#CFE0D5] space-y-6 print:shadow-none print:border-none print:max-w-full print:p-0">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
+      <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-8 shadow-2xl border border-[#CFE0D5] space-y-5 sm:space-y-6 max-h-[95vh] overflow-y-auto print:shadow-none print:border-none print:max-w-full print:p-0">
         {/* Top Header - Hidden in Print */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 print:hidden">
           <div className="space-y-1">
@@ -221,13 +221,13 @@ export function PriceTagBarcodeModal({
         <div className="space-y-4 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-1.5 rounded-2xl bg-surface-alt border border-border text-xs">
             {/* Tabs */}
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => setTab('hang_tag')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold transition cursor-pointer ${
                   tab === 'hang_tag'
-                    ? 'bg-primary text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'text-muted hover:text-text'
                 }`}
               >
@@ -240,7 +240,7 @@ export function PriceTagBarcodeModal({
                 onClick={() => setTab('polybag_sticker')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold transition cursor-pointer ${
                   tab === 'polybag_sticker'
-                    ? 'bg-primary text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'text-muted hover:text-text'
                 }`}
               >
@@ -253,7 +253,7 @@ export function PriceTagBarcodeModal({
                 onClick={() => setTab('carton_slip')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold transition cursor-pointer ${
                   tab === 'carton_slip'
-                    ? 'bg-primary text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'text-muted hover:text-text'
                 }`}
               >
@@ -356,7 +356,7 @@ export function PriceTagBarcodeModal({
                       TOLAND
                     </h1>
                     <span className="text-[8px] font-mono tracking-widest uppercase text-slate-500 block">
-                      Authentic Denim Mill · Sheikhpura
+                      Authentic Denim Mill · Nalanda
                     </span>
                   </div>
 
@@ -365,7 +365,7 @@ export function PriceTagBarcodeModal({
                     <h3 className="text-xs font-bold leading-tight line-clamp-2">
                       {productName}
                     </h3>
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-[9px] font-semibold text-slate-700">
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
                       <span>{tagItem.fit}</span>
                       <span>·</span>
                       <span>{tagItem.wash}</span>
@@ -374,7 +374,7 @@ export function PriceTagBarcodeModal({
 
                   {/* Waist Size Badge */}
                   <div className="border-y-2 border-slate-900 py-1.5 text-center bg-slate-50">
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Waist Size
                     </div>
                     <div className="text-2xl font-black font-mono tracking-tight text-slate-900">
@@ -404,7 +404,7 @@ export function PriceTagBarcodeModal({
                       <span>PKD: {pkdDate}</span>
                     </div>
                     <p className="line-clamp-2">
-                      <strong>Mfg &amp; Mkt by:</strong> TOLAND Apparel, Khetalpura, Barbigha, Sheikhpura (Bihar) - 811101
+                      <strong>Mfg &amp; Mkt by:</strong> TOLAND, Nalanda, Bihar - 803101
                     </p>
                     <p>
                       <strong>Support:</strong> care@toland.in | +91 87971 86001
@@ -431,12 +431,12 @@ export function PriceTagBarcodeModal({
                   className="rounded-xl border border-slate-800 bg-white p-3 shadow-sm flex flex-col justify-between text-slate-900 space-y-1.5 print:shadow-none break-inside-avoid"
                   style={{ minHeight: '140px' }}
                 >
-                  <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider border-b border-slate-200 pb-1">
+                  <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider border-b border-slate-200 pb-1">
                     <span>TOLAND</span>
                     <span className="font-mono text-primary">SZ {tagItem.size}</span>
                   </div>
 
-                  <p className="text-[9px] font-bold text-slate-800 truncate">
+                  <p className="text-[11px] font-bold text-slate-800 truncate">
                     {productName}
                   </p>
 
@@ -444,7 +444,7 @@ export function PriceTagBarcodeModal({
                     <BarcodeSvg value={tagItem.barcode} height={32} barWidth={1.1} showText={true} />
                   </div>
 
-                  <div className="flex items-center justify-between text-[9px] font-black border-t border-slate-200 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-black border-t border-slate-200 pt-1">
                     <span>MRP: ₹{mrp}</span>
                     <span className="font-mono text-[8px] text-slate-500">{pkdDate}</span>
                   </div>
@@ -463,7 +463,7 @@ export function PriceTagBarcodeModal({
                   TOLAND DISPATCH &amp; CARTON SLIP
                 </h1>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Direct Mill Manufacturing Unit, Sheikhpura 811101 (Bihar)
+                  Direct Mill Manufacturing Unit, Nalanda 803101 (Bihar)
                 </p>
               </div>
               <div className="text-right">
@@ -480,7 +480,7 @@ export function PriceTagBarcodeModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <span className="text-3xs uppercase font-bold text-slate-500 block">Style Name</span>
                 <span className="text-sm font-black text-slate-900">{productName}</span>
@@ -511,7 +511,7 @@ export function PriceTagBarcodeModal({
                       <td className="p-2.5 font-mono text-xs">{it.sku}</td>
                       <td className="p-2.5 text-center font-black font-mono text-sm">{it.qty} PCS</td>
                       <td className="p-2.5 text-right">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>PASS</span>
                         </span>
@@ -541,8 +541,8 @@ export function PriceTagBarcodeModal({
                 barWidth={1.5}
                 showText={true}
               />
-              <span className="text-[10px] text-slate-500 mt-1 font-mono">
-                BOX ID: BOX-{order.order_no} · SHEIKHPURA DISPATCH
+              <span className="text-[11px] text-slate-500 mt-1 font-mono">
+                BOX ID: BOX-{order.order_no} · NALANDA DISPATCH
               </span>
             </div>
 

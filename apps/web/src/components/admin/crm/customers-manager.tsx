@@ -22,6 +22,7 @@ import {
   Send,
   FileText,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface CustomerRecord {
   id: string;
@@ -162,7 +163,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
   const openWhatsAppModal = (c: CustomerRecord) => {
     setWaRecipient(c);
     setWaMessage(
-      `Namaste ${c.name || 'Valued Customer'}, thank you for choosing TOLAND Denim! How can our Sheikhpura factory assist you today?`
+      `Namaste ${c.name || 'Valued Customer'}, thank you for choosing TOLAND Denim! How can our Nalanda factory assist you today?`
     );
     setWaSuccess(false);
     setWaError(null);
@@ -223,13 +224,32 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
             Directory of retail shoppers, boutique stockists, and wholesale distributors.
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Add Customer
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="CRM Customer Directory"
+            filePrefix="TOLAND-Customers"
+            columns={[
+              { header: 'Name', accessor: (c) => c.name || 'Unnamed' },
+              { header: 'Phone', key: 'phone' },
+              { header: 'Stage', key: 'stage' },
+              { header: 'Source', key: 'source' },
+              { header: 'WhatsApp Opt-In', accessor: (c) => (c.opt_in_whatsapp ? 'Yes' : 'No') },
+              { header: 'Tags', accessor: (c) => (c.tags || []).join(', ') },
+            ]}
+            rows={filteredCustomers}
+            summaryPairs={[
+              { label: 'Customers', value: filteredCustomers.length },
+              { label: 'VIP', value: vipCount },
+            ]}
+          />
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Add Customer
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -383,7 +403,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
                             customer.tags.map((tag, idx) => (
                               <span
                                 key={idx}
-                                className="bg-[#F0F7F2] text-gray-700 text-[10px] px-1.5 py-0.5 rounded border border-[#CFE0D5] font-mono"
+                                className="bg-[#F0F7F2] text-gray-700 text-[11px] px-1.5 py-0.5 rounded border border-[#CFE0D5] font-mono"
                               >
                                 #{tag}
                               </span>
@@ -435,8 +455,8 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
 
       {/* CREATE / EDIT CUSTOMER MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
@@ -486,7 +506,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">Lifecycle Stage</label>
                   <select
@@ -580,7 +600,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
       {/* WHATSAPP QUICK SEND MODAL */}
       {waModalOpen && waRecipient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700">

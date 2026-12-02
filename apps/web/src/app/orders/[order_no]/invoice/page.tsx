@@ -83,7 +83,7 @@ export default function OrderInvoicePage() {
       <div className="max-w-4xl mx-auto mb-6 flex items-center justify-between print:hidden">
         <Link
           href={`/orders/${order.order_no}`}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-border text-xs font-bold text-text hover:bg-slate-50 shadow-xs transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-border text-xs font-bold text-text hover:bg-slate-50 shadow-sm transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Order Tracking</span>
@@ -107,10 +107,10 @@ export default function OrderInvoicePage() {
               TOLAND
             </div>
             <div className="text-2xs uppercase tracking-widest font-extrabold text-slate-500 mt-1">
-              Toland Private Limited · Denim Manufacturers
+              TOLAND Pvt. Ltd. · Denim Manufacturers
             </div>
             <p className="text-xs text-slate-600 max-w-sm mt-2 leading-relaxed">
-              Industrial Area, Barbigha Road, Sheikhpura 811101, Bihar (India)<br />
+              Industrial Area, Nalanda, Bihar (India)<br />
               <strong>GSTIN:</strong> 10AAACT0000A1Z5 · <strong>State Code:</strong> 10 (Bihar)<br />
               <strong>CIN:</strong> U17299BR2026PTC049210 · <strong>HSN:</strong> 620342 (Men&apos;s Denim)
             </p>
@@ -154,7 +154,7 @@ export default function OrderInvoicePage() {
               Payment & Logistics Details:
             </span>
             <div><strong>Payment Mode:</strong> {order.payment_method?.toUpperCase()} ({order.payment_status?.toUpperCase()})</div>
-            <div><strong>Fulfillment Hub:</strong> Sheikhpura Mill Facility 01</div>
+            <div><strong>Fulfillment Hub:</strong> Nalanda Mill Facility 01</div>
             <div><strong>Courier Partner:</strong> {shipment?.courier || 'Delhivery Express Direct'}</div>
             {shipment?.awb && <div><strong>AWB / Waybill No:</strong> {shipment.awb}</div>}
           </div>
@@ -214,7 +214,7 @@ export default function OrderInvoicePage() {
               Eligible for 7-day doorstep replacement across India.
             </p>
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-3xs text-slate-600 space-y-0.5">
-              <div><strong>Dispatched directly from Sheikhpura Factory</strong></div>
+              <div><strong>Dispatched directly from Nalanda Factory</strong></div>
               <div>Factory Helpdesk: +91 87971 86001 · info.giniespace@gmail.com</div>
             </div>
           </div>
@@ -268,7 +268,7 @@ export default function OrderInvoicePage() {
         <div className="pt-6 border-t-2 border-dashed border-slate-300 space-y-3">
           <div className="flex items-center justify-between text-2xs uppercase tracking-wider font-extrabold text-slate-500">
             <span>✂ Courier Tamper-Proof Package Shipping Slip</span>
-            <span>Sheikhpura Mill Hub</span>
+            <span>Nalanda Mill Hub</span>
           </div>
 
           <div className="p-4 rounded-2xl border-2 border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">

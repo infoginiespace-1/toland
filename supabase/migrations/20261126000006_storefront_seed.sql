@@ -4,7 +4,7 @@
 -- 1. Banners for Homepage Carousel
 insert into public.banners (id, title, image_path, link, sort, is_active) values
 ('ba000000-0000-0000-0000-000000000001', 'Direct From Factory: Premium Denim Collection 2026', '/images/banners/banner_denim_hero.jpg', '/products?category=mens-jeans', 1, true),
-('ba000000-0000-0000-0000-000000000002', 'B2B & Wholesale Orders: Authentic Sheikhpura Denim', '/images/banners/banner_wholesale.jpg', '/b2b', 2, true)
+('ba000000-0000-0000-0000-000000000002', 'B2B & Wholesale Orders: Authentic Nalanda Denim', '/images/banners/banner_wholesale.jpg', '/b2b', 2, true)
 on conflict (id) do nothing;
 
 -- 2. Core Denim Products
@@ -13,7 +13,7 @@ insert into public.products (id, name, slug, description, category_id, base_pric
   'ed000000-0000-0000-0000-000000000001',
   'TOLAND Raw Selvedge Slim Fit Denim Jeans',
   'toland-raw-selvedge-slim-fit-denim',
-  'Crafted at our Sheikhpura manufacturing unit using heavyweight 13.5oz ring-spun cotton denim. Deep indigo raw finish designed to fade naturally with wear. Features reinforced bar-tacks, heavy-duty brass zipper, and signature forest green stitch detailing on the back pocket.',
+  'Crafted at our Nalanda manufacturing unit using heavyweight 13.5oz ring-spun cotton denim. Deep indigo raw finish designed to fade naturally with wear. Features reinforced bar-tacks, heavy-duty brass zipper, and signature forest green stitch detailing on the back pocket.',
   (select id from public.categories where slug = 'slim-fit-denim' limit 1),
   1499.00,
   2999.00,
@@ -22,7 +22,7 @@ insert into public.products (id, name, slug, description, category_id, base_pric
   true,
   true,
   'TOLAND Raw Selvedge Slim Fit Denim Jeans | Factory Direct',
-  'Heavyweight raw indigo slim-fit jeans made directly in Sheikhpura, Bihar. 100% Cotton, built to last.'
+  'Heavyweight raw indigo slim-fit jeans made directly in Nalanda, Bihar. 100% Cotton, built to last.'
 ),
 (
   'ed000000-0000-0000-0000-000000000002',

@@ -27,7 +27,7 @@ export default function ShippingPolicyPage() {
             Shipping & Delivery Policy
           </h1>
           <p className="text-muted text-sm leading-relaxed">
-            Every piece of TOLAND denim is cut, stitched, finished, and inspected directly at our manufacturing facility in Khetalpura, Barbigha (Sheikhpura, Bihar - 811101) before dispatch. We ship PAN-India with zero middlemen.
+            Every piece of TOLAND denim is cut, stitched, finished, and inspected directly at our manufacturing facility in Nalanda, Bihar (803101) before dispatch. We ship PAN-India with zero middlemen.
           </p>
         </div>
 
@@ -98,7 +98,7 @@ export default function ShippingPolicyPage() {
           <section>
             <h2 className="text-lg font-bold text-primary mb-3">2. Order Tracking via WhatsApp & SMS</h2>
             <p className="text-muted leading-relaxed mb-3">
-              As soon as your package is scanned at our Sheikhpura factory dispatch hub, an automated WhatsApp notification is pushed to your registered mobile number containing:
+              As soon as your package is scanned at our Nalanda factory dispatch hub, an automated WhatsApp notification is pushed to your registered mobile number containing:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-muted">
               <li>Assigned courier partner name and live Air Waybill (AWB) number</li>
@@ -117,7 +117,7 @@ export default function ShippingPolicyPage() {
           <section>
             <h2 className="text-lg font-bold text-primary mb-3">4. B2B Wholesale / Bulk Freight Shipments</h2>
             <p className="text-muted leading-relaxed">
-              Wholesale and bulk production orders (50+ units) are packed in heavy-duty woven corrugated bales or wooden pallets and routed through dedicated surface transport (V-Trans, TCI Freight, Safexpress, or client-specified transport from Patna / Barbigha transport yards). Freight charges and e-way bill details are shared directly on WhatsApp.
+              Wholesale and bulk production orders (50+ units) are packed in heavy-duty woven corrugated bales or wooden pallets and routed through dedicated surface transport (V-Trans, TCI Freight, Safexpress, or client-specified transport from Patna / Nalanda transport yards). Freight charges and e-way bill details are shared directly on WhatsApp.
             </p>
           </section>
 

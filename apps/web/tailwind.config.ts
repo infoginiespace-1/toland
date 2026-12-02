@@ -16,7 +16,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          'Plus Jakarta Sans',
+          'var(--font-sans)',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
@@ -25,6 +25,7 @@ const config: Config = {
           'Arial',
           'sans-serif',
         ],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       colors: {
         primary: {
@@ -62,7 +63,12 @@ const config: Config = {
           DEFAULT: 'var(--success)',
         },
       },
+      backdropBlur: {
+        xs: '2px',
+      },
       boxShadow: {
+        '2xs': '0 1px 1px 0 rgba(0, 0, 0, 0.03)',
+        'xs': '0 1px 2px 0 rgba(0, 0, 0, 0.04)',
         'subtle': '0 1px 2px 0 rgba(0, 0, 0, 0.04)',
         'card': '0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04)',
         'card-hover': '0 12px 24px -6px rgba(0, 0, 0, 0.08), 0 4px 8px -4px rgba(0, 0, 0, 0.04)',

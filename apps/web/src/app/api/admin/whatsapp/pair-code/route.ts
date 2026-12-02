@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export async function POST(request: Request) {
@@ -8,7 +7,6 @@ export async function POST(request: Request) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const body = await request.json();
     const phone = String(body.phone || '').trim().replace(/[^0-9]/g, '');

@@ -35,13 +35,13 @@ export async function generateMetadata({
     description:
       product.meta_description ||
       product.description ||
-      'Direct factory denim manufactured in Sheikhpura, Bihar.',
+      'Direct factory denim manufactured in Nalanda, Bihar.',
     openGraph: {
       title: product.meta_title || `${product.name} | TOLAND Denim`,
       description:
         product.meta_description ||
         product.description ||
-        'Direct factory denim manufactured in Sheikhpura, Bihar.',
+        'Direct factory denim manufactured in Nalanda, Bihar.',
       url: `https://toland-web.vercel.app/products/${params.slug}`,
       siteName: 'TOLAND Denim',
       locale: 'en_IN',
@@ -104,7 +104,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     '@type': 'Product',
     name: product.name,
     image: images.map((img: any) => img.path),
-    description: product.description || 'Authentic direct-to-consumer factory denim manufactured in Sheikhpura, Bihar.',
+    description: product.description || 'Authentic direct-to-consumer factory denim manufactured in Nalanda, Bihar.',
     sku: variants[0]?.sku || product.slug,
     brand: {
       '@type': 'Brand',

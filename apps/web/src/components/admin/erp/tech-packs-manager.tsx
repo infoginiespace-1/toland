@@ -27,6 +27,7 @@ import {
   TrendingDown,
   Info,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 export interface GradedSpecItem {
   pom_code: string;
@@ -321,7 +322,7 @@ export function TechPacksManager({
       )}
 
       {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
         <div className="flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
             <Ruler className="w-5 h-5" />
@@ -337,6 +338,19 @@ export function TechPacksManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Tech Packs & Garment Specs"
+            filePrefix="TOLAND-Tech-Packs"
+            columns={[
+              { header: 'Style Code', key: 'style_code' },
+              { header: 'Style Name', key: 'style_name' },
+              { header: 'Fit Type', key: 'fit_type' },
+              { header: 'Stage', key: 'sample_stage' },
+              { header: 'Approval', key: 'approval_status' },
+            ]}
+            rows={filteredTechPacks}
+            summaryPairs={[{ label: 'Tech Packs', value: filteredTechPacks.length }]}
+          />
           <button
             onClick={() => refreshData()}
             disabled={loading}
@@ -349,7 +363,7 @@ export function TechPacksManager({
           <button
             onClick={() => setPrintModalOpen(true)}
             disabled={!selectedTechPack}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-semibold text-[#14532D] bg-[#F0F7F2] hover:bg-[#E3EFE7] transition shadow-2xs disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-semibold text-[#14532D] bg-[#F0F7F2] hover:bg-[#E3EFE7] transition shadow-subtle disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Master Tech Pack</span>
@@ -357,7 +371,7 @@ export function TechPacksManager({
 
           <button
             onClick={() => setCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Tech Pack Style</span>
@@ -368,7 +382,7 @@ export function TechPacksManager({
       {/* Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Style Directory */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CFE0D5] shadow-xs p-4 space-y-4">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CFE0D5] shadow-sm p-4 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">Styles &amp; Tech Packs</h3>
             <span className="text-xs font-bold text-gray-400">({filteredTechPacks.length})</span>
@@ -396,14 +410,14 @@ export function TechPacksManager({
                   onClick={() => setSelectedTechPack(tp)}
                   className={`p-3.5 rounded-xl border cursor-pointer transition ${
                     isSelected
-                      ? 'border-[#14532D] bg-[#F0F7F2]/60 shadow-xs ring-1 ring-[#14532D]'
+                      ? 'border-[#14532D] bg-[#F0F7F2]/60 shadow-sm ring-1 ring-[#14532D]'
                       : 'border-slate-200 bg-white hover:border-[#14532D]/40 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-mono font-bold text-xs text-[#14532D]">{tp.style_code}</span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         isApproved
                           ? 'bg-teal-100 text-teal-800'
                           : tp.approval_status === 'rejected_alteration'
@@ -417,7 +431,7 @@ export function TechPacksManager({
 
                   <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{tp.style_name}</h4>
 
-                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 text-[10px] text-gray-500">
+                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 text-[11px] text-gray-500">
                     <span>Fit: {tp.fit_type}</span>
                     <span className="capitalize">{tp.sample_stage.replace('_', ' ')}</span>
                   </div>
@@ -432,7 +446,7 @@ export function TechPacksManager({
           {selectedTechPack ? (
             <>
               {/* Style Header Card */}
-              <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-4">
+              <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <div className="flex items-center gap-2">
@@ -460,7 +474,7 @@ export function TechPacksManager({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setMeasureModalOpen(true)}
-                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                      className="px-3 py-1.5 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] hover:bg-[#E3EFE7] text-[#14532D] text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                     >
                       <Ruler className="w-3.5 h-3.5" />
                       <span>Audit Sample Measurement</span>
@@ -468,7 +482,7 @@ export function TechPacksManager({
                     {selectedTechPack.approval_status !== 'approved_gold_seal' ? (
                       <button
                         onClick={() => handleUpdateApproval('approved_gold_seal', 'pp_sample')}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Approve Gold Seal</span>
@@ -503,7 +517,7 @@ export function TechPacksManager({
                           }`}
                         >
                           <span className="text-[11px] block">{st.label}</span>
-                          <span className="text-[9px] text-gray-500 block truncate">{st.desc}</span>
+                          <span className="text-[11px] text-gray-500 block truncate">{st.desc}</span>
                         </button>
                       );
                     })}
@@ -513,31 +527,31 @@ export function TechPacksManager({
                 {/* Tech Specs Summary Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block">Fabric Specification</span>
+                    <span className="text-[11px] uppercase font-bold text-gray-500 block">Fabric Specification</span>
                     <strong className="text-slate-900 block mt-0.5">{selectedTechPack.fabric_details}</strong>
-                    <span className="text-[10px] text-gray-500 mt-1 block">
+                    <span className="text-[11px] text-gray-500 mt-1 block">
                       Shrinkage: Warp {selectedTechPack.shrinkage_warp_pct}% · Weft {selectedTechPack.shrinkage_weft_pct}%
                     </span>
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block">Wash &amp; Finish Recipe</span>
+                    <span className="text-[11px] uppercase font-bold text-gray-500 block">Wash &amp; Finish Recipe</span>
                     <strong className="text-slate-900 block mt-0.5">{selectedTechPack.wash_type}</strong>
-                    <span className="text-[10px] text-gray-500 mt-1 block">
+                    <span className="text-[11px] text-gray-500 mt-1 block">
                       Recipe Ref: {selectedTechPack.wash_recipe?.recipe_name || 'Standard Production Wash'}
                     </span>
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block">Trims &amp; Hardware</span>
+                    <span className="text-[11px] uppercase font-bold text-gray-500 block">Trims &amp; Hardware</span>
                     <strong className="text-slate-900 block mt-0.5">{selectedTechPack.hardware_specs}</strong>
-                    <span className="text-[10px] text-gray-500 mt-1 block">{selectedTechPack.thread_specs}</span>
+                    <span className="text-[11px] text-gray-500 mt-1 block">{selectedTechPack.thread_specs}</span>
                   </div>
                 </div>
               </div>
 
               {/* Graded Spec Measurement Sheet (POM Table) */}
-              <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-4">
+              <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-black text-slate-900">Graded Points of Measure (POM) Matrix</h3>
@@ -590,7 +604,7 @@ export function TechPacksManager({
 
               {/* Sample Inspection Audit Card if measurement exists */}
               {selectedTechPack.sample_measurements && selectedTechPack.sample_measurements.result && (
-                <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-3">
+                <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-3">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2">
                       <span className="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center">
@@ -620,11 +634,11 @@ export function TechPacksManager({
                             v.passed ? 'bg-teal-50/50 border-teal-200' : 'bg-rose-50 border-rose-300'
                           }`}
                         >
-                          <span className="text-[10px] text-gray-500 block truncate">{v.name}</span>
+                          <span className="text-[11px] text-gray-500 block truncate">{v.name}</span>
                           <div className="flex items-baseline justify-between mt-1">
                             <span className="font-bold text-slate-900">{v.actual} cm</span>
                             <span
-                              className={`text-[10px] font-bold ${
+                              className={`text-[11px] font-bold ${
                                 v.passed ? 'text-teal-700' : 'text-rose-600'
                               }`}
                             >
@@ -639,7 +653,7 @@ export function TechPacksManager({
               )}
             </>
           ) : (
-            <div className="bg-white p-12 text-center rounded-2xl border border-[#CFE0D5] shadow-xs text-gray-400 space-y-2">
+            <div className="bg-white p-12 text-center rounded-2xl border border-[#CFE0D5] shadow-sm text-gray-400 space-y-2">
               <FileSpreadsheet className="w-12 h-12 mx-auto text-gray-300" />
               <p className="text-sm font-semibold">Select a tech pack style or create a new style</p>
             </div>
@@ -651,8 +665,8 @@ export function TechPacksManager({
       {/* MODAL 1: CREATE NEW TECH PACK STYLE                                   */}
       {/* --------------------------------------------------------------------- */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 max-h-[92vh] overflow-y-auto my-4 sm:my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
@@ -669,7 +683,7 @@ export function TechPacksManager({
             </div>
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
                     Style Code <span className="text-rose-500">*</span>
@@ -698,7 +712,7 @@ export function TechPacksManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Fit Type</label>
                   <select
@@ -750,7 +764,7 @@ export function TechPacksManager({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Washing Standard</label>
                   <input
@@ -778,7 +792,7 @@ export function TechPacksManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Warp Shrinkage (%)</label>
                   <input
@@ -827,11 +841,11 @@ export function TechPacksManager({
       {/* MODAL 2: AUDIT SAMPLE MEASUREMENT                                     */}
       {/* --------------------------------------------------------------------- */}
       {measureModalOpen && selectedTechPack && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                <span className="w-8 h-8 rounded-xl bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5] flex items-center justify-center">
                   <Ruler className="w-4 h-4" />
                 </span>
                 <div>
@@ -848,7 +862,7 @@ export function TechPacksManager({
             </div>
 
             <form onSubmit={handleMeasureSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Sample Size</label>
                   <select
@@ -890,7 +904,7 @@ export function TechPacksManager({
                     >
                       <div className="max-w-[200px]">
                         <span className="font-semibold text-slate-900 block truncate">{spec.name}</span>
-                        <span className="text-[10px] text-gray-500">
+                        <span className="text-[11px] text-gray-500">
                           Target: {targetVal} cm (±{spec.tol_cm}cm)
                         </span>
                       </div>
@@ -920,7 +934,7 @@ export function TechPacksManager({
                 <button
                   type="submit"
                   disabled={measuring}
-                  className="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl transition flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#14532D] hover:bg-[#0F3F22] rounded-xl transition flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {measuring && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Verify Variance &amp; Save Spec</span>
@@ -935,7 +949,7 @@ export function TechPacksManager({
       {/* MODAL 3: PRINT TECH PACK DOCUMENT                                     */}
       {/* --------------------------------------------------------------------- */}
       {printModalOpen && selectedTechPack && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
           <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-[#CFE0D5] space-y-6 print:shadow-none print:border-none print:max-w-full print:p-0">
             {/* Top Bar - Hidden in Print */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 print:hidden">
@@ -968,7 +982,7 @@ export function TechPacksManager({
               <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3">
                 <div>
                   <h1 className="text-2xl font-black uppercase tracking-wider text-slate-900">
-                    TOLAND DENIM MANUFACTURING
+                    TOLAND
                   </h1>
                   <span className="text-xs text-gray-500 uppercase tracking-widest block font-bold">
                     Official Garment Technical Specification Pack (Tech Pack)
@@ -979,7 +993,7 @@ export function TechPacksManager({
                     {selectedTechPack.style_code}
                   </span>
                   <span className="text-xs font-bold text-slate-700 block">Season: {selectedTechPack.season}</span>
-                  <span className="text-[10px] text-gray-500 block">
+                  <span className="text-[11px] text-gray-500 block">
                     Date: {new Date(selectedTechPack.created_at).toLocaleDateString('en-IN')}
                   </span>
                 </div>
@@ -988,19 +1002,19 @@ export function TechPacksManager({
               {/* Style Specs Grid */}
               <div className="grid grid-cols-4 gap-2 text-xs py-2 border-b border-slate-300">
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase block font-bold">Style Name:</span>
+                  <span className="text-[11px] text-gray-500 uppercase block font-bold">Style Name:</span>
                   <strong>{selectedTechPack.style_name}</strong>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase block font-bold">Fit Silhouette:</span>
+                  <span className="text-[11px] text-gray-500 uppercase block font-bold">Fit Silhouette:</span>
                   <strong>{selectedTechPack.fit_type}</strong>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase block font-bold">Fabric Details:</span>
+                  <span className="text-[11px] text-gray-500 uppercase block font-bold">Fabric Details:</span>
                   <span>{selectedTechPack.fabric_details}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase block font-bold">Washing Recipe:</span>
+                  <span className="text-[11px] text-gray-500 uppercase block font-bold">Washing Recipe:</span>
                   <span>{selectedTechPack.wash_type}</span>
                 </div>
               </div>
@@ -1047,11 +1061,11 @@ export function TechPacksManager({
               {/* Trims & Construction Callouts */}
               <div className="grid grid-cols-2 gap-4 pt-2 text-xs">
                 <div className="p-3 border border-slate-300 rounded-lg space-y-1">
-                  <span className="font-bold uppercase text-[10px] text-gray-500 block">Sewing Thread &amp; SPI:</span>
+                  <span className="font-bold uppercase text-[11px] text-gray-500 block">Sewing Thread &amp; SPI:</span>
                   <p>{selectedTechPack.thread_specs}</p>
                 </div>
                 <div className="p-3 border border-slate-300 rounded-lg space-y-1">
-                  <span className="font-bold uppercase text-[10px] text-gray-500 block">
+                  <span className="font-bold uppercase text-[11px] text-gray-500 block">
                     Hardware, Rivets &amp; Buttons:
                   </span>
                   <p>{selectedTechPack.hardware_specs}</p>
@@ -1061,19 +1075,19 @@ export function TechPacksManager({
               {/* Sign-off boxes for Sampling Approval */}
               <div className="grid grid-cols-3 gap-4 pt-6 border-t-2 border-slate-900 text-xs">
                 <div className="border border-slate-400 p-3 h-24 flex flex-col justify-between">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Pattern Masterji Sign:</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Pattern Masterji Sign:</span>
                   <span className="border-t border-dashed border-slate-400 pt-1 text-center font-bold">
                     Masterji Signature / Date
                   </span>
                 </div>
                 <div className="border border-slate-400 p-3 h-24 flex flex-col justify-between">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Washing Master Sign:</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Washing Master Sign:</span>
                   <span className="border-t border-dashed border-slate-400 pt-1 text-center font-bold">
                     Laundry Approval / Date
                   </span>
                 </div>
                 <div className="border border-slate-400 p-3 h-24 flex flex-col justify-between bg-slate-50">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Gold Seal Clearance:</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Gold Seal Clearance:</span>
                   <span className="border-t border-dashed border-slate-400 pt-1 text-center font-bold text-[#14532D]">
                     {selectedTechPack.approval_status === 'approved_gold_seal'
                       ? 'APPROVED FOR BULK CUT'

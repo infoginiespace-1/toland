@@ -184,7 +184,7 @@ export function ImageUploadPicker({
       <div className="flex items-center justify-between">
         <label className="text-xs font-bold text-text uppercase tracking-wider">{label}</label>
         {previewUrl && (
-          <span className="text-[10px] font-bold text-success flex items-center gap-1">
+          <span className="text-[11px] font-bold text-success flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" />
             <span>Uploaded</span>
           </span>
@@ -409,7 +409,7 @@ function clampMasterDimensions(width: number, height: number, maxDim = 1920) {
 }
 
 // Helper: Auto-adjust and normalize any image to Brand Standards (Square or 16:9 Banner)
-async function normalizeImageToMaster(
+export async function normalizeImageToMaster(
   file: File,
   targetWidth = PRODUCT_STANDARD_WIDTH,
   targetHeight = PRODUCT_STANDARD_HEIGHT,
@@ -492,6 +492,89 @@ async function normalizeImageToMaster(
   });
 }
 
+export interface UploadedProductMediaItem {
+  id?: string;
+  path: string;
+  sort?: number;
+  media_type?: string;
+}
+
+export async function uploadProductMediaFiles(
+  files: File[] | FileList,
+  existingImages: UploadedProductMediaItem[] = [],
+  options: {
+    bucket?: 'product-images' | 'banners' | 'uploads';
+    folder?: string;
+    maxImages?: number;
+    onStatus?: (msg: string) => void;
+    onError?: (msg: string) => void;
+  } = {}
+): Promise<UploadedProductMediaItem[]> {
+  const {
+    bucket = 'product-images',
+    folder = 'products',
+    maxImages = 8,
+    onStatus,
+    onError,
+  } = options;
+  const supabase = createClient();
+  const newImages = [...existingImages];
+
+  for (let i = 0; i < files.length; i++) {
+    if (newImages.length >= maxImages) break;
+    let file = files[i];
+
+    const isFileVideo = file.type.startsWith('video/');
+    const isFileImage = file.type.startsWith('image/');
+    const isFileGif = file.type === 'image/gif';
+
+    if (!isFileVideo && !isFileImage) continue;
+
+    if (file.size > 50 * 1024 * 1024) {
+      onError?.(`File ${file.name} exceeds 50MB limit`);
+      continue;
+    }
+
+    // Auto-normalize all image media directly to 1:1 Square Product Master Standard (1000x1000)
+    if (isFileImage && !isFileGif) {
+      onStatus?.(
+        `Auto-adjusting #${newImages.length + 1} (${file.name}) to 1:1 Square Master Canvas (${PRODUCT_STANDARD_WIDTH}×${PRODUCT_STANDARD_HEIGHT}px)...`
+      );
+      file = await normalizeImageToMaster(
+        file,
+        PRODUCT_STANDARD_WIDTH,
+        PRODUCT_STANDARD_HEIGHT,
+        'contain',
+        0.92
+      );
+    }
+
+    onStatus?.(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);
+    const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const filePath = `${folder}/${Date.now()}-${i}-${sanitizedName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(bucket)
+      .upload(filePath, file, { cacheControl: '3600', upsert: true, contentType: file.type });
+
+    if (!uploadError) {
+      let detectedType = 'image';
+      if (isFileVideo) detectedType = 'video';
+      else if (isFileGif) detectedType = 'gif';
+
+      newImages.push({
+        path: filePath,
+        sort: newImages.length,
+        media_type: detectedType,
+      });
+    } else {
+      onError?.(uploadError.message);
+    }
+  }
+
+  return newImages;
+}
+
 export function MultiImageUploadPicker({
   bucket = 'product-images',
   folder = 'products',
@@ -523,58 +606,13 @@ export function MultiImageUploadPicker({
     try {
       setUploading(true);
       setError(null);
-      const newImages = [...images];
-
-      for (let i = 0; i < files.length; i++) {
-        if (newImages.length >= maxImages) break;
-        let file = files[i];
-
-        const isFileVideo = file.type.startsWith('video/');
-        const isFileImage = file.type.startsWith('image/');
-        const isFileGif = file.type === 'image/gif';
-
-        if (!isFileVideo && !isFileImage) continue;
-
-        if (file.size > 50 * 1024 * 1024) {
-          setError(`File ${file.name} exceeds 50MB limit`);
-          continue;
-        }
-
-        // Auto-normalize all image media directly to 1:1 Square Product Master Standard (1000x1000)
-        if (isFileImage && !isFileGif) {
-          setUploadStatus(
-            `Auto-adjusting #${newImages.length + 1} (${file.name}) to 1:1 Square Master Canvas (${PRODUCT_STANDARD_WIDTH}×${PRODUCT_STANDARD_HEIGHT}px)...`
-          );
-          file = await normalizeImageToMaster(
-            file,
-            PRODUCT_STANDARD_WIDTH,
-            PRODUCT_STANDARD_HEIGHT,
-            'contain',
-            0.92
-          );
-        }
-
-        setUploadStatus(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);
-        const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const filePath = `${folder}/${Date.now()}-${sanitizedName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from(bucket)
-          .upload(filePath, file, { cacheControl: '3600', upsert: true, contentType: file.type });
-
-        if (!uploadError) {
-          let detectedType = 'image';
-          if (isFileVideo) detectedType = 'video';
-          else if (isFileGif) detectedType = 'gif';
-
-          newImages.push({
-            path: filePath,
-            sort: newImages.length,
-            media_type: detectedType,
-          });
-        }
-      }
-
+      const newImages = await uploadProductMediaFiles(files, images, {
+        bucket,
+        folder,
+        maxImages,
+        onStatus: (msg) => setUploadStatus(msg),
+        onError: (msg) => setError(msg),
+      });
       onChange(newImages);
     } catch (err: any) {
       console.error('[Multi-upload Error]:', err);
@@ -661,11 +699,11 @@ export function MultiImageUploadPicker({
                   #{idx + 1}
                 </span>
                 {idx === 0 ? (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
                     Master Frame
                   </span>
                 ) : (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold uppercase tracking-wider shadow-xs">
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
                     Auto-Fitted
                   </span>
                 )}
@@ -707,7 +745,7 @@ export function MultiImageUploadPicker({
               <>
                 <UploadCloud className="w-6 h-6 text-primary" />
                 <span className="text-3xs font-bold uppercase">Upload Media</span>
-                <span className="text-[9px] text-muted">Image, GIF, Video</span>
+                <span className="text-[11px] text-muted">Image, GIF, Video</span>
               </>
             )}
           </button>

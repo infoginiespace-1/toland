@@ -121,9 +121,28 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     return true;
   });
 
-  const SIZES = ['28', '30', '32', '34', '36', '38'];
-  const FITS = ['Slim', 'Regular'];
-  const WASHES = ['Raw', 'Medium', 'Dark'];
+  const allVariants = rawProducts.flatMap((p: any) => p.variants || []);
+  const sizeOrder = ['26', '28', '30', '32', '34', '36', '38', '40', '42', 'S', 'M', 'L', 'XL', 'XXL'];
+  const dynamicSizes = Array.from(
+    new Set(['28', '30', '32', '34', '36', '38', ...allVariants.map((v: any) => String(v.size || '').trim()).filter(Boolean)])
+  ).sort((a, b) => {
+    const ia = sizeOrder.indexOf(a);
+    const ib = sizeOrder.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+  const dynamicFits = Array.from(
+    new Set(['Slim', 'Regular', ...allVariants.map((v: any) => String(v.fit || '').trim()).filter(Boolean)])
+  );
+  const dynamicWashes = Array.from(
+    new Set(['Raw', 'Medium', 'Dark', ...allVariants.map((v: any) => String(v.wash || '').trim()).filter(Boolean)])
+  );
+
+  const SIZES = dynamicSizes;
+  const FITS = dynamicFits;
+  const WASHES = dynamicWashes;
   const PRICE_RANGES = [
     { label: 'Under ₹1,499', val: 'under_1499' },
     { label: '₹1,500 – ₹1,999', val: '1500_1999' },
@@ -200,7 +219,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   href={createFilterUrl('sort', s.val)}
                   className={`px-3 py-1 rounded-lg font-bold transition-colors ${
                     active
-                      ? 'bg-primary text-white shadow-2xs'
+                      ? 'bg-primary text-white shadow-subtle'
                       : 'bg-surface-alt border border-border text-muted hover:text-text'
                   }`}
                 >
@@ -247,7 +266,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 href={createFilterUrl('sort', s.val)}
                 className={`px-2 py-1 rounded-lg text-3xs font-bold whitespace-nowrap transition-colors border ${
                   active
-                    ? 'bg-primary text-white border-primary shadow-xs'
+                    ? 'bg-primary text-white border-primary shadow-sm'
                     : 'bg-surface border-border text-muted hover:text-text'
                 }`}
               >
@@ -352,7 +371,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           href="/products"
           className={`px-3.5 py-1.5 rounded-full font-bold whitespace-nowrap transition-colors border ${
             !selectedCategory && !selectedFit && !selectedWash && !searchQuery
-              ? 'bg-primary text-white border-primary shadow-xs'
+              ? 'bg-primary text-white border-primary shadow-sm'
               : 'bg-surface-alt border-border text-muted hover:text-text'
           }`}
         >
@@ -366,7 +385,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               href={createFilterUrl('category', cat.slug)}
               className={`px-3.5 py-1.5 rounded-full font-bold whitespace-nowrap transition-colors border ${
                 isSelected
-                  ? 'bg-primary text-white border-primary shadow-xs'
+                  ? 'bg-primary text-white border-primary shadow-sm'
                   : 'bg-surface-alt border-border text-muted hover:text-text'
               }`}
             >
@@ -382,7 +401,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               href={createFilterUrl('fit', fit)}
               className={`px-3.5 py-1.5 rounded-full font-bold whitespace-nowrap transition-colors border ${
                 isSelected
-                  ? 'bg-primary text-white border-primary shadow-xs'
+                  ? 'bg-primary text-white border-primary shadow-sm'
                   : 'bg-surface-alt border-border text-muted hover:text-text'
               }`}
             >
@@ -395,7 +414,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       {/* Layout Grid: Filters Sidebar (Hidden on mobile) + Products Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         {/* Sidebar Filters - Desktop Only */}
-        <aside className="hidden lg:block space-y-6 bg-surface-alt border border-border p-6 rounded-2xl shadow-xs">
+        <aside className="hidden lg:block space-y-6 bg-surface-alt border border-border p-6 rounded-2xl shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-primary" />
@@ -446,7 +465,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               href={createFilterUrl('in_stock', inStockOnly ? '' : 'true')}
               className={`flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition-all ${
                 inStockOnly
-                  ? 'bg-primary text-white border-primary shadow-xs'
+                  ? 'bg-primary text-white border-primary shadow-sm'
                   : 'bg-surface border-border text-text hover:border-primary/50'
               }`}
             >
@@ -498,7 +517,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     href={createFilterUrl('size', size)}
                     className={`text-center py-2 rounded-lg text-xs font-mono font-bold transition-colors border ${
                       isSelected
-                        ? 'bg-primary text-white border-primary shadow-xs'
+                        ? 'bg-primary text-white border-primary shadow-sm'
                         : 'bg-surface border-border text-muted hover:border-primary/50'
                     }`}
                   >
@@ -521,7 +540,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     href={createFilterUrl('fit', fit.toLowerCase())}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
                       isSelected
-                        ? 'bg-primary text-white border-primary shadow-xs'
+                        ? 'bg-primary text-white border-primary shadow-sm'
                         : 'bg-surface border-border text-muted hover:border-primary/50'
                     }`}
                   >
@@ -544,7 +563,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     href={createFilterUrl('wash', wash.toLowerCase())}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
                       isSelected
-                        ? 'bg-primary text-white border-primary shadow-xs'
+                        ? 'bg-primary text-white border-primary shadow-sm'
                         : 'bg-surface border-border text-muted hover:border-primary/50'
                     }`}
                   >
@@ -570,12 +589,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 return (
                   <div
                     key={product.id}
-                    className="group rounded-2xl bg-surface-alt border border-border hover:border-primary/70 hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden shadow-2xs"
+                    className="group rounded-2xl bg-surface-alt border border-border hover:border-primary/70 hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden shadow-subtle"
                   >
                     {/* Visual Container (Universal 1:1 Square Standard) */}
                     <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
                       {discount > 0 && (
-                        <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-3xs font-extrabold uppercase bg-danger text-white shadow-xs pointer-events-none">
+                        <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-3xs font-extrabold uppercase bg-danger text-white shadow-sm pointer-events-none">
                           {discount}% OFF
                         </span>
                       )}
@@ -611,7 +630,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                               <Layers className="w-6 h-6 sm:w-10 sm:h-10" />
                             </div>
                             <span className="text-3xs sm:text-xs font-bold text-text line-clamp-1">{product.name}</span>
-                            <span className="text-[9px] sm:text-3xs text-muted font-medium mt-0.5 sm:mt-1">100% Cotton</span>
+                            <span className="text-[11px] sm:text-3xs text-muted font-medium mt-0.5 sm:mt-1">100% Cotton</span>
                           </div>
                         )}
                       </Link>
@@ -620,7 +639,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                     {/* Details */}
                     <div className="p-2.5 sm:p-5 flex-1 flex flex-col justify-between space-y-2 sm:space-y-4">
                       <div>
-                        <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-primary block mb-0.5 sm:mb-1 truncate">
+                        <span className="text-[11px] sm:text-[11px] font-bold uppercase tracking-wider text-primary block mb-0.5 sm:mb-1 truncate">
                           {product.category?.name || 'Denim'}
                         </span>
                         <Link href={`/products/${product.slug}`} className="block">
@@ -634,7 +653,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                           {sizes.map((sz: any) => (
                             <span
                               key={sz}
-                              className="px-1.5 py-0.5 rounded bg-surface border border-border text-[9px] sm:text-3xs font-mono font-semibold text-muted"
+                              className="px-1.5 py-0.5 rounded bg-surface border border-border text-[11px] sm:text-3xs font-mono font-semibold text-muted"
                             >
                               {sz}
                             </span>
@@ -646,13 +665,13 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                         <div className="min-w-0">
                           <div className="text-sm sm:text-base font-black text-text truncate">₹{product.base_price}</div>
                           {product.mrp && (
-                            <div className="text-[10px] sm:text-3xs text-muted line-through truncate">MRP ₹{product.mrp}</div>
+                            <div className="text-[11px] sm:text-3xs text-muted line-through truncate">MRP ₹{product.mrp}</div>
                           )}
                         </div>
 
                         <Link
                           href={`/products/${product.slug}`}
-                          className="px-2 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-primary text-white text-[10px] sm:text-xs font-bold hover:bg-primary-hover shadow-2xs transition-colors shrink-0"
+                          className="px-2 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-primary text-white text-[11px] sm:text-xs font-bold hover:bg-primary-hover shadow-subtle transition-colors shrink-0"
                         >
                           View
                         </Link>

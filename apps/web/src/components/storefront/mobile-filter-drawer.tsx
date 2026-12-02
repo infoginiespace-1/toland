@@ -115,13 +115,13 @@ export function MobileFilterDrawer({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-surface-alt border border-border text-xs font-bold text-text hover:border-primary/50 transition-colors shadow-2xs active:scale-95 cursor-pointer"
+        className="flex items-center justify-center gap-2 py-2 px-3.5 rounded-xl bg-surface-alt border border-border text-xs font-bold text-text hover:border-primary/50 transition-colors shadow-subtle active:scale-95 cursor-pointer"
         aria-label="Open Filters"
       >
         <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
         <span>Filters</span>
         {activeFiltersCount > 0 && (
-          <span className="w-4 h-4 rounded-full bg-primary text-white text-[10px] font-black flex items-center justify-center">
+          <span className="w-4 h-4 rounded-full bg-primary text-white text-[11px] font-black flex items-center justify-center">
             {activeFiltersCount}
           </span>
         )}
@@ -132,7 +132,7 @@ export function MobileFilterDrawer({
         <div className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
             onClick={() => setIsOpen(false)}
           />
 
@@ -182,7 +182,7 @@ export function MobileFilterDrawer({
                   onClick={() => handleApplyFilter('in_stock', inStockOnly ? '' : 'true')}
                   className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition-all ${
                     inStockOnly
-                      ? 'bg-primary text-white border-primary shadow-xs'
+                      ? 'bg-primary text-white border-primary shadow-sm'
                       : 'bg-surface border-border text-text hover:border-primary/50'
                   }`}
                 >
@@ -211,7 +211,7 @@ export function MobileFilterDrawer({
                     onClick={() => handleApplyFilter('category', '')}
                     className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors border text-left flex items-center justify-between ${
                       !selectedCategory
-                        ? 'bg-primary text-white border-primary shadow-xs'
+                        ? 'bg-primary text-white border-primary shadow-sm'
                         : 'bg-surface-alt border-border text-muted hover:text-text'
                     }`}
                   >
@@ -227,7 +227,7 @@ export function MobileFilterDrawer({
                         onClick={() => handleApplyFilter('category', cat.slug)}
                         className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors border text-left flex items-center justify-between truncate ${
                           isSelected
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-muted hover:text-text'
                         }`}
                       >
@@ -265,7 +265,7 @@ export function MobileFilterDrawer({
                         onClick={() => handleApplyFilter('size', size)}
                         className={`py-2.5 rounded-xl text-xs font-mono font-bold transition-colors border text-center ${
                           isSelected
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-slate-700 hover:border-primary/50'
                         }`}
                       >
@@ -287,7 +287,7 @@ export function MobileFilterDrawer({
                     onClick={() => handleApplyFilter('price_range', '')}
                     className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors border text-left flex items-center justify-between ${
                       !selectedPriceRange
-                        ? 'bg-primary text-white border-primary shadow-xs'
+                        ? 'bg-primary text-white border-primary shadow-sm'
                         : 'bg-surface-alt border-border text-muted hover:text-text'
                     }`}
                   >
@@ -303,7 +303,7 @@ export function MobileFilterDrawer({
                         onClick={() => handleApplyFilter('price_range', pr.val)}
                         className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors border text-left flex items-center justify-between ${
                           isSelected
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-muted hover:text-text'
                         }`}
                       >
@@ -330,7 +330,7 @@ export function MobileFilterDrawer({
                         onClick={() => handleApplyFilter('fit', fit.toLowerCase())}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors border ${
                           isSelected
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-slate-700 hover:border-primary/50'
                         }`}
                       >
@@ -356,7 +356,7 @@ export function MobileFilterDrawer({
                         onClick={() => handleApplyFilter('wash', wash.toLowerCase())}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors border ${
                           isSelected
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-sm'
                             : 'bg-surface-alt border-border text-slate-700 hover:border-primary/50'
                         }`}
                       >

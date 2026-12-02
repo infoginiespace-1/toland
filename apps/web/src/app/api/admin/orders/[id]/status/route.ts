@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { postD2cOrderAccounting } from '@/lib/d2c-orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,11 @@ export async function PUT(
       .eq('id', id);
 
     if (updateError) throw updateError;
+
+    // 2a. Auto-post D2C Sale Receipt into Accounting Day Book once marked paid
+    if (payment_status === 'paid' && status !== 'cancelled' && status !== 'returned') {
+      await postD2cOrderAccounting(adminDb, { ...order, payment_status: 'paid' }, 'receipt');
+    }
 
     // 2b. If cancelling order, restore product variants stock & record stock ledger reversals
     if (status === 'cancelled' && order.status !== 'cancelled') {
@@ -123,7 +129,7 @@ export async function PUT(
       const orderNo = order.order_no;
 
       if (status === 'packed') {
-        waBody = `Namaste ${address.name || 'Valued Customer'}!\n\nYour TOLAND order *${orderNo}* has completed stitching inspection and is now *Factory Packed* in tamper-proof packing at our Sheikhpura, Bihar facility.\n\nIt is queued for express courier pickup. Track progress:\nhttps://toland-web.vercel.app/track-order?q=${orderNo}`;
+        waBody = `Namaste ${address.name || 'Valued Customer'}!\n\nYour TOLAND order *${orderNo}* has completed stitching inspection and is now *Factory Packed* in tamper-proof packing at our Nalanda, Bihar facility.\n\nIt is queued for express courier pickup. Track progress:\nhttps://toland-web.vercel.app/track-order?q=${orderNo}`;
       } else if (status === 'shipped') {
         waBody = `Namaste ${address.name || 'Valued Customer'}!\n\nGreat news! Your TOLAND order *${orderNo}* has been *Dispatched* from our factory floor.\n\nCourier: ${courier || 'Express Logistics'}\nAWB: ${awb || 'Standard Surface'}\n\nTrack your package live:\nhttps://toland-web.vercel.app/track-order?q=${orderNo}`;
       } else if (status === 'delivered') {

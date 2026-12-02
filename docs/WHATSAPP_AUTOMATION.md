@@ -1,7 +1,7 @@
 # WhatsApp Automation & Baileys Bridge Guide
 
 **TOLAND (toland.pvt.ltd)** — Customer Engagement & Automation Suite  
-*Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)*
+*Nalanda, Bihar 803101 (India)*
 
 ---
 
@@ -78,7 +78,7 @@ Items: {{item_summary}}
 {Track your delivery here|Click to track}: {{tracking_link}}
 
 {Regards|Dhanyawaad},
-Team TOLAND Jeans (Sheikhpura, Bihar)
+Team TOLAND Jeans (Nalanda, Bihar)
 ```
 
 ### Available Dynamic Merge Fields
@@ -97,6 +97,6 @@ Automated bot rules are evaluated on all inbound messages in `/admin/whatsapp/au
 | Trigger Keyword | Match Type | Auto-Response Content |
 |---|---|---|
 | `CATALOG` / `CATALOGUE` | Contains | Sends latest PDF catalog download link and current top 10 retail jeans styles. |
-| `WHOLESALE` / `B2B` | Contains | Triggers B2B inquiry form, requests trade license / GSTIN, and notifies Sheikhpura sales desk. |
+| `WHOLESALE` / `B2B` | Contains | Triggers B2B inquiry form, requests trade license / GSTIN, and notifies Nalanda sales desk. |
 | `ORDER` / `STATUS` | Contains | Asks for 6-digit order ID and queries Supabase order database in real-time. |
 | `STOP` / `बंद` | Exact / Contains | Unsubscribes number from marketing campaigns and confirms opt-out. |

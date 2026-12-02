@@ -28,6 +28,7 @@ import {
   Shirt,
 } from 'lucide-react';
 import { BarcodeSvg } from '@/lib/barcode';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 export interface ProductionOperation {
   id: string;
@@ -358,7 +359,7 @@ export function BundlesManager({
       )}
 
       {/* Top Banner & KPI Stat Cards */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
@@ -376,6 +377,21 @@ export function BundlesManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Bundle QR Tracking"
+            filePrefix="TOLAND-Bundles"
+            columns={[
+              { header: 'Bundle #', key: 'bundle_no' },
+              { header: 'Batch #', accessor: (b) => b.production_order?.order_no || '' },
+              { header: 'Product', accessor: (b) => b.production_order?.product?.name || '' },
+              { header: 'Size', key: 'size' },
+              { header: 'Qty', key: 'piece_qty' },
+              { header: 'Station', key: 'current_station' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={filteredBundles}
+            summaryPairs={[{ label: 'Bundles', value: filteredBundles.length }]}
+          />
           <button
             onClick={() => refreshData()}
             disabled={loading}
@@ -391,7 +407,7 @@ export function BundlesManager({
               setSelectedBundleForPrint(null);
               setPrintTicketsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-semibold text-[#14532D] bg-[#F0F7F2] hover:bg-[#E3EFE7] transition shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-semibold text-[#14532D] bg-[#F0F7F2] hover:bg-[#E3EFE7] transition shadow-subtle"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Bundle Tickets</span>
@@ -399,7 +415,7 @@ export function BundlesManager({
 
           <button
             onClick={() => setActiveTab('floor_scanner')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 transition shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] text-xs font-bold hover:bg-[#E3EFE7] transition shadow-sm"
           >
             <ScanLine className="w-3.5 h-3.5" />
             <span>Floor QR Scanner</span>
@@ -407,7 +423,7 @@ export function BundlesManager({
 
           <button
             onClick={() => setGenerateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Generate Bundles (Cutting)</span>
@@ -417,7 +433,7 @@ export function BundlesManager({
 
       {/* KPI Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Active WIP Pieces</span>
             <span className="p-2 rounded-lg bg-emerald-50 text-[#14532D]">
@@ -428,7 +444,7 @@ export function BundlesManager({
           <span className="text-[11px] text-gray-500 mt-1 block">In cutting &amp; assembly lines</span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Bundles</span>
             <span className="p-2 rounded-lg bg-blue-50 text-blue-700">
@@ -439,7 +455,7 @@ export function BundlesManager({
           <span className="text-[11px] text-gray-500 mt-1 block">Active bundle lot tickets</span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Completed Bundles</span>
             <span className="p-2 rounded-lg bg-teal-50 text-teal-700">
@@ -450,7 +466,7 @@ export function BundlesManager({
           <span className="text-[11px] text-teal-600 font-medium mt-1 block">Passed all 10 operations</span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-xs">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Defect / Rework Hold</span>
             <span className="p-2 rounded-lg bg-rose-50 text-rose-700">
@@ -463,7 +479,7 @@ export function BundlesManager({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-[#CFE0D5] space-x-1 sm:space-x-3 bg-white px-4 pt-2 rounded-xl shadow-2xs">
+      <div className="flex border-b border-[#CFE0D5] space-x-1 sm:space-x-3 bg-white px-4 pt-2 rounded-xl shadow-subtle">
         <button
           onClick={() => setActiveTab('wip_radar')}
           className={`pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 ${
@@ -492,11 +508,11 @@ export function BundlesManager({
           onClick={() => setActiveTab('floor_scanner')}
           className={`pb-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition flex items-center gap-2 ${
             activeTab === 'floor_scanner'
-              ? 'border-amber-600 text-amber-700'
+              ? 'border-[#14532D] text-[#14532D]'
               : 'border-transparent text-gray-500 hover:text-gray-800'
           }`}
         >
-          <ScanLine className="w-4 h-4 text-amber-600" />
+          <ScanLine className="w-4 h-4 text-[#14532D]" />
           <span>Station Fast Scanner</span>
         </button>
 
@@ -546,7 +562,7 @@ export function BundlesManager({
           )}
 
           {/* Sequential Workstation Flow Line */}
-          <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-slate-900">Station-by-Station WIP Density &amp; Flow</h3>
@@ -587,7 +603,7 @@ export function BundlesManager({
                     key={op.id}
                     className={`p-4 rounded-xl border transition space-y-2 ${
                       isHot
-                        ? 'border-amber-400 bg-amber-50/60 shadow-xs'
+                        ? 'border-amber-400 bg-amber-50/60 shadow-sm'
                         : 'border-[#CFE0D5] bg-white hover:border-[#14532D]/40'
                     }`}
                   >
@@ -596,11 +612,11 @@ export function BundlesManager({
                         {idx + 1}. {op.code}
                       </span>
                       {isHot ? (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-200 text-amber-800">
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-200 text-amber-800">
                           HOT
                         </span>
                       ) : (
-                        <span className="text-[10px] text-gray-400 font-mono">{op.standard_smv}m</span>
+                        <span className="text-[11px] text-gray-400 font-mono">{op.standard_smv}m</span>
                       )}
                     </div>
 
@@ -617,7 +633,7 @@ export function BundlesManager({
                       </span>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-gray-500">
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-gray-500">
                       <span>Rate: ₹{op.piece_rate}/pc</span>
                       <span className="truncate max-w-[90px]" title={op.machine_type}>
                         {op.machine_type.split(' ')[0]}
@@ -647,7 +663,7 @@ export function BundlesManager({
 
           {/* Line Balancing Recommendations & Machine Allocation */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-3">
+            <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-3">
               <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-600" />
                 Line Efficiency &amp; SMV Target Analysis
@@ -672,7 +688,7 @@ export function BundlesManager({
               </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-3">
+            <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-3">
               <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#14532D]" />
                 Karigar Piece-Rate Wage Auto-Log
@@ -699,7 +715,7 @@ export function BundlesManager({
       {/* TAB 2: BUNDLES INVENTORY & PROGRESS DIRECTORY                         */}
       {/* --------------------------------------------------------------------- */}
       {activeTab === 'bundles_list' && (
-        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden space-y-4 p-5">
+        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden space-y-4 p-5">
           {/* Filters Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1">
@@ -773,7 +789,7 @@ export function BundlesManager({
                       <tr key={bundle.id} className="hover:bg-slate-50 transition">
                         <td className="py-3 px-3 font-mono font-bold text-[#14532D]">
                           {bundle.bundle_no}
-                          <span className="block text-[10px] text-gray-400 font-sans font-normal">
+                          <span className="block text-[11px] text-gray-400 font-sans font-normal">
                             Lot: {bundle.lot_no || 'LOT-01'}
                           </span>
                         </td>
@@ -781,7 +797,7 @@ export function BundlesManager({
                           <span className="font-semibold text-slate-900 block truncate max-w-[150px]">
                             {bundle.production_order?.product?.name || 'Denim Jeans'}
                           </span>
-                          <span className="text-[10px] text-gray-500 font-mono">
+                          <span className="text-[11px] text-gray-500 font-mono">
                             {bundle.production_order?.order_no}
                           </span>
                         </td>
@@ -797,12 +813,12 @@ export function BundlesManager({
                           <span className="font-semibold text-slate-800 block truncate max-w-[160px]">
                             {bundle.current_station}
                           </span>
-                          <span className="text-[10px] text-gray-500">
+                          <span className="text-[11px] text-gray-500">
                             {bundle.operation?.name || 'Pending Next'}
                           </span>
                         </td>
                         <td className="py-3 px-3 min-w-[130px]">
-                          <div className="flex items-center justify-between text-[10px] font-semibold text-gray-600 mb-1">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-gray-600 mb-1">
                             <span>
                               {completedOps}/{totalOps} ops
                             </span>
@@ -823,7 +839,7 @@ export function BundlesManager({
                         </td>
                         <td className="py-3 px-3 text-center">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                               bundle.status === 'completed'
                                 ? 'bg-teal-100 text-teal-800'
                                 : bundle.status === 'hold_defect'
@@ -862,7 +878,7 @@ export function BundlesManager({
                                 }
                                 setActiveTab('floor_scanner');
                               }}
-                              className="px-2 py-1 rounded-lg bg-amber-500 text-white font-semibold text-[11px] hover:bg-amber-600 transition"
+                              className="px-2 py-1 rounded-lg bg-[#14532D] text-white font-semibold text-[11px] hover:bg-[#0F3F22] transition"
                               title="Scan at Station"
                             >
                               Scan
@@ -885,9 +901,9 @@ export function BundlesManager({
       {activeTab === 'floor_scanner' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Scanner Form */}
-          <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-5">
+          <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-5">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+              <span className="w-8 h-8 rounded-xl bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5] flex items-center justify-center">
                 <ScanLine className="w-4 h-4" />
               </span>
               <div>
@@ -908,12 +924,12 @@ export function BundlesManager({
                     value={scanCodeInput}
                     onChange={(e) => setScanCodeInput(e.target.value)}
                     placeholder="Scan via barcode gun or type e.g. BND-TLD-PRD-2026-001-S32-001"
-                    className="w-full px-4 py-3 text-sm font-mono font-bold rounded-xl border-2 border-amber-400 bg-amber-50/20 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 text-sm font-mono font-bold rounded-xl border-2 border-[#14532D]/40 bg-[#F0F7F2]/40 focus:outline-none focus:ring-2 focus:ring-[#14532D]"
                     autoFocus
                     required
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    <ScanLine className="w-5 h-5 text-amber-600 animate-pulse" />
+                    <ScanLine className="w-5 h-5 text-[#14532D] animate-pulse" />
                   </span>
                 </div>
                 <span className="text-[11px] text-gray-500 mt-1 block">
@@ -1029,7 +1045,7 @@ export function BundlesManager({
               <button
                 type="submit"
                 disabled={scanning}
-                className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-50"
+                className="w-full py-3 px-4 rounded-xl bg-[#14532D] hover:bg-[#0F3F22] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-50"
               >
                 {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScanLine className="w-4 h-4" />}
                 <span>Record Station Scan &amp; Handover</span>
@@ -1039,7 +1055,7 @@ export function BundlesManager({
 
           {/* Last Scan Live Feedback Card */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-4">
+            <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
               <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#14532D]" />
                 Last Scan Confirmation
@@ -1051,7 +1067,7 @@ export function BundlesManager({
                     <span className="font-mono font-bold text-sm text-[#14532D]">
                       {lastScanResult.bundle?.bundle_no}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800">
                       SUCCESS
                     </span>
                   </div>
@@ -1109,7 +1125,7 @@ export function BundlesManager({
       {/* TAB 4: SCAN AUDIT LOG HISTORY                                         */}
       {/* --------------------------------------------------------------------- */}
       {activeTab === 'scan_history' && (
-        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-black text-slate-900">Floor Station Scan Audit Log</h3>
@@ -1150,13 +1166,13 @@ export function BundlesManager({
                       </td>
                       <td className="py-3 px-3 font-mono font-bold text-[#14532D]">
                         {scan.bundle?.bundle_no || 'Bundle'}
-                        <span className="block text-[10px] text-gray-400 font-sans">
+                        <span className="block text-[11px] text-gray-400 font-sans">
                           Size {scan.bundle?.size} ({scan.bundle?.piece_qty} pcs)
                         </span>
                       </td>
                       <td className="py-3 px-3">
                         <span className="font-semibold text-slate-900 block">{scan.operation?.name || 'Assembly'}</span>
-                        <span className="text-[10px] text-gray-500 font-mono">{scan.operation?.code}</span>
+                        <span className="text-[11px] text-gray-500 font-mono">{scan.operation?.code}</span>
                       </td>
                       <td className="py-3 px-3 font-medium text-slate-700">{scan.station_name}</td>
                       <td className="py-3 px-3">
@@ -1165,7 +1181,7 @@ export function BundlesManager({
                       <td className="py-3 px-3 text-center">
                         <span className="font-bold text-teal-700">{scan.pass_qty} pass</span>
                         {scan.defect_qty > 0 && (
-                          <span className="block text-[10px] font-bold text-rose-600">
+                          <span className="block text-[11px] font-bold text-rose-600">
                             {scan.defect_qty} defect ({scan.defect_reason || 'Alteration'})
                           </span>
                         )}
@@ -1186,8 +1202,8 @@ export function BundlesManager({
       {/* MODAL 1: GENERATE BUNDLES FROM CUTTING LAY                             */}
       {/* --------------------------------------------------------------------- */}
       {generateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
@@ -1220,7 +1236,7 @@ export function BundlesManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Cutting Lot / Marker No</label>
                   <input
@@ -1288,7 +1304,7 @@ export function BundlesManager({
       {/* MODAL 2: PRINT BUNDLE QR TICKETS / CARDS (PRINT STYLED)               */}
       {/* --------------------------------------------------------------------- */}
       {printTicketsModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
           <div className="bg-white rounded-3xl max-w-4xl w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-6 print:shadow-none print:border-none print:max-w-full print:p-0">
             {/* Header - Hidden in Print */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 print:hidden">
@@ -1332,13 +1348,13 @@ export function BundlesManager({
                     <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
                       <div>
                         <span className="text-[13px] font-black tracking-widest text-slate-900 uppercase">
-                          TOLAND DENIM CO.
+                          TOLAND
                         </span>
-                        <span className="text-[9px] text-gray-500 block">Bundle Route &amp; Pay Ticket</span>
+                        <span className="text-[11px] text-gray-500 block">Bundle Route &amp; Pay Ticket</span>
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-black text-slate-900">SIZE {b.size}</span>
-                        <span className="text-[10px] font-bold text-[#14532D] block">{b.piece_qty} PCS</span>
+                        <span className="text-[11px] font-bold text-[#14532D] block">{b.piece_qty} PCS</span>
                       </div>
                     </div>
 
@@ -1353,7 +1369,7 @@ export function BundlesManager({
                     </div>
 
                     {/* Metadata specs */}
-                    <div className="grid grid-cols-3 gap-1 text-[10px] py-1 bg-slate-50 border border-slate-200 rounded-lg p-2 font-semibold">
+                    <div className="grid grid-cols-3 gap-1 text-[11px] py-1 bg-slate-50 border border-slate-200 rounded-lg p-2 font-semibold">
                       <div>
                         <span className="text-gray-400 block text-[8px] uppercase">Batch No</span>
                         <span className="truncate block">{b.production_order?.order_no || 'TLD-PRD'}</span>
@@ -1370,10 +1386,10 @@ export function BundlesManager({
 
                     {/* 10 Operations Check-Off Table */}
                     <div className="space-y-1">
-                      <span className="text-[9px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[11px] font-bold uppercase text-slate-500 block">
                         Floor Assembly Routing:
                       </span>
-                      <div className="grid grid-cols-2 gap-1 text-[9px]">
+                      <div className="grid grid-cols-2 gap-1 text-[11px]">
                         {operations.map((op, i) => (
                           <div
                             key={op.id}

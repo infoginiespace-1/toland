@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
@@ -10,7 +9,6 @@ export async function GET() {
   if (!auth.allowed) {
     return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
   }
-  const supabase = createClient();
 
   const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
   const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
@@ -45,23 +43,54 @@ export async function GET() {
     // Bridge offline or sleeping, fall back to DB
   }
 
-  // 2. Fallback: Query wa_sessions from Supabase with admin privileges
+  // 2. Fallback: Query wa_sessions, wa_settings & queue counters from Supabase with admin privileges
   try {
     const supabaseAdmin = createAdminClient();
-    const { data: session } = await supabaseAdmin
-      .from('wa_sessions')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .single();
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(Date.now() + istOffsetMs);
+    const istMidnightUtc = new Date(
+      Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) - istOffsetMs
+    ).toISOString();
+
+    const [
+      { data: session },
+      { data: settings },
+      { count: queuedCount },
+      { count: sentTodayCount },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('wa_sessions')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin.from('wa_settings').select('*').limit(1).maybeSingle(),
+      supabaseAdmin
+        .from('wa_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'queued'),
+      supabaseAdmin
+        .from('wa_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'sent')
+        .gte('sent_at', istMidnightUtc),
+    ]);
 
     return NextResponse.json({
       success: true,
       source: 'database_fallback',
-      status: session?.status || 'disconnected',
-      connected_phone: session?.connected_phone || null,
-      qr: session?.qr || null,
-      updated_at: session?.updated_at || null,
+      status: (session as any)?.status || 'disconnected',
+      connected_phone: (session as any)?.connected_phone || null,
+      qr: (session as any)?.qr || null,
+      updated_at: (session as any)?.updated_at || null,
+      queue: {
+        paused: (settings as any)?.queue_paused || false,
+        failure_streak: (settings as any)?.failure_streak || 0,
+        queued_count: queuedCount || 0,
+        sent_today: sentTodayCount || 0,
+        daily_cap: (settings as any)?.daily_cap || 500,
+        hourly_cap: (settings as any)?.hourly_cap || 60,
+      },
     });
   } catch (dbErr: any) {
     return NextResponse.json({

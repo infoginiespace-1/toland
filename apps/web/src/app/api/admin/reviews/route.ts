@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
@@ -11,7 +11,6 @@ export async function GET(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
@@ -45,7 +44,6 @@ export async function PUT(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const body = await request.json();
     const { id, status, is_featured } = body;
@@ -68,6 +66,11 @@ export async function PUT(request: NextRequest) {
 
     if (error) throw error;
 
+    try {
+      revalidatePath('/');
+      revalidatePath('/products');
+    } catch {}
+
     return NextResponse.json({ success: true, review });
   } catch (err: any) {
     console.error('[Admin Reviews PUT Error]:', err);
@@ -81,7 +84,6 @@ export async function DELETE(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -93,6 +95,11 @@ export async function DELETE(request: NextRequest) {
     const supabaseAdmin = createAdminClient();
     const { error } = await supabaseAdmin.from('reviews').delete().eq('id', id);
     if (error) throw error;
+
+    try {
+      revalidatePath('/');
+      revalidatePath('/products');
+    } catch {}
 
     return NextResponse.json({ success: true, message: 'Review deleted successfully' });
   } catch (err: any) {

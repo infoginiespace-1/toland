@@ -66,7 +66,7 @@ export function FitFinderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="fixed inset-0"
         onClick={onClose}
@@ -103,22 +103,22 @@ export function FitFinderModal({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-text">Your Height</span>
                   <span className="font-mono font-bold text-primary">
-                    {heightFt === '5.4' ? "5'4\" (163 cm)" :
-                     heightFt === '5.6' ? "5'6\" (168 cm)" :
-                     heightFt === '5.8' ? "5'8\" (173 cm)" :
-                     heightFt === '5.10' ? "5'10\" (178 cm)" :
-                     heightFt === '6.0' ? "6'0\" (183 cm)" :
-                     "6'2\"+ (188+ cm)"}
+                    {heightFt === '5.4' ?"5'4\" (163 cm)" :
+                     heightFt === '5.6' ?"5'6\" (168 cm)" :
+                     heightFt === '5.8' ?"5'8\" (173 cm)" :
+                     heightFt === '5.10' ?"5'10\" (178 cm)" :
+                     heightFt === '6.0' ?"6'0\" (183 cm)" :
+"6'2\"+ (188+ cm)"}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {[
-                    { val: '5.4', label: "5'4\"" },
-                    { val: '5.6', label: "5'6\"" },
-                    { val: '5.8', label: "5'8\"" },
-                    { val: '5.10', label: "5'10\"" },
-                    { val: '6.0', label: "6'0\"" },
-                    { val: '6.2', label: "6'2\"+" },
+                    { val: '5.4', label:"5'4\"" },
+                    { val: '5.6', label:"5'6\"" },
+                    { val: '5.8', label:"5'8\"" },
+                    { val: '5.10', label:"5'10\"" },
+                    { val: '6.0', label:"6'0\"" },
+                    { val: '6.2', label:"6'2\"+" },
                   ].map((h) => (
                     <button
                       key={h.val}
@@ -126,7 +126,7 @@ export function FitFinderModal({
                       onClick={() => setHeightFt(h.val)}
                       className={`py-2 rounded-xl text-xs font-bold border transition-colors ${
                         heightFt === h.val
-                          ? 'bg-primary text-white border-primary shadow-xs'
+                          ? 'bg-primary text-white border-primary shadow-sm'
                           : 'bg-surface-alt border-border text-muted hover:text-text'
                       }`}
                     >
@@ -173,7 +173,7 @@ export function FitFinderModal({
                       onClick={() => setFitPreference(f.id as any)}
                       className={`p-3 rounded-2xl border text-left transition-all ${
                         fitPreference === f.id
-                          ? 'border-primary bg-primary/5 text-primary shadow-xs'
+                          ? 'border-primary bg-primary/5 text-primary shadow-sm'
                           : 'border-border bg-surface-alt text-muted hover:border-primary/40'
                       }`}
                     >

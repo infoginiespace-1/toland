@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { postAccountingVoucher, round2 } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -227,6 +228,24 @@ export async function PUT(request: NextRequest) {
       .single()) as any;
 
     if (error) throw error;
+
+    const deltaPaid = round2(Math.max(0, nextPaid - Number(existing.paid_amount || 0)));
+    if (deltaPaid > 0) {
+      await postAccountingVoucher(supabase, {
+        voucher_type: 'payment',
+        account_id: body.account_id || null,
+        party_type: 'karigar',
+        party_id: existing.karigar_id,
+        party_name: existing.karigar?.name || `Job Work ${existing.challan_no}`,
+        taxable_amount: deltaPaid,
+        total_amount: deltaPaid,
+        payment_mode: body.payment_mode || 'cash',
+        utr_ref: existing.challan_no,
+        source_module: 'erp_job_work',
+        source_id: id,
+        notes: `Outwork Challan ${existing.challan_no} payout`,
+      });
+    }
 
     return NextResponse.json({ success: true, challan: updated });
   } catch (err: any) {

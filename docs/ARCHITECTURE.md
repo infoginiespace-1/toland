@@ -1,7 +1,7 @@
 # System Architecture & Technical Specifications
 
 **TOLAND (toland.pvt.ltd)** — Industrial Denim Jeans & Casual Apparel Manufacturer  
-*Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)*
+*Nalanda, Bihar 803101 (India)*
 
 ---
 
@@ -77,7 +77,7 @@ All tables run on PostgreSQL with Row-Level Security (RLS) enabled. Schema chang
 4. `20261126000004_whatsapp_tables.sql` — WhatsApp sessions, messages queue, and inbound logs.
 5. `20261126000005_storefront_seed.sql` — Apparel categories, products, coupons, and inventory.
 6. `20261126000006_erp_manufacturing.sql` — Suppliers, raw materials, BOM, purchase orders, 5-stage production tracker, stock ledger, B2B wholesale pricing tiers.
-7. `20261126000007_erp_seed.sql` — Sheikhpura mill suppliers, denim fabric rolls, buttons, zippers, BOMs, active POs.
+7. `20261126000007_erp_seed.sql` — Nalanda mill suppliers, denim fabric rolls, buttons, zippers, BOMs, active POs.
 8. `20261126000008_crm_seed.sql` — CRM customer stages, B2B leads pipeline, follow-up tasks, activity logs, WhatsApp templates, broadcast campaigns, auto-reply rules, anti-ban settings.
 
 ### Security Hierarchy (RBAC)

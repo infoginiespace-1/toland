@@ -1,7 +1,7 @@
 # ERP & Manufacturing Operations SOP
 
 **TOLAND (toland.pvt.ltd)** — Industrial Apparel Manufacturing Facility  
-*Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)*
+*Nalanda, Bihar 803101 (India)*
 
 ---
 

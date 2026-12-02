@@ -16,6 +16,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import Link from 'next/link';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface CategoryItem {
   id: string;
@@ -117,7 +119,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
   };
 
   const handleDelete = async (cat: CategoryItem) => {
-    if (!confirm(`Delete category "${cat.name}"? Products under this category will become uncategorized.`)) {
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Delete category "${cat.name}"? Products under this category will become uncategorized.`, confirmLabel: 'Delete', danger: true }))) {
       return;
     }
 
@@ -132,7 +134,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
       }
       router.refresh();
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      showAppToast(`Error: ${err.message}`, 'error');
     } finally {
       setDeletingId(null);
     }
@@ -162,18 +164,32 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Category</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Denim Categories"
+            filePrefix="TOLAND-Categories"
+            columns={[
+              { header: 'Sort', key: 'sort' },
+              { header: 'Name', key: 'name' },
+              { header: 'Slug', key: 'slug' },
+              { header: 'Status', accessor: (c) => (c.is_active ? 'Active' : 'Inactive') },
+            ]}
+            rows={categories}
+            summaryPairs={[{ label: 'Categories', value: categories.length }]}
+          />
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Category</span>
+          </button>
+        </div>
       </div>
 
       {/* Categories Grid Table */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -278,10 +294,10 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 animate-in zoom-in-95 duration-200">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 z-10 max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">
                 {editingCategory ? `Edit: ${editingCategory.name}` : 'Create New Category'}
@@ -332,7 +348,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Sort Sequence

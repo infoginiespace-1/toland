@@ -20,14 +20,14 @@ export async function GET() {
         .from('erp_fabric_rolls')
         .select(`
           *,
-          raw_material:erp_raw_materials(id, name, code, unit, stock_qty)
+          raw_material:raw_materials(id, name, type, unit, stock_qty)
         `)
         .order('created_at', { ascending: false })
         .limit(300),
       supabase
-        .from('erp_raw_materials')
-        .select('id, name, code, category, stock_qty')
-        .eq('category', 'fabric')
+        .from('raw_materials')
+        .select('id, name, type, unit, stock_qty')
+        .eq('type', 'fabric')
         .order('name', { ascending: true }),
     ]);
 
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
           width_inches: Number(width_inches) || 58,
           status: 'in_stock',
         })
-        .select(`*, raw_material:erp_raw_materials(id, name, code)`)
+        .select(`*, raw_material:raw_materials(id, name, type)`)
         .single();
 
       if (error) throw error;
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
       const { data, error } = await supabase
         .from('erp_fabric_rolls')
         .insert(newRolls)
-        .select(`*, raw_material:erp_raw_materials(id, name, code)`);
+        .select(`*, raw_material:raw_materials(id, name, type)`);
 
       if (error) throw error;
       return NextResponse.json({ success: true, rolls: data });
@@ -200,7 +200,7 @@ export async function PUT(request: NextRequest) {
         .from('erp_fabric_rolls')
         .update(updates)
         .eq('id', id)
-        .select(`*, raw_material:erp_raw_materials(id, name, code)`)
+        .select(`*, raw_material:raw_materials(id, name, type)`)
         .single();
 
       if (error) throw error;

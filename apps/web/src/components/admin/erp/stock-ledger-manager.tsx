@@ -18,7 +18,7 @@ import {
   CheckCircle2,
   Download,
 } from 'lucide-react';
-import { downloadCsv } from '@/lib/csv-export';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface LedgerItem {
   id: string;
@@ -166,28 +166,25 @@ export function StockLedgerManager({
             Immutable movement history for raw fabric, trims, packaging, and finished denim jeans.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              downloadCsv(
-                `toland-stock-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['Date', 'Category', 'Item', 'Change Qty', 'Reason', 'Ref ID'],
-                filteredLedger.map((entry) => [
-                  new Date(entry.created_at).toLocaleString('en-IN'),
-                  entry.item_type,
-                  getItemLabel(entry.item_type, entry.item_id),
-                  entry.change,
-                  entry.reason,
-                  entry.ref_id || '',
-                ])
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#CFE0D5] text-slate-700 rounded-lg hover:border-[#14532D] hover:text-[#14532D] text-sm font-medium transition cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export CSV</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Stock Ledger Audit Trail"
+            filePrefix="TOLAND-Stock-Ledger"
+            columns={[
+              { header: 'Date', accessor: (e) => new Date(e.created_at).toLocaleString('en-IN') },
+              { header: 'Category', key: 'item_type' },
+              { header: 'Item', accessor: (e) => getItemLabel(e.item_type, e.item_id) },
+              { header: 'Change Qty', key: 'change' },
+              { header: 'Reason', key: 'reason' },
+              { header: 'Ref ID', key: 'ref_id' },
+            ]}
+            rows={filteredLedger}
+            summaryPairs={[
+              { label: 'Entries', value: filteredLedger.length },
+              { label: 'Inward', value: inFlowCount },
+              { label: 'Outward', value: outFlowCount },
+            ]}
+          />
 
           <button
             onClick={openAdjustmentModal}
@@ -387,8 +384,8 @@ export function StockLedgerManager({
 
       {/* ADJUSTMENT MODAL */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">

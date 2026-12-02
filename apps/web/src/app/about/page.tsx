@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 
 export const metadata = {
-  title: 'About TOLAND | Sheikhpura Denim Manufacturing',
-  description: 'Learn about TOLAND Private Limited, authentic denim jeans manufacturer based in Sheikhpura, Bihar.',
+  title: 'About TOLAND | Nalanda Denim Manufacturing',
+  description: 'Learn about TOLAND Private Limited, authentic denim jeans manufacturer based in Nalanda, Bihar.',
 };
 
 export default function AboutPage() {
@@ -26,7 +26,7 @@ export default function AboutPage() {
           <span>Our Story & Facility</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-black text-text tracking-tight">
-          Crafting Heavyweight Denim in Sheikhpura, Bihar
+          Crafting Heavyweight Denim in Nalanda, Bihar
         </h1>
         <p className="text-sm sm:text-base text-muted leading-relaxed">
           TOLAND Private Limited was founded on a simple conviction: premium quality denim jeans should not cost a
@@ -37,14 +37,14 @@ export default function AboutPage() {
 
       {/* Factory Story */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-        <div className="p-8 rounded-3xl bg-surface-alt border border-border space-y-4 shadow-xs">
+        <div className="p-8 rounded-3xl bg-surface-alt border border-border space-y-4 shadow-sm">
           <div className="flex items-center gap-2 text-primary">
             <Building2 className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-wider">Manufacturing Unit</span>
           </div>
           <h2 className="text-2xl font-black text-text">Direct In-House Production</h2>
           <p className="text-xs text-muted leading-relaxed">
-            Located in Khetalpura, Barbigha (Sheikhpura 811101), our facility houses computer-guided fabric cutting tables,
+            Located in Nalanda, Bihar (803101), our facility houses computer-guided fabric cutting tables,
             heavy-duty industrial chainstitch sewing lines, dedicated enzyme stone-washing tumblers, and precision finishing
             stations.
           </p>
@@ -79,7 +79,7 @@ export default function AboutPage() {
             <h3 className="text-lg font-bold text-text">Empowering Bihar&apos;s Textile Artisans</h3>
             <p className="text-xs text-muted leading-relaxed">
               We take deep pride in training and employing skilled cutters, tailors, and quality technicians locally in
-              Sheikhpura, contributing to the economic growth of the region.
+              Nalanda, contributing to the economic growth of the region.
             </p>
           </div>
         </div>
@@ -91,13 +91,13 @@ export default function AboutPage() {
           <h3 className="text-base font-black text-text">Corporate & Factory Address</h3>
           <p className="text-xs text-muted flex items-center gap-2">
             <MapPin className="w-4 h-4 text-primary shrink-0" />
-            <span>TOLAND Private Limited — Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)</span>
+            <span>TOLAND Private Limited — Nalanda, Bihar 803101 (India)</span>
           </p>
         </div>
 
         <Link
           href="/products"
-          className="px-6 py-3 rounded-xl bg-primary text-white text-xs font-extrabold uppercase tracking-wide hover:bg-primary-hover shadow-xs transition-colors shrink-0"
+          className="px-6 py-3 rounded-xl bg-primary text-white text-xs font-extrabold uppercase tracking-wide hover:bg-primary-hover shadow-sm transition-colors shrink-0"
         >
           Explore Catalog
         </Link>

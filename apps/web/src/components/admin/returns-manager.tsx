@@ -14,6 +14,8 @@ import {
   ExternalLink,
   Package,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface ReturnHistoryRow {
   id: string;
@@ -135,7 +137,7 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to update ticket');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error updating ticket');
+      showAppToast(err?.message || 'Error updating ticket', 'error');
     } finally {
       setProcessingId(null);
     }
@@ -164,10 +166,27 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
             Approve customer 7-day doorstep exchanges, schedule courier pickups, and dispatch WhatsApp updates.
           </p>
         </div>
+
+        <ModuleExportBar
+          moduleTitle="Returns & Exchanges Desk"
+          filePrefix="TOLAND-Returns"
+          columns={[
+            { header: 'Ticket ID', key: 'ticketId' },
+            { header: 'Order No', key: 'orderNo' },
+            { header: 'Type', key: 'requestType' },
+            { header: 'Customer', key: 'customerName' },
+            { header: 'Phone', key: 'customerPhone' },
+            { header: 'City/State', key: 'cityState' },
+            { header: 'Amount (INR)', key: 'total' },
+            { header: 'Status', key: 'currentStatus' },
+          ]}
+          rows={filteredTickets}
+          summaryPairs={[{ label: 'Tickets', value: filteredTickets.length }]}
+        />
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -216,7 +235,7 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
             return (
               <div
                 key={t.orderId}
-                className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-xs space-y-4"
+                className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="space-y-1">
@@ -229,7 +248,7 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
                         <span>Order #{t.orderNo}</span>
                         <ExternalLink className="w-3 h-3" />
                       </Link>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${getBadge(t.currentStatus)}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${getBadge(t.currentStatus)}`}>
                         {t.currentStatus.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -254,7 +273,7 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
                       type="button"
                       disabled={busy}
                       onClick={() => handleAction(t.orderId, t.ticketId, 'exchange_approved')}
-                      className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl bg-[#14532D] text-white text-xs font-semibold hover:bg-[#0F3F22] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                       <span>Approve &amp; Schedule Pickup</span>

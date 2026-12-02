@@ -64,7 +64,7 @@ export function DenimCompareModal() {
 
       {/* Comparison Modal Table */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white border border-border rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-6 relative max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-4 border-b border-border">
@@ -77,7 +77,7 @@ export function DenimCompareModal() {
                     Denim Specs Comparison
                   </h3>
                   <p className="text-xs text-muted">
-                    Side-by-side comparison of authentic Sheikhpura weaves & cuts.
+                    Side-by-side comparison of authentic Nalanda weaves & cuts.
                   </p>
                 </div>
               </div>

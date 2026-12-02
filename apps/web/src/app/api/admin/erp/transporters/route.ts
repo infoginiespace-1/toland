@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
         const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
 
         const waText =
-          `*TOLAND APPARELS - DISPATCH & BILTY (LR) ADVICE* 🚛\n\n` +
+          `*TOLAND - DISPATCH & BILTY (LR) ADVICE* 🚛\n\n` +
           `Dear *${party_name}*,\n` +
           `Aapka wholesale denim shipment dispatch kar diya gaya hai:\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +

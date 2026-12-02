@@ -1,7 +1,7 @@
 # Deployment & Launch Handover Manual
 
 **TOLAND (toland.pvt.ltd)** — Production Infrastructure Handover  
-*Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)*
+*Nalanda, Bihar 803101 (India)*
 
 ---
 
@@ -63,7 +63,7 @@ RAZORPAY_WEBHOOK_SECRET=[SECRET]
 
 # Company Profile
 NEXT_PUBLIC_COMPANY_NAME=TOLAND
-NEXT_PUBLIC_COMPANY_ADDRESS=Sheikhpura, Barbigha, Khetalpura 811101, Bihar, India
+NEXT_PUBLIC_COMPANY_ADDRESS=Nalanda, Bihar 803101, India
 NEXT_PUBLIC_COMPANY_GST=10AAAAA0000A1Z5
 ```
 

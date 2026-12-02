@@ -5,17 +5,20 @@ import { useRouter } from 'next/navigation';
 import {
   Bot,
   Plus,
+  Edit,
   Trash2,
   CheckCircle2,
   XCircle,
   Search,
-  MessageSquare,
   FileSpreadsheet,
   AlertTriangle,
   Loader2,
-  X,
   Sparkles,
+  Info,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ModalDialog } from '@/components/ui/modal-dialog';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface AutoReplyRule {
   id: string;
@@ -41,6 +44,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
   const router = useRouter();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<AutoReplyRule | null>(null);
   const [keyword, setKeyword] = useState('');
   const [matchType, setMatchType] = useState<'exact' | 'contains' | 'regex'>('exact');
   const [templateKey, setTemplateKey] = useState('');
@@ -68,7 +72,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       const kw = (rule.keyword || '').trim();
       if (!kw) continue;
 
-      // Support comma-separated multi-keywords (e.g. "HI , HELLO , HYE , GOOD MORNING")
+      // Support comma-separated multi-keywords (e.g."HI , HELLO , HYE , GOOD MORNING")
       const tokens = kw
         .split(',')
         .map((k) => k.trim().toLowerCase())
@@ -90,7 +94,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       if (matched) {
         const tpl = templates.find((t) => t.key === rule.reply_template_key);
         const fallback =
-          `Namaste Valued Customer! Welcome to *TOLAND Denim Pvt. Ltd.* (Sheikhpura, Bihar).\n` +
+          `Namaste Valued Customer! Welcome to *TOLAND Denim Pvt. Ltd.* (Nalanda, Bihar).\n` +
           `• Shop Denim: https://toland-web.vercel.app/products\n` +
           `• Track Order: https://toland-web.vercel.app/track-order\n` +
           `• Bulk Wholesale: https://toland-web.vercel.app/b2b`;
@@ -107,6 +111,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
   };
 
   const openCreateModal = () => {
+    setEditingRule(null);
     setKeyword('');
     setMatchType('exact');
     setTemplateKey(templates[0]?.key || '');
@@ -115,7 +120,17 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
     setModalOpen(true);
   };
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const openEditModal = (rule: AutoReplyRule) => {
+    setEditingRule(rule);
+    setKeyword(rule.keyword);
+    setMatchType(rule.match_type);
+    setTemplateKey(rule.reply_template_key || '');
+    setIsActive(rule.is_active);
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const handleSaveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!keyword.trim()) {
       setError('Keyword trigger is required');
@@ -126,24 +141,36 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       setLoading(true);
       setError(null);
 
+      const isEdit = Boolean(editingRule);
       const res = await fetch('/api/admin/whatsapp/auto-replies', {
-        method: 'POST',
+        method: isEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          keyword,
-          match_type: matchType,
-          reply_template_key: templateKey || null,
-          is_active: isActive,
-        }),
+        body: JSON.stringify(
+          isEdit
+            ? {
+                id: editingRule!.id,
+                keyword,
+                match_type: matchType,
+                reply_template_key: templateKey || null,
+                is_active: isActive,
+              }
+            : {
+                keyword,
+                match_type: matchType,
+                reply_template_key: templateKey || null,
+                is_active: isActive,
+              }
+        ),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create rule');
+      if (!res.ok) throw new Error(data.error || 'Failed to save rule');
 
       setModalOpen(false);
+      showAppToast(isEdit ? 'Auto-reply rule updated.' : 'Auto-reply rule created.', 'success');
       router.refresh();
     } catch (err: any) {
-      setError(err?.message || 'Error creating rule');
+      setError(err?.message || 'Error saving rule');
     } finally {
       setLoading(false);
     }
@@ -161,14 +188,14 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to update rule');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error toggling rule');
+      showAppToast(err?.message || 'Error toggling rule', 'error');
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this auto-reply rule?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to delete this auto-reply rule?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(id);
@@ -179,7 +206,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete rule');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting rule');
+      showAppToast(err?.message || 'Error deleting rule', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -205,17 +232,31 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
             Instant 24/7 conversational bot responses for catalogs, rate inquiries, swatch samples, and order tracking.
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Add Bot Rule
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="WhatsApp Auto-Reply Rules"
+            filePrefix="TOLAND-WA-Bot-Rules"
+            columns={[
+              { header: 'Keyword', key: 'keyword' },
+              { header: 'Match Type', key: 'match_type' },
+              { header: 'Template Key', key: 'reply_template_key' },
+              { header: 'Active', accessor: (r) => (r.is_active ? 'Yes' : 'No') },
+            ]}
+            rows={filteredRules}
+            summaryPairs={[{ label: 'Rules', value: filteredRules.length }]}
+          />
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Add Bot Rule
+          </button>
+        </div>
       </div>
 
       {/* Live Auto-Reply Simulator */}
-      <div className="bg-white rounded-xl border border-[#CFE0D5] p-4 shadow-xs space-y-3">
+      <div className="bg-white rounded-xl border border-[#CFE0D5] p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-bold text-[#14532D] uppercase tracking-wider">
             <Sparkles className="w-4 h-4 text-emerald-600" />
@@ -243,7 +284,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
             className={`p-3 rounded-lg border text-xs ${
               testResult.matched
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-amber-50 border-amber-200 text-amber-900'
+                : 'bg-[#F0F7F2] border-[#CFE0D5] text-slate-800'
             }`}
           >
             {testResult.matched && testResult.rule ? (
@@ -260,12 +301,12 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
               </div>
             ) : (
               <div className="space-y-1">
-                <div className="font-semibold flex items-center gap-2 text-amber-900">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <div className="font-semibold flex items-center gap-2 text-[#14532D]">
+                  <Sparkles className="w-4 h-4 text-[#14532D] shrink-0" />
                   <span>No exact keyword rule matched this message.</span>
                 </div>
-                <p className="text-[11px] text-amber-800 leading-relaxed pl-6">
-                  ✨ <strong>Live WhatsApp Behavior:</strong> Live chat me yeh message drop nahi hoga — yeh automatic <strong>Gemini AI Natural Assistant</strong> ko trigger karega jo customer ka live order context aur product details dekh kar reply bhejega.
+                <p className="text-[11px] text-slate-600 leading-relaxed pl-6">
+                  <strong>Live WhatsApp Behavior:</strong> Live chat me yeh message drop nahi hoga — yeh automatic <strong>Gemini AI Natural Assistant</strong> ko trigger karega jo customer ka live order context aur product details dekh kar reply bhejega.
                 </p>
               </div>
             )}
@@ -306,8 +347,8 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
               {filteredRules.map((rule) => {
                 const matchColors: Record<string, string> = {
                   exact: 'bg-emerald-100 text-emerald-800',
-                  contains: 'bg-blue-100 text-blue-800',
-                  regex: 'bg-purple-100 text-purple-800',
+                  contains: 'bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]',
+                  regex: 'bg-slate-100 text-slate-700 border border-slate-200',
                 };
 
                 return (
@@ -318,7 +359,7 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase ${
                           matchColors[rule.match_type] || 'bg-gray-100 text-gray-700'
                         }`}
                       >
@@ -357,18 +398,29 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
                     </td>
 
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleDelete(rule.id)}
-                        disabled={deletingId === rule.id}
-                        className="p-1.5 text-gray-400 hover:text-rose-600 transition rounded-lg hover:bg-gray-50"
-                        title="Delete Rule"
-                      >
-                        {deletingId === rule.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(rule)}
+                          className="p-1.5 text-gray-500 hover:text-[#14532D] transition rounded-lg hover:bg-[#F0F7F2] cursor-pointer"
+                          title="Edit Rule"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(rule.id)}
+                          disabled={deletingId === rule.id}
+                          className="p-1.5 text-gray-400 hover:text-rose-600 transition rounded-lg hover:bg-gray-50 cursor-pointer"
+                          title="Delete Rule"
+                        >
+                          {deletingId === rule.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -378,113 +430,108 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
         </div>
       </div>
 
-      {/* CREATE RULE MODAL */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">
-                  <Bot className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-gray-900">Add Auto-Reply Bot Rule</h3>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {error && (
-              <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Trigger Keyword / Phrase *
-                </label>
-                <input
-                  type="text"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="e.g. CATALOG, PRICE, SAMPLE, TRACK"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] font-mono"
-                  required
-                />
-                <p className="text-[11px] text-gray-500 mt-1">
-                  💡 <strong>Tip:</strong> Multiple words comma se separate karke likh sakte hain (e.g. <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">hi, hello, hye, good morning</code>)
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Match Type</label>
-                <select
-                  value={matchType}
-                  onChange={(e) => setMatchType(e.target.value as any)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                >
-                  <option value="exact">Exact Match (Message equals keyword)</option>
-                  <option value="contains">Contains (Keyword appears anywhere in message)</option>
-                  <option value="regex">Regular Expression</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Response Template</label>
-                <select
-                  value={templateKey}
-                  onChange={(e) => setTemplateKey(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-                >
-                  <option value="">Default Friendly Greeting</option>
-                  {templates.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.name} (#{t.key})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="activeRule"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D] focus:ring-[#14532D]"
-                />
-                <label htmlFor="activeRule" className="text-xs text-gray-700 font-medium cursor-pointer">
-                  Rule is active and will respond automatically
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50"
-                >
-                  {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Save Bot Rule
-                </button>
-              </div>
-            </form>
+      {/* CREATE / EDIT RULE MODAL */}
+      <ModalDialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Bot className="w-4 h-4 text-[#14532D]" />
+            <span>{editingRule ? 'Edit Auto-Reply Bot Rule' : 'Add Auto-Reply Bot Rule'}</span>
+          </span>
+        }
+        subtitle="Keyword triggers respond automatically 24/7 before falling back to Gemini AI"
+        maxWidthClass="max-w-md"
+      >
+        {error && (
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
-        </div>
-      )}
+        )}
+
+        <form onSubmit={handleSaveSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Trigger Keyword / Phrase *
+            </label>
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="e.g. CATALOG, PRICE, SAMPLE, TRACK"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D] font-mono"
+              required
+            />
+            <p className="text-[11px] text-gray-500 mt-1 flex items-start gap-1">
+              <Info className="w-3.5 h-3.5 text-[#14532D] shrink-0 mt-0.5" />
+              <span>
+                <strong>Tip:</strong> Multiple words comma se separate karke likh sakte hain (e.g. <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-800">hi, hello, hye, good morning</code>)
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Match Type</label>
+            <select
+              value={matchType}
+              onChange={(e) => setMatchType(e.target.value as any)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            >
+              <option value="exact">Exact Match (Message equals keyword)</option>
+              <option value="contains">Contains (Keyword appears anywhere in message)</option>
+              <option value="regex">Regular Expression</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Response Template</label>
+            <select
+              value={templateKey}
+              onChange={(e) => setTemplateKey(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5] focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            >
+              <option value="">Default Friendly Greeting</option>
+              {templates.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.name} (#{t.key})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="checkbox"
+              id="activeRule"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D] focus:ring-[#14532D]"
+            />
+            <label htmlFor="activeRule" className="text-xs text-gray-700 font-medium cursor-pointer">
+              Rule is active and will respond automatically
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#CFE0D5]">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-xs font-medium transition disabled:opacity-50 cursor-pointer"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {editingRule ? 'Update Bot Rule' : 'Save Bot Rule'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

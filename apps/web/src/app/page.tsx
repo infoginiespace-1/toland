@@ -66,7 +66,7 @@ export default async function HomePage() {
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
                 <Sparkles className="w-3.5 h-3.5 text-accent" />
-                <span>Direct From Sheikhpura Manufacturing Facility</span>
+                <span>Direct From Nalanda Manufacturing Facility</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]">
@@ -77,14 +77,13 @@ export default async function HomePage() {
               </h1>
 
               <p className="text-sm sm:text-base text-muted max-w-xl leading-relaxed">
-                We cut, stitch, stone-wash, and finish 100% ring-spun cotton denim jeans at our factory in Sheikhpura,
-                Barbigha (Bihar). Authentic manufacturer pricing with zero middleman markups.
+                We cut, stitch, stone-wash, and finish 100% ring-spun cotton denim jeans at our factory in Nalanda (Bihar). Authentic manufacturer pricing with zero middleman markups.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <Link
                   href="/products"
-                  className="px-6 py-3 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 shadow-card hover:shadow-card-hover transition-all flex items-center gap-2"
+                  className="px-6 py-3 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3F22] shadow-card hover:shadow-card-hover transition-all flex items-center gap-2"
                 >
                   <span>Shop Denim Collection</span>
                   <ArrowRight className="w-4 h-4" />
@@ -149,8 +148,8 @@ export default async function HomePage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
-                      Sheikhpura Cut
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      Nalanda Cut
                     </span>
                     <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-primary transition-colors">
                       {category.name}
@@ -199,13 +198,13 @@ export default async function HomePage() {
               return (
                 <div
                   key={product.id}
-                  className="group rounded-2xl bg-white border border-border hover:border-slate-300 hover:shadow-card-hover transition-all flex flex-col justify-between overflow-hidden shadow-2xs"
+                  className="group rounded-2xl bg-white border border-border hover:border-slate-300 hover:shadow-card-hover transition-all flex flex-col justify-between overflow-hidden shadow-subtle"
                 >
                   {/* Image Visual Container (Universal 1:1 Square Standard) */}
                   <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
                     {/* Badge */}
                     {discountPercent > 0 && (
-                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase bg-danger text-white shadow-subtle pointer-events-none">
+                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-[11px] font-bold uppercase bg-danger text-white shadow-subtle pointer-events-none">
                         {discountPercent}% OFF
                       </span>
                     )}
@@ -241,7 +240,7 @@ export default async function HomePage() {
                             <Layers className="w-6 h-6 sm:w-8 sm:h-8" />
                           </div>
                           <span className="text-3xs sm:text-xs font-semibold text-text line-clamp-1">{product.name}</span>
-                          <span className="text-[9px] sm:text-[11px] text-muted font-normal mt-0.5 sm:mt-1">100% Cotton</span>
+                          <span className="text-[11px] sm:text-[11px] text-muted font-normal mt-0.5 sm:mt-1">100% Cotton</span>
                         </div>
                       )}
                     </Link>
@@ -250,7 +249,7 @@ export default async function HomePage() {
                   {/* Details */}
                   <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2 sm:space-y-3">
                     <div>
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-primary block mb-0.5 truncate">
+                      <span className="text-[11px] sm:text-[11px] font-bold uppercase tracking-wider text-primary block mb-0.5 truncate">
                         {product.category?.name || 'Denim'}
                       </span>
                       <Link href={`/products/${product.slug}`} className="block">
@@ -264,7 +263,7 @@ export default async function HomePage() {
                         {availableSizes.map((size: any) => (
                           <span
                             key={size}
-                            className="px-1.5 py-0.5 rounded bg-surface-alt border border-border text-[9px] sm:text-[11px] font-mono font-medium text-muted"
+                            className="px-1.5 py-0.5 rounded bg-surface-alt border border-border text-[11px] sm:text-[11px] font-mono font-medium text-muted"
                           >
                             {size}
                           </span>
@@ -276,13 +275,13 @@ export default async function HomePage() {
                       <div className="min-w-0">
                         <div className="text-sm sm:text-base font-bold text-slate-900 truncate">₹{product.base_price}</div>
                         {product.mrp && (
-                          <div className="text-[10px] sm:text-xs text-muted line-through truncate">MRP ₹{product.mrp}</div>
+                          <div className="text-[11px] sm:text-xs text-muted line-through truncate">MRP ₹{product.mrp}</div>
                         )}
                       </div>
 
                       <Link
                         href={`/products/${product.slug}`}
-                        className="px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-slate-900 text-white text-[10px] sm:text-xs font-medium hover:bg-slate-800 transition-colors shadow-subtle shrink-0"
+                        className="px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-slate-900 text-white text-[11px] sm:text-xs font-medium hover:bg-slate-800 transition-colors shadow-subtle shrink-0"
                       >
                         View
                       </Link>
@@ -305,7 +304,7 @@ export default async function HomePage() {
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-semibold uppercase tracking-wider text-accent">Vertical Manufacturing</span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-              Sheikhpura In-House Production Process
+              Nalanda In-House Production Process
             </h2>
             <p className="text-xs sm:text-sm text-muted mt-2">
               Every pair of TOLAND jeans undergoes a strict 5-stage quality audit at our Bihar manufacturing unit.
@@ -313,7 +312,7 @@ export default async function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-2xs space-y-2">
+            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                 1
               </div>
@@ -321,7 +320,7 @@ export default async function HomePage() {
               <p className="text-xs text-muted leading-relaxed">Precision computer-guided fabric cutting to avoid warp and bias twist.</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-2xs space-y-2">
+            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                 2
               </div>
@@ -329,7 +328,7 @@ export default async function HomePage() {
               <p className="text-xs text-muted leading-relaxed">Core-spun poly-cotton thread with reinforced double-needle chainstitch.</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-2xs space-y-2">
+            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                 3
               </div>
@@ -337,7 +336,7 @@ export default async function HomePage() {
               <p className="text-xs text-muted leading-relaxed">Natural pumice and eco-enzymes creating authentic vintage fades.</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-2xs space-y-2">
+            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                 4
               </div>
@@ -345,7 +344,7 @@ export default async function HomePage() {
               <p className="text-xs text-muted leading-relaxed">Solid brass shanks, heavy-duty zippers, and stress-point bar-tacks.</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-2xs space-y-2">
+            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                 5
               </div>
@@ -371,7 +370,7 @@ export default async function HomePage() {
             </h2>
             <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
               Order bulk denim lots (50 to 5,000+ pieces) with tiered wholesale pricing, custom tags, and guaranteed
-              dispatch timelines directly from our Sheikhpura factory.
+              dispatch timelines directly from our Nalanda factory.
             </p>
           </div>
 

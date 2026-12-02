@@ -126,7 +126,7 @@ export default async function OrderTrackingPage({ params }: OrderTrackingPagePro
             </span>
             <Link
               href={`/orders/${orderRecord.order_no}/invoice`}
-              className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-white hover:bg-slate-50 text-slate-900 border border-border shadow-2xs flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-white hover:bg-slate-50 text-slate-900 border border-border shadow-subtle flex items-center gap-1.5 transition-colors"
             >
               <FileText className="w-3.5 h-3.5 text-primary" />
               <span>Tax Invoice (PDF)</span>
@@ -153,7 +153,7 @@ export default async function OrderTrackingPage({ params }: OrderTrackingPagePro
                   key={stage.key}
                   className={`p-3.5 rounded-xl border transition-all ${
                     isCurrent
-                      ? 'bg-surface border-primary ring-1 ring-primary shadow-xs'
+                      ? 'bg-surface border-primary ring-1 ring-primary shadow-sm'
                       : isPast
                       ? 'bg-surface-alt border-success/40'
                       : 'bg-surface/40 border-border/60 opacity-60'
@@ -262,7 +262,7 @@ export default async function OrderTrackingPage({ params }: OrderTrackingPagePro
         {/* Total Summary */}
         <div className="pt-4 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
           <div className="text-muted">
-            Includes GST and direct shipping from Sheikhpura, Bihar manufacturing warehouse.
+            Includes GST and direct shipping from Nalanda, Bihar manufacturing warehouse.
           </div>
           <div className="text-right">
             <span className="text-muted text-xs mr-2">Total Amount:</span>

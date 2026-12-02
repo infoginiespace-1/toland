@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { triggerBridgeEndpoint, verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await verifyApiPermission(['wa_inbox', 'wa_autoreplies']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
     const body = await request.json();
     const { phone, message, sender_name } = body;
 
@@ -17,22 +25,39 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return NextResponse.json({ error: 'Valid 10-digit phone number is required' }, { status: 400 });
+    }
     const normalizedPhone = `91${cleanPhone}`;
-    const buyerName = sender_name || 'Customer';
 
     const supabase = createAdminClient();
 
-    // 1. Fetch live customer context (Latest Order status if any)
-    const { data: latestOrder } = (await (supabase.from('orders') as any)
-      .select('order_no, status, total, payment_method, notes, created_at, address_line1, city')
-      .like('phone', `%${cleanPhone}%`)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()) as any;
+    // 1. Fetch live customer context (CRM profile + Latest Order via address_snapshot JSONB)
+    const [{ data: crmContact }, { data: latestOrder }] = (await Promise.all([
+      (supabase.from('customers_crm') as any)
+        .select('name, stage')
+        .ilike('phone', `%${cleanPhone}%`)
+        .limit(1)
+        .maybeSingle(),
+      (supabase.from('orders') as any)
+        .select('order_no, status, total, payment_method, notes, created_at, address_snapshot')
+        .filter('address_snapshot->>phone', 'ilike', `%${cleanPhone}%`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ])) as any[];
 
-    let orderContextText = 'No recent order found for this phone number.';
+    const cleanSenderName =
+      sender_name && !String(sender_name).startsWith('+') ? String(sender_name).trim() : '';
+    const buyerName = crmContact?.name || cleanSenderName || 'Customer';
+
+    let orderContextText = crmContact?.stage
+      ? `CRM Segment: ${String(crmContact.stage).toUpperCase()}. No recent D2C order found.`
+      : 'No recent order found for this phone number.';
     if (latestOrder) {
-      orderContextText = `Latest Order: #${latestOrder.order_no}, Status: ${latestOrder.status}, Total: ₹${latestOrder.total} (${latestOrder.payment_method}), Delivery City: ${latestOrder.city}. Notes: ${latestOrder.notes || 'None'}.`;
+      const snap = latestOrder.address_snapshot || {};
+      const city = snap.city || snap.state || 'India';
+      orderContextText = `Latest Order: #${latestOrder.order_no}, Status: ${latestOrder.status}, Total: ₹${latestOrder.total} (${latestOrder.payment_method}), Delivery City: ${city}. Notes: ${latestOrder.notes || 'None'}.`;
     }
 
     // 2. Prepare Gemini Prompt
@@ -45,14 +70,14 @@ export async function POST(request: NextRequest) {
 
     if (geminiKey) {
       const systemInstruction = `
-You are the official AI WhatsApp Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Sheikhpura, Bihar, India.
+You are the official AI WhatsApp Concierge for "TOLAND DENIM & APPAREL", an authentic direct-to-consumer and wholesale denim manufacturing brand located in Nalanda, Bihar, India.
 
 Key Brand Facts:
-- We manufacture high-quality jeans in-house at our Sheikhpura, Barbigha factory.
+- We manufacture high-quality jeans in-house at our Nalanda, Bihar factory.
 - Fits: Slim Fit, Regular Straight, Relaxed Comfort.
 - Washes: Raw Indigo, Mid-Blue Whiskered, Vintage Tint, Deep Black.
 - Pricing: Direct factory pricing starting ₹699 - ₹999 (MRP ₹1,499+).
-- Shipping: Free delivery over ₹999. Dispatches within 24 hours from Sheikhpura.
+- Shipping: Free delivery over ₹999. Dispatches within 24 hours from Nalanda.
 - Return/Exchange: 7-day easy doorstep return and size exchange across India.
 - Store Link: https://toland-web.vercel.app/products
 - Track Link: https://toland-web.vercel.app/track-order
@@ -72,8 +97,8 @@ Instructions:
 `;
 
       const modelsToTry = [
-        'gemini-3.1-flash-lite',
-        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash',
         'gemini-flash-latest',
       ];
 
@@ -117,7 +142,7 @@ Instructions:
     if (!aiReplyText) {
       aiReplyText =
         `Namaste ${buyerName}! 🙏\n\n` +
-        `Welcome to *TOLAND Denim* (Sheikhpura Manufacturing Unit).\n` +
+        `Welcome to *TOLAND Denim* (Nalanda Manufacturing Unit).\n` +
         `Hamari team aapke message ka review kar rahi hai aur jaldi hi reply karegi.\n\n` +
         `• Products dekhein: https://toland-web.vercel.app/products\n` +
         `• Order track karein: https://toland-web.vercel.app/track-order\n` +

@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const auth = await verifyApiPermission('wa_templates');
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const { data: templates, error } = await supabase
       .from('wa_templates')
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const body = await request.json();
     const { key, name, body: bodyText, variables = [], category = 'transactional', is_active = true } = body;
@@ -70,7 +70,7 @@ export async function PUT(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const body = await request.json();
     const { id, name, body: bodyText, variables, category, is_active } = body;
@@ -107,7 +107,7 @@ export async function DELETE(request: NextRequest) {
     if (!auth.allowed) {
       return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

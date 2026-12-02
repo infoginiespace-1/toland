@@ -2,7 +2,9 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { MultiImageUploadPicker } from '@/components/admin/image-upload-picker';
+import { MultiImageUploadPicker, type UploadedProductMediaItem } from '@/components/admin/image-upload-picker';
+import { AiProductCopilot } from '@/components/admin/ai-product-copilot';
+import type { ParsedProductAutofill } from '@/lib/ai-product-parser';
 import {
   Save,
   ArrowLeft,
@@ -78,9 +80,34 @@ export function ProductForm({
   const [metaDescription, setMetaDescription] = useState(initialData?.meta_description || '');
 
   // Images state
-  const [images, setImages] = useState<Array<{ id?: string; path: string; sort?: number }>>(
+  const [images, setImages] = useState<UploadedProductMediaItem[]>(
     initialData?.images || []
   );
+
+  const handleAiAutofill = (
+    aiData: ParsedProductAutofill,
+    uploadedImages?: UploadedProductMediaItem[]
+  ) => {
+    if (aiData.name) setName(aiData.name);
+    if (aiData.slug) setSlug(aiData.slug);
+    if (aiData.category_id) setCategoryId(aiData.category_id);
+    if (aiData.description) setDescription(aiData.description);
+    if (aiData.base_price) setBasePrice(String(aiData.base_price));
+    if (aiData.mrp) setMrp(String(aiData.mrp));
+    if (aiData.gst_percent) setGstPercent(String(aiData.gst_percent));
+    if (aiData.hsn_code) setHsnCode(aiData.hsn_code);
+    if (aiData.meta_title) setMetaTitle(aiData.meta_title);
+    if (aiData.meta_description) setMetaDescription(aiData.meta_description);
+    if (Array.isArray(aiData.variants) && aiData.variants.length > 0) {
+      setVariants(aiData.variants);
+    }
+    if (uploadedImages && uploadedImages.length > 0) {
+      setImages(uploadedImages);
+    }
+    setSuccess(
+      `AI Product Copilot auto-filled"${aiData.name}" with ${aiData.variants?.length || 0} variant(s)! Review below & click Publish.`
+    );
+  };
 
   // Variants state
   const [variants, setVariants] = useState<VariantItem[]>(
@@ -328,7 +355,7 @@ export function ProductForm({
       </div>
 
       {/* Manufacturing-to-Storefront Pipeline Stepper */}
-      <div className="bg-white rounded-2xl p-5 border border-[#CFE0D5] shadow-xs">
+      <div className="bg-white rounded-2xl p-5 border border-[#CFE0D5] shadow-sm">
         <div className="flex items-center justify-between mb-3 border-b border-[#CFE0D5] pb-2">
           <div className="flex items-center gap-2">
             <Scissors className="w-4 h-4 text-primary" />
@@ -337,7 +364,7 @@ export function ProductForm({
             </h2>
           </div>
           <span className="text-3xs font-mono text-muted">
-            Factory Unit: Barbigha, Sheikhpura
+            Factory Unit: Nalanda, Bihar
           </span>
         </div>
 
@@ -388,11 +415,18 @@ export function ProductForm({
         </div>
       )}
 
+      {/* AI Product Copilot (Photos + Hinglish Prompt / Catalog PDF Auto-Fill) */}
+      <AiProductCopilot
+        categories={categories}
+        existingImages={images}
+        onApplyAutofill={handleAiAutofill}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column (2 Cols): Basic Info, Pricing & Variants */}
         <div className="lg:col-span-2 space-y-6">
           {/* 1. General Details Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               General Information
             </h2>
@@ -453,7 +487,7 @@ export function ProductForm({
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Artisanal 100% cotton ring-spun denim stitched at our Sheikhpura, Bihar factory..."
+                  placeholder="Artisanal 100% cotton ring-spun denim stitched at our Nalanda, Bihar factory..."
                   className="w-full px-3.5 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/50 text-xs text-text focus:outline-none focus:border-primary leading-relaxed"
                 />
               </div>
@@ -461,7 +495,7 @@ export function ProductForm({
           </div>
 
           {/* 2. Pricing & Live Manufacturing COGS Analysis Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-[#CFE0D5] pb-2">
               <h2 className="text-sm font-bold uppercase tracking-wider text-primary">
                 Pricing & Landed Manufacturing COGS
@@ -589,7 +623,7 @@ export function ProductForm({
           </div>
 
           {/* 3. Variants Matrix Builder Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#CFE0D5] pb-3">
               <div>
                 <h2 className="text-sm font-bold uppercase tracking-wider text-primary">
@@ -706,7 +740,7 @@ export function ProductForm({
         {/* Right Column (1 Col): Media, Publishing Status, SEO */}
         <div className="space-y-6">
           {/* Status & Visibility Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               Visibility & Publishing
             </h2>
@@ -745,7 +779,7 @@ export function ProductForm({
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-text block">Auto-Slide Images (PDP)</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold uppercase ${
                         autoSlide ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-600'
                       }`}
                     >
@@ -769,7 +803,7 @@ export function ProductForm({
           </div>
 
           {/* Supabase Storage Media Picker Card */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-[#CFE0D5] pb-2">
               <h2 className="text-sm font-bold uppercase tracking-wider text-primary">
                 Product Images ({images.length})
@@ -791,7 +825,7 @@ export function ProductForm({
           </div>
 
           {/* Search Engine Optimization */}
-          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-xs space-y-3">
+          <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-3">
             <h2 className="text-sm font-bold uppercase tracking-wider text-primary border-b border-[#CFE0D5] pb-2">
               SEO Metadata
             </h2>
@@ -817,7 +851,7 @@ export function ProductForm({
                 rows={2}
                 value={metaDescription}
                 onChange={(e) => setMetaDescription(e.target.value)}
-                placeholder="Direct factory denim manufactured in Sheikhpura, Bihar..."
+                placeholder="Direct factory denim manufactured in Nalanda, Bihar..."
                 className="w-full px-3.5 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/50 text-xs text-text focus:outline-none focus:border-primary"
               />
             </div>

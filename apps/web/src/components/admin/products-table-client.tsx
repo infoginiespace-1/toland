@@ -17,6 +17,8 @@ import {
   AlertCircle,
   Eye,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface ProductsTableClientProps {
   products: any[];
@@ -59,7 +61,7 @@ export function ProductsTableClient({
   });
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete "${name}"? This will also remove its variants and images.`)) {
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Are you sure you want to delete "${name}"? This will also remove its variants and images.`, confirmLabel: 'Delete', danger: true }))) {
       return;
     }
 
@@ -74,7 +76,7 @@ export function ProductsTableClient({
       }
       router.refresh();
     } catch (err: any) {
-      alert(`Error deleting product: ${err.message}`);
+      showAppToast(`Error deleting product: ${err.message}`, 'error');
     } finally {
       setDeletingId(null);
     }
@@ -91,7 +93,7 @@ export function ProductsTableClient({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden space-y-4 p-5">
+    <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden space-y-4 p-5">
       {/* Search and Filters Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#CFE0D5]">
         <div className="relative flex-1 max-w-md">
@@ -130,6 +132,26 @@ export function ProductsTableClient({
             <option value="active">Active Only</option>
             <option value="inactive">Inactive Only</option>
           </select>
+
+          <ModuleExportBar
+            compact
+            moduleTitle="Products Catalog"
+            filePrefix="TOLAND-Products"
+            columns={[
+              { header: 'Product Name', key: 'name' },
+              { header: 'Slug', key: 'slug' },
+              { header: 'MRP (INR)', key: 'mrp' },
+              { header: 'Sale Price (INR)', key: 'base_price' },
+              {
+                header: 'Total Stock',
+                accessor: (p) =>
+                  (p.variants || []).reduce((s: number, v: any) => s + Number(v.stock_qty || 0), 0),
+              },
+              { header: 'Active', accessor: (p) => (p.is_active ? 'Active' : 'Draft') },
+            ]}
+            rows={filtered}
+            summaryPairs={[{ label: 'Total Styles', value: filtered.length }]}
+          />
         </div>
       </div>
 
@@ -212,7 +234,7 @@ export function ProductsTableClient({
                     </Link>
                     <Link
                       href={`/admin/products/${product.id}/edit`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-3xs font-bold shadow-2xs hover:bg-primary-hover"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-3xs font-bold shadow-subtle hover:bg-primary-hover"
                     >
                       <Edit className="w-3 h-3" />
                       <span>Edit</span>

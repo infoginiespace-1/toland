@@ -17,7 +17,12 @@ import {
   MapPin,
   ExternalLink,
   Package,
+  Camera,
+  ScanLine,
+  Sparkles,
 } from 'lucide-react';
+import { ErpOcrScanner } from './erp-ocr-scanner';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 interface Transporter {
   id: string;
@@ -120,6 +125,108 @@ export function TransportersManager({
   });
 
   const [loading, setLoading] = useState(false);
+  const [isOcrScanning, setIsOcrScanning] = useState(false);
+  const [ocrSuccessMsg, setOcrSuccessMsg] = useState('');
+  const biltyFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleOcrBiltyExtracted = (ext: any) => {
+    setBiltyForm((prev) => ({
+      ...prev,
+      bilty_no: ext.bilty_no || ext.lr_number || ext.bill_no || prev.bilty_no,
+      destination_city: ext.destination_city || ext.destination || prev.destination_city,
+      party_name: ext.consignee_party || ext.vendor || prev.party_name,
+      booking_date: ext.booking_date || ext.date || prev.booking_date,
+      bales_cartons_count: ext.cartons_count ? String(ext.cartons_count) : (ext.cartons ? String(ext.cartons) : prev.bales_cartons_count),
+      gross_weight_kg: ext.gross_weight_kg ? String(ext.gross_weight_kg) : prev.gross_weight_kg,
+      freight_amount: ext.freight_amount ? String(ext.freight_amount) : (ext.amount ? String(ext.amount) : prev.freight_amount),
+      freight_mode: ext.freight_mode || prev.freight_mode,
+      vehicle_no: ext.vehicle_no || prev.vehicle_no,
+      eway_bill_no: ext.eway_bill_no || prev.eway_bill_no,
+      notes: ext.notes || prev.notes,
+    }));
+
+    if (ext.transporter_name || ext.vendor) {
+      const searchName = ext.transporter_name || ext.vendor;
+      const matchedT = transporters.find(
+        (t) =>
+          t.name.toLowerCase().includes(searchName.toLowerCase()) ||
+          searchName.toLowerCase().includes(t.name.toLowerCase())
+      );
+      if (matchedT) {
+        setBiltyForm((prev) => ({ ...prev, transporter_id: matchedT.id }));
+      }
+    }
+    showToast('Bilty PDF / Photo scanned & form auto-filled!', 'success');
+  };
+
+  const handleScanBilty = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsOcrScanning(true);
+    setOcrSuccessMsg('');
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const base64 = reader.result as string;
+          const res = await fetch('/api/admin/erp/ocr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageBase64: base64,
+              mimeType: file.type || 'image/jpeg',
+              documentType: 'bilty',
+            }),
+          });
+
+          const json = await res.json();
+          if (json.success && json.extracted) {
+            const ext = json.extracted;
+            setBiltyForm((prev) => ({
+              ...prev,
+              bilty_no: ext.lr_number || ext.bill_no || prev.bilty_no,
+              destination_city: ext.destination || prev.destination_city,
+              party_name: ext.vendor || prev.party_name,
+              booking_date: ext.date || prev.booking_date,
+              bales_cartons_count: ext.cartons ? String(ext.cartons) : prev.bales_cartons_count,
+              freight_amount: ext.freight_amount ? String(ext.freight_amount) : (ext.amount ? String(ext.amount) : prev.freight_amount),
+              notes: ext.notes || prev.notes,
+            }));
+
+            // Match transporter if name present
+            if (ext.vendor) {
+              const matchedT = transporters.find(
+                (t) =>
+                  t.name.toLowerCase().includes(ext.vendor.toLowerCase()) ||
+                  ext.vendor.toLowerCase().includes(t.name.toLowerCase())
+              );
+              if (matchedT) {
+                setBiltyForm((prev) => ({ ...prev, transporter_id: matchedT.id }));
+              }
+            }
+
+            setIsBiltyModalOpen(true);
+            setOcrSuccessMsg('✨ Bilty document scanned successfully via AI OCR!');
+            showToast('Bilty scanned and auto-filled!', 'success');
+          } else {
+            showToast('Could not extract bilty fields automatically', 'error');
+          }
+        } catch (fetchErr: any) {
+          showToast('OCR Error: ' + fetchErr.message, 'error');
+        } finally {
+          setIsOcrScanning(false);
+          if (biltyFileInputRef.current) biltyFileInputRef.current.value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err: any) {
+      setIsOcrScanning(false);
+      showToast('Scan failed: ' + err.message, 'error');
+      if (biltyFileInputRef.current) biltyFileInputRef.current.value = '';
+    }
+  };
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -255,7 +362,7 @@ export function TransportersManager({
         body: JSON.stringify({
           phone,
           message:
-            `*TOLAND APPARELS - DISPATCH & BILTY (LR) ADVICE* 🚛\n\n` +
+            `*TOLAND - DISPATCH & BILTY (LR) ADVICE* 🚛\n\n` +
             `Dear *${bilty.party_name}*,\n` +
             `Aapka wholesale shipment dispatch ho chuka hai:\n` +
             `━━━━━━━━━━━━━━━━━━━━\n` +
@@ -335,26 +442,62 @@ export function TransportersManager({
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-neutral-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2.5">
-            <Truck className="w-7 h-7 text-[#14532D] dark:text-emerald-500" />
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+            <Truck className="w-7 h-7 text-[#14532D]" />
             Transporter & Bilty (Lorry Receipt / LR) Logistics
           </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Book road transport bilties, manage consignor gate passes, and auto-dispatch WhatsApp tracking advice to B2B buyers.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="Transporters & Bilty (LR) Register"
+            filePrefix="TOLAND-Bilty-LR"
+            columns={[
+              { header: 'Bilty / LR #', key: 'bilty_no' },
+              { header: 'Transporter', accessor: (b) => b.transporter?.name || '' },
+              { header: 'Party', key: 'party_name' },
+              { header: 'Destination', key: 'destination_city' },
+              { header: 'Date', key: 'booking_date' },
+              { header: 'Cartons', key: 'bales_cartons_count' },
+              { header: 'Freight (INR)', key: 'freight_amount' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={filteredBilties}
+            summaryPairs={[{ label: 'Bilties', value: filteredBilties.length }]}
+          />
+          <input
+            type="file"
+            ref={biltyFileInputRef}
+            onChange={handleScanBilty}
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+          />
+          <button
+            onClick={() => biltyFileInputRef.current?.click()}
+            disabled={isOcrScanning}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-sm font-semibold transition disabled:opacity-50"
+            title="Scan physical bilty or gate pass with AI OCR"
+          >
+            <Camera className="w-4 h-4 text-emerald-600" />
+            <span>{isOcrScanning ? 'Scanning Bilty...' : 'Scan Bilty (AI OCR)'}</span>
+          </button>
           <button
             onClick={() => setIsTransporterModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-gray-50 text-gray-800 dark:text-neutral-200 text-sm font-medium transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-medium transition"
           >
             <Building className="w-4 h-4 text-emerald-600" />
             Add Transporter
           </button>
           <button
-            onClick={() => setIsBiltyModalOpen(true)}
+            onClick={() => {
+              setOcrSuccessMsg('');
+              setIsBiltyModalOpen(true);
+            }}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
           >
             <Plus className="w-4 h-4" />
@@ -365,45 +508,45 @@ export function TransportersManager({
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Transporters</span>
-            <Building className="w-4 h-4 text-[#14532D] dark:text-emerald-400" />
+            <Building className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalTransporters}
           </p>
           <p className="text-xs text-gray-500 mt-1">Carriers registered</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>In Transit</span>
-            <Truck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Truck className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-2">
+          <p className="text-2xl font-bold text-blue-600 mt-2">
             {metrics.activeDispatched} Shipments
           </p>
           <p className="text-xs text-gray-500 mt-1">En-route to buyers</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>Total Packages</span>
-            <Package className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Package className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+          <p className="text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalCartons} Bales / Cartons
           </p>
           <p className="text-xs text-gray-500 mt-1">Wholesale dispatches</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
-          <div className="flex items-center justify-between text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase">
+        <div className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase">
             <span>To-Pay Freight</span>
-            <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <MapPin className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-2">
+          <p className="text-2xl font-bold text-amber-600 mt-2">
             ₹{metrics.toPayFreight.toLocaleString('en-IN')}
           </p>
           <p className="text-xs text-gray-500 mt-1">Payable at destination</p>
@@ -411,13 +554,13 @@ export function TransportersManager({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-neutral-800">
+      <div className="flex items-center gap-2 border-b border-gray-200">
         <button
           onClick={() => setActiveTab('bilties')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'bilties'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Truck className="w-4 h-4" />
@@ -428,8 +571,8 @@ export function TransportersManager({
           onClick={() => setActiveTab('transporters')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
             activeTab === 'transporters'
-              ? 'border-[#14532D] text-[#14532D] dark:border-emerald-500 dark:text-emerald-400 font-semibold'
-              : 'border-transparent text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
           }`}
         >
           <Building className="w-4 h-4" />
@@ -448,7 +591,7 @@ export function TransportersManager({
                 placeholder="Search bilty no, party, city, carrier..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -456,7 +599,7 @@ export function TransportersManager({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm"
+                className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
               >
                 <option value="all">All Shipment Statuses</option>
                 <option value="dispatched">Dispatched</option>
@@ -466,9 +609,9 @@ export function TransportersManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800/50 text-gray-500 dark:text-neutral-400 text-xs font-semibold uppercase border-b border-gray-200 dark:border-neutral-800">
+              <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3">Bilty (LR) No</th>
                   <th className="px-4 py-3">Date</th>
@@ -480,7 +623,7 @@ export function TransportersManager({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+              <tbody className="divide-y divide-gray-200">
                 {filteredBilties.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
@@ -489,11 +632,11 @@ export function TransportersManager({
                   </tr>
                 ) : (
                   filteredBilties.map((b) => (
-                    <tr key={b.id} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="px-4 py-3 font-mono font-semibold text-gray-900 dark:text-white">
+                    <tr key={b.id} className="hover:bg-gray-50/50">
+                      <td className="px-4 py-3 font-mono font-semibold text-gray-900">
                         {b.bilty_no}
                         {b.vehicle_no && (
-                          <span className="block text-[10px] text-gray-400 font-sans">
+                          <span className="block text-[11px] text-gray-400 font-sans">
                             Truck: {b.vehicle_no}
                           </span>
                         )}
@@ -501,11 +644,11 @@ export function TransportersManager({
                       <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                         {b.booking_date}
                       </td>
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                      <td className="px-4 py-3 font-medium text-gray-900">
                         {b.transporter?.name || 'Local Transport'}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-gray-900 dark:text-white block">
+                        <span className="font-semibold text-gray-900 block">
                           {b.destination_city}
                         </span>
                         <span className="text-xs text-gray-500">{b.party_name}</span>
@@ -513,14 +656,14 @@ export function TransportersManager({
                       <td className="px-4 py-3 text-center font-bold text-xs">
                         {b.bales_cartons_count} pkgs
                         {b.gross_weight_kg && (
-                          <span className="block text-[10px] text-gray-400 font-normal">
+                          <span className="block text-[11px] text-gray-400 font-normal">
                             {b.gross_weight_kg} kg
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold">
                         ₹{Number(b.freight_amount).toLocaleString('en-IN')}
-                        <span className="block text-[10px] font-normal uppercase text-amber-600">
+                        <span className="block text-[11px] font-normal uppercase text-amber-600">
                           {b.freight_mode.replace('_', ' ')}
                         </span>
                       </td>
@@ -528,10 +671,10 @@ export function TransportersManager({
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
                             b.status === 'delivered'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : b.status === 'in_transit'
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           {b.status.replace('_', ' ')}
@@ -540,14 +683,14 @@ export function TransportersManager({
                       <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                         <button
                           onClick={() => handleSendWhatsAppBilty(b)}
-                          className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 transition"
+                          className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition"
                           title="Send Bilty Advice on WhatsApp"
                         >
                           <MessageSquare className="w-3.5 h-3.5 inline mr-1" /> WA
                         </button>
                         <button
                           onClick={() => setSelectedBilty(b)}
-                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 transition"
+                          className="px-2 py-1 text-xs font-medium rounded border border-gray-200 hover:bg-gray-100 transition"
                           title="View / Print Gate Pass LR"
                         >
                           <Printer className="w-3.5 h-3.5 inline mr-1" /> Slip
@@ -577,21 +720,21 @@ export function TransportersManager({
           {transporters.map((t) => (
             <div
               key={t.id}
-              className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-sm space-y-3"
+              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3"
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <h3 className="font-bold text-base text-gray-900 dark:text-white">{t.name}</h3>
+                  <h3 className="font-bold text-base text-gray-900">{t.name}</h3>
                   <p className="text-xs text-gray-500 font-mono mt-0.5">
                     GSTIN: {t.gstin || 'Unregistered'}
                   </p>
                 </div>
-                <span className="p-2 rounded-lg bg-emerald-50 text-[#14532D] dark:bg-emerald-950/60 dark:text-emerald-400">
+                <span className="p-2 rounded-lg bg-emerald-50 text-[#14532D]">
                   <Truck className="w-5 h-5" />
                 </span>
               </div>
 
-              <div className="space-y-1 text-xs text-gray-600 dark:text-neutral-300 pt-2 border-t border-gray-100 dark:border-neutral-800">
+              <div className="space-y-1 text-xs text-gray-600 pt-2 border-t border-gray-100">
                 <div className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-gray-400" />
                   <span>{t.phone || 'N/A'}</span>
@@ -611,7 +754,7 @@ export function TransportersManager({
                     href={t.tracking_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs text-blue-600 dark:text-blue-400 font-medium hover:underline inline-flex items-center gap-1"
+                    className="text-xs text-blue-600 font-medium hover:underline inline-flex items-center gap-1"
                   >
                     Online Consignment Tracking <ExternalLink className="w-3 h-3" />
                   </a>
@@ -624,26 +767,34 @@ export function TransportersManager({
 
       {/* Book Bilty Modal */}
       {isBiltyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-lg w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">
                 Book Road Transport Bilty (Lorry Receipt / LR)
               </h3>
-              <button onClick={() => setIsBiltyModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setIsBiltyModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateBilty} className="space-y-4 text-sm">
+            <form onSubmit={handleCreateBilty} className="space-y-3.5 sm:space-y-4 text-sm">
+              {/* AI Bilty / Gate Pass OCR Dropzone */}
+              <ErpOcrScanner
+                documentType="bilty"
+                title="AI Bilty / LR Gate Pass OCR Scanner"
+                description="Upload physical LR copy or gate pass (PDF or Photo) to auto-fill bilty #, freight, and party."
+                onExtracted={handleOcrBiltyExtracted}
+              />
+
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                   Link to Tax Invoice (Optional)
                 </label>
                 <select
                   value={biltyForm.invoice_id}
                   onChange={(e) => handleSelectInvoice(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 >
                   <option value="">-- Choose Invoice (Auto-fills party details) --</option>
                   {invoices.map((inv) => (
@@ -654,9 +805,9 @@ export function TransportersManager({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Bilty / LR Number *
                   </label>
                   <input
@@ -665,18 +816,18 @@ export function TransportersManager({
                     placeholder="e.g. VT-981029 / SFX-4820"
                     value={biltyForm.bilty_no}
                     onChange={(e) => setBiltyForm({ ...biltyForm, bilty_no: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Transporter Carrier *
                   </label>
                   <select
                     required
                     value={biltyForm.transporter_id}
                     onChange={(e) => setBiltyForm({ ...biltyForm, transporter_id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   >
                     <option value="">-- Select Carrier --</option>
                     {transporters.map((t) => (
@@ -688,9 +839,9 @@ export function TransportersManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Consignee / Party Name *
                   </label>
                   <input
@@ -699,11 +850,11 @@ export function TransportersManager({
                     placeholder="e.g. Royal Garments Wholesale"
                     value={biltyForm.party_name}
                     onChange={(e) => setBiltyForm({ ...biltyForm, party_name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Destination City / Station *
                   </label>
                   <input
@@ -712,14 +863,14 @@ export function TransportersManager({
                     placeholder="e.g. Muzaffarpur / Varanasi / Delhi"
                     value={biltyForm.destination_city}
                     onChange={(e) => setBiltyForm({ ...biltyForm, destination_city: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Cartons / Bales *
                   </label>
                   <input
@@ -728,11 +879,11 @@ export function TransportersManager({
                     required
                     value={biltyForm.bales_cartons_count}
                     onChange={(e) => setBiltyForm({ ...biltyForm, bales_cartons_count: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-bold text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-bold text-center"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Weight (kg)
                   </label>
                   <input
@@ -740,17 +891,17 @@ export function TransportersManager({
                     placeholder="75"
                     value={biltyForm.gross_weight_kg}
                     onChange={(e) => setBiltyForm({ ...biltyForm, gross_weight_kg: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-center"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-center"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Freight Mode
                   </label>
                   <select
                     value={biltyForm.freight_mode}
                     onChange={(e) => setBiltyForm({ ...biltyForm, freight_mode: e.target.value as any })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-semibold"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold"
                   >
                     <option value="to_pay">To-Pay (By Buyer)</option>
                     <option value="paid">Prepaid (Paid by Consignor)</option>
@@ -758,9 +909,9 @@ export function TransportersManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Truck / Vehicle No
                   </label>
                   <input
@@ -768,11 +919,11 @@ export function TransportersManager({
                     placeholder="e.g. BR-01-GB-4592"
                     value={biltyForm.vehicle_no}
                     onChange={(e) => setBiltyForm({ ...biltyForm, vehicle_no: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono text-xs uppercase"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-xs uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-neutral-400 uppercase mb-1">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                     Buyer WhatsApp Phone
                   </label>
                   <input
@@ -780,7 +931,7 @@ export function TransportersManager({
                     placeholder="e.g. 9835012345"
                     value={biltyForm.receiver_phone}
                     onChange={(e) => setBiltyForm({ ...biltyForm, receiver_phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-xs"
                   />
                 </div>
               </div>
@@ -793,7 +944,7 @@ export function TransportersManager({
                   onChange={(e) => setBiltyForm({ ...biltyForm, send_whatsapp: e.target.checked })}
                   className="rounded text-[#14532D]"
                 />
-                <label htmlFor="send_whatsapp_bilty" className="text-xs text-gray-700 dark:text-neutral-300">
+                <label htmlFor="send_whatsapp_bilty" className="text-xs text-gray-700">
                   Send Bilty advice directly to buyer's WhatsApp on booking
                 </label>
               </div>
@@ -802,7 +953,7 @@ export function TransportersManager({
                 <button
                   type="button"
                   onClick={() => setIsBiltyModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 text-xs"
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs"
                 >
                   Cancel
                 </button>
@@ -821,15 +972,15 @@ export function TransportersManager({
 
       {/* Add Transporter Modal */}
       {isTransporterModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-md w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-200">
+              <h3 className="text-base font-bold text-gray-900">
                 Add Road Logistics Transporter
               </h3>
               <button
                 onClick={() => setIsTransporterModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-gray-400 hover:text-gray-600 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -837,7 +988,7 @@ export function TransportersManager({
 
             <form onSubmit={handleCreateTransporter} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Transporter Carrier Name *
                 </label>
                 <input
@@ -846,13 +997,13 @@ export function TransportersManager({
                   placeholder="e.g. V-Trans India Ltd / SafeXpress"
                   value={transporterForm.name}
                   onChange={(e) => setTransporterForm({ ...transporterForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     GSTIN
                   </label>
                   <input
@@ -863,11 +1014,11 @@ export function TransportersManager({
                     onChange={(e) =>
                       setTransporterForm({ ...transporterForm, gstin: e.target.value.toUpperCase() })
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 font-mono text-xs uppercase"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-xs uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                  <label className="block font-semibold uppercase text-gray-600 mb-1">
                     Phone / Mobile
                   </label>
                   <input
@@ -875,13 +1026,13 @@ export function TransportersManager({
                     placeholder="9835012345"
                     value={transporterForm.phone}
                     onChange={(e) => setTransporterForm({ ...transporterForm, phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Contact Person
                 </label>
                 <input
@@ -891,12 +1042,12 @@ export function TransportersManager({
                   onChange={(e) =>
                     setTransporterForm({ ...transporterForm, contact_person: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold uppercase text-gray-600 dark:text-neutral-400 mb-1">
+                <label className="block font-semibold uppercase text-gray-600 mb-1">
                   Booking Branch Office Address
                 </label>
                 <input
@@ -906,7 +1057,7 @@ export function TransportersManager({
                   onChange={(e) =>
                     setTransporterForm({ ...transporterForm, booking_office_address: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 />
               </div>
 
@@ -914,7 +1065,7 @@ export function TransportersManager({
                 <button
                   type="button"
                   onClick={() => setIsTransporterModalOpen(false)}
-                  className="px-3 py-1.5 rounded border border-gray-300 dark:border-neutral-700 text-xs"
+                  className="px-3 py-1.5 rounded border border-gray-300 text-xs"
                 >
                   Cancel
                 </button>
@@ -933,60 +1084,60 @@ export function TransportersManager({
 
       {/* Printable Bilty Slip Modal */}
       {selectedBilty && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-lg w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b pb-2 border-gray-200 dark:border-neutral-800">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D] dark:text-emerald-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b pb-2 border-gray-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#14532D]">
                 Official Consignment Lorry Receipt (LR)
               </span>
-              <button onClick={() => setSelectedBilty(null)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setSelectedBilty(null)} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="border border-gray-400 dark:border-neutral-600 p-4 rounded-xl space-y-3 bg-white dark:bg-neutral-950 font-sans text-xs">
-              <div className="text-center pb-2 border-b border-gray-200 dark:border-neutral-800">
-                <h4 className="font-extrabold text-sm text-gray-900 dark:text-white uppercase">
-                  Toland Apparels Private Limited
+            <div className="border border-gray-400 p-3 sm:p-4 rounded-xl space-y-3 bg-white font-sans text-xs">
+              <div className="text-center pb-2 border-b border-gray-200">
+                <h4 className="font-extrabold text-sm text-gray-900 uppercase">
+                  TOLAND
                 </h4>
-                <p className="text-gray-500 text-[10px]">
-                  Consignor Gate Pass & Transport Dispatch Advice | Patna, Bihar
+                <p className="text-gray-500 text-[11px]">
+                  Consignor Gate Pass &amp; Transport Dispatch Advice | Nalanda, Bihar
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 bg-gray-50 dark:bg-neutral-900 p-2.5 rounded-lg border border-gray-200 dark:border-neutral-800 font-mono text-[11px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-gray-50 p-2.5 rounded-lg border border-gray-200 font-mono text-[11px]">
                 <div>
-                  <span className="text-gray-400 block text-[10px] font-sans uppercase">LR Bilty No:</span>
+                  <span className="text-gray-400 block text-[11px] font-sans uppercase">LR Bilty No:</span>
                   <strong>{selectedBilty.bilty_no}</strong>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] font-sans uppercase">Date:</span>
+                  <span className="text-gray-400 block text-[11px] font-sans uppercase">Date:</span>
                   <span>{selectedBilty.booking_date}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] font-sans uppercase">Carrier:</span>
+                  <span className="text-gray-400 block text-[11px] font-sans uppercase">Carrier:</span>
                   <span>{selectedBilty.transporter?.name || 'Road Transport'}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] font-sans uppercase">Vehicle No:</span>
+                  <span className="text-gray-400 block text-[11px] font-sans uppercase">Vehicle No:</span>
                   <span>{selectedBilty.vehicle_no || 'N/A'}</span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                 <div>
-                  <span className="text-gray-400 block text-[10px] uppercase font-semibold">CONSIGNOR (FROM):</span>
-                  <strong>Toland Apparels Pvt Ltd</strong>
-                  <p className="text-gray-500 text-[10px]">Patna, Bihar (GSTIN: 10AAACT1234F1Z5)</p>
+                  <span className="text-gray-400 block text-[11px] uppercase font-semibold">CONSIGNOR (FROM):</span>
+                  <strong>TOLAND</strong>
+                  <p className="text-gray-500 text-[11px]">Nalanda, Bihar (GSTIN: 10AAACT1234F1Z5)</p>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] uppercase font-semibold">CONSIGNEE (TO):</span>
+                  <span className="text-gray-400 block text-[11px] uppercase font-semibold">CONSIGNEE (TO):</span>
                   <strong>{selectedBilty.party_name}</strong>
-                  <p className="text-gray-500 text-[10px]">Destination: {selectedBilty.destination_city}</p>
+                  <p className="text-gray-500 text-[11px]">Destination: {selectedBilty.destination_city}</p>
                 </div>
               </div>
 
-              <div className="border-t border-b border-gray-200 dark:border-neutral-800 py-2 space-y-1 text-xs">
+              <div className="border-t border-b border-gray-200 py-2 space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span>Goods Description:</span>
                   <span className="font-semibold">Cotton Denim Trousers (HSN 62034200)</span>
@@ -1005,7 +1156,7 @@ export function TransportersManager({
                 </div>
               </div>
 
-              <div className="flex justify-between pt-6 text-[10px] text-gray-400">
+              <div className="flex justify-between pt-6 text-[11px] text-gray-400">
                 <div>Consignor Signature: ________________</div>
                 <div>Driver / Transporter Signature: ________________</div>
               </div>

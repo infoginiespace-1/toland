@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -8,9 +9,12 @@ export async function GET() {
   try {
     const auth = await verifyApiPermission('banners');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const { data: banners, error } = await supabase
       .from('banners')
@@ -30,19 +34,29 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('banners');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const body = await request.json();
-    const { title, subtitle, image_path, media_type = 'image', link = '/products', sort = 0, is_active = true } = body;
+    const {
+      title,
+      subtitle,
+      image_path,
+      media_type = 'image',
+      link = '/products',
+      sort = 0,
+      is_active = true,
+    } = body;
 
     if (!title || !image_path) {
       return NextResponse.json({ error: 'Title and image are required' }, { status: 400 });
     }
 
-    const { data: banner, error } = (await (supabase
-      .from('banners') as any)
+    const { data: banner, error } = (await (supabase.from('banners') as any)
       .insert({
         title,
         subtitle: subtitle || null,
@@ -57,6 +71,10 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
+    try {
+      revalidatePath('/');
+    } catch {}
+
     return NextResponse.json({ success: true, banner });
   } catch (err: any) {
     console.error('[Admin Banners POST Error]:', err);
@@ -68,19 +86,30 @@ export async function PUT(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('banners');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const body = await request.json();
-    const { id, title, subtitle, image_path, media_type = 'image', link = '/products', sort = 0, is_active = true } = body;
+    const {
+      id,
+      title,
+      subtitle,
+      image_path,
+      media_type = 'image',
+      link = '/products',
+      sort = 0,
+      is_active = true,
+    } = body;
 
     if (!id || !title || !image_path) {
       return NextResponse.json({ error: 'Banner ID, title, and image are required' }, { status: 400 });
     }
 
-    const { data: banner, error } = (await (supabase
-      .from('banners') as any)
+    const { data: banner, error } = (await (supabase.from('banners') as any)
       .update({
         title,
         subtitle: subtitle || null,
@@ -97,6 +126,10 @@ export async function PUT(request: NextRequest) {
 
     if (error) throw error;
 
+    try {
+      revalidatePath('/');
+    } catch {}
+
     return NextResponse.json({ success: true, banner });
   } catch (err: any) {
     console.error('[Admin Banners PUT Error]:', err);
@@ -108,9 +141,12 @@ export async function DELETE(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('banners');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
+    const supabase = createAdminClient();
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -121,6 +157,10 @@ export async function DELETE(request: NextRequest) {
 
     const { error } = await supabase.from('banners').delete().eq('id', id);
     if (error) throw error;
+
+    try {
+      revalidatePath('/');
+    } catch {}
 
     return NextResponse.json({ success: true, message: 'Banner deleted' });
   } catch (err: any) {

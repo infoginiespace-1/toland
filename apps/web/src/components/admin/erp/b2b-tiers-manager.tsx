@@ -16,6 +16,8 @@ import {
   X,
   CheckCircle2,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface B2BTierItem {
   id: string;
@@ -112,7 +114,7 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this wholesale volume tier?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Are you sure you want to remove this wholesale volume tier?', confirmLabel: 'Delete', danger: true }))) return;
 
     try {
       setDeletingId(id);
@@ -123,7 +125,7 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
       if (!res.ok) throw new Error(data.error || 'Failed to delete tier');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting tier');
+      showAppToast(err?.message || 'Error deleting tier', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -170,13 +172,30 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
             Automated volume discount structures for distributors, wholesale buyers, and boutique stockists.
           </p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
-        >
-          <Plus className="w-4 h-4" />
-          Add Wholesale Tier
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModuleExportBar
+            moduleTitle="B2B Wholesale Price Tiers"
+            filePrefix="TOLAND-B2B-Tiers"
+            columns={[
+              { header: 'Product', accessor: (t) => t.product?.name || '' },
+              { header: 'MOQ (Min Qty)', key: 'min_qty' },
+              { header: 'Wholesale Rate (INR)', key: 'price' },
+              { header: 'Retail Rate (INR)', accessor: (t) => t.product?.base_price || '' },
+            ]}
+            rows={tiers}
+            summaryPairs={[
+              { label: 'Total Tiers', value: totalTiers },
+              { label: 'Active Styles', value: activeB2BProducts },
+            ]}
+          />
+          <button
+            onClick={openAddModal}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
+          >
+            <Plus className="w-4 h-4" />
+            Add Wholesale Tier
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -283,7 +302,7 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
                               {tier.min_qty}+ Pieces
                             </span>
                             {discount > 0 && (
-                              <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                              <span className="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
                                 {discount}% Off
                               </span>
                             )}
@@ -293,7 +312,7 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
                             <span className="text-lg font-bold text-[#14532D]">
                               ₹{Number(tier.price).toLocaleString('en-IN')}
                             </span>
-                            <span className="text-[10px] text-gray-500 ml-1">/ piece</span>
+                            <span className="text-[11px] text-gray-500 ml-1">/ piece</span>
                           </div>
 
                           <div className="mt-2 text-[11px] text-gray-500">
@@ -328,7 +347,7 @@ export function B2BTiersManager({ tiers, products }: B2BTiersManagerProps) {
       {/* ADD / UPDATE TIER MODAL */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5]">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#CFE0D5] max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[#CFE0D5]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] flex items-center justify-center text-[#14532D]">

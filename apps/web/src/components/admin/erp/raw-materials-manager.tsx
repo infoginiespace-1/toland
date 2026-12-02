@@ -15,6 +15,8 @@ import {
   X,
   Loader2,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface RawMaterial {
   id: string;
@@ -162,7 +164,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
   };
 
   const handleDelete = async (m: RawMaterial) => {
-    if (!confirm(`Delete raw material "${m.name}"? Any linked BOM lines may also be affected.`)) {
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Delete raw material "${m.name}"? Any linked BOM lines may also be affected.`, confirmLabel: 'Delete', danger: true }))) {
       return;
     }
     setDeletingId(m.id);
@@ -174,7 +176,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
       if (!res.ok) throw new Error(data.error || 'Delete failed');
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Delete failed');
+      showAppToast(err?.message || 'Delete failed', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -230,7 +232,25 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Raw Materials Inventory"
+            filePrefix="TOLAND-Raw-Materials"
+            columns={[
+              { header: 'Material', key: 'name' },
+              { header: 'Type', key: 'type' },
+              { header: 'Stock Qty', key: 'stock_qty' },
+              { header: 'Unit', key: 'unit' },
+              { header: 'Rate (INR)', key: 'unit_price' },
+              { header: 'Reorder Level', key: 'reorder_level' },
+              { header: 'Lot / Shade', accessor: (m) => [m.batch_lot_no, m.shade].filter(Boolean).join(' / ') },
+            ]}
+            rows={filtered}
+            summaryPairs={[
+              { label: 'Lines', value: filtered.length },
+              { label: 'Low Stock Alerts', value: lowStockCount },
+            ]}
+          />
           <Link
             href="/admin/erp/stock-ledger"
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#CFE0D5] text-xs font-bold text-text hover:border-primary hover:text-primary transition-colors shrink-0"
@@ -266,7 +286,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
         </div>
       )}
 
-      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -296,7 +316,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
                 onClick={() => setSelectedType(tab.key)}
                 className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-primary text-white shadow-2xs'
+                    ? 'bg-primary text-white shadow-subtle'
                     : 'bg-[#F0F7F2] text-muted hover:text-text'
                 }`}
               >
@@ -307,7 +327,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -433,10 +453,10 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 max-h-[92vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#CFE0D5] space-y-4 sm:space-y-5 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">
                 {editingMaterial ? `Edit: ${editingMaterial.name}` : 'Register New Raw Material'}
@@ -473,7 +493,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Category Type *
@@ -509,7 +529,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-text mb-1 uppercase tracking-wider">
                     Current Stock
@@ -553,9 +573,9 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
               {/* Roll Lot / GSM / Shade Specs */}
               <div className="p-3 rounded-xl bg-[#F0F7F2]/60 border border-[#CFE0D5] space-y-3">
                 <span className="text-3xs font-bold uppercase tracking-wider text-primary block">
-                  Fabric Roll & Mill Traceability (Optional)
+                  Fabric Roll &amp; Mill Traceability (Optional)
                 </span>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-3xs font-bold text-muted mb-1">Roll / Lot #</label>
                     <input
@@ -616,10 +636,10 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
       {adjustModalOpen && adjustingMaterial && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !loading && setAdjustModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 animate-in zoom-in-95 duration-200">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-5 z-10 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <div>
                 <h2 className="text-base font-black text-text">Stock Adjustment</h2>

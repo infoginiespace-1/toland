@@ -4,13 +4,13 @@ export const COMPANY_DETAILS = {
   domain: 'toland.pvt.ltd',
   industry: 'Denim jeans and casual outfits manufacturer',
   address: {
-    village: 'Khetalpura',
-    block: 'Barbigha',
-    district: 'Sheikhpura',
+    village: 'Bihar Sharif',
+    block: 'Nalanda Sadar',
+    district: 'Nalanda',
     state: 'Bihar',
     country: 'India',
-    pincode: '811101',
-    fullFormatted: 'Sheikhpura, Barbigha, Khetalpura 811101 (Bihar, India)',
+    pincode: '803101',
+    fullFormatted: 'Nalanda, Bihar 803101 (India)',
   },
   contact: {
     email: 'info.giniespace@gmail.com',

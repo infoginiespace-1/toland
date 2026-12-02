@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   Trash2,
 } from 'lucide-react';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Karigar {
   id: string;
@@ -186,20 +188,20 @@ export function JobWorkManager({
       setReturnChallan(null);
       router.refresh();
     } catch (err: any) {
-      alert(err?.message || 'Update failed');
+      showAppToast(err?.message || 'Update failed', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (id: string, entity?: 'karigar') => {
-    if (!confirm('Delete this record?')) return;
+    if (!(await askAppConfirm({ title: 'Confirm Delete', message: 'Delete this record?', confirmLabel: 'Delete', danger: true }))) return;
     const url = entity
       ? `/api/admin/erp/job-work?id=${encodeURIComponent(id)}&entity=karigar`
       : `/api/admin/erp/job-work?id=${encodeURIComponent(id)}`;
     const res = await fetch(url, { method: 'DELETE' });
     if (res.ok) router.refresh();
-    else alert('Cannot delete (may be linked to existing challans)');
+    else showAppToast('Cannot delete (may be linked to existing challans)', 'error');
   };
 
   return (
@@ -218,7 +220,28 @@ export function JobWorkManager({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleExportBar
+            moduleTitle="Karigar Job Work Challans"
+            filePrefix="TOLAND-Job-Work"
+            columns={[
+              { header: 'Challan #', key: 'challan_no' },
+              { header: 'Karigar', accessor: (c) => c.karigar?.name || '' },
+              { header: 'Stage', key: 'process_stage' },
+              { header: 'Issued', key: 'qty_issued' },
+              { header: 'Returned', key: 'qty_returned' },
+              { header: 'Rate (INR)', key: 'rate_per_piece' },
+              { header: 'Total Wage (INR)', key: 'total_wage' },
+              { header: 'Paid (INR)', key: 'paid_amount' },
+              { header: 'Status', key: 'status' },
+            ]}
+            rows={challans}
+            summaryPairs={[
+              { label: 'Challans', value: challans.length },
+              { label: 'Wage Earned', value: `₹${totalWageEarned.toLocaleString('en-IN')}` },
+              { label: 'Wage Paid', value: `₹${totalWagePaid.toLocaleString('en-IN')}` },
+            ]}
+          />
           <button
             type="button"
             onClick={() => {
@@ -429,7 +452,7 @@ export function JobWorkManager({
       {karigarModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setKarigarModal(false)} />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">Register Karigar / Contractor</h2>
               <button type="button" onClick={() => setKarigarModal(false)} className="p-1 text-muted">
@@ -445,7 +468,7 @@ export function JobWorkManager({
                 onChange={(e) => setKName(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[#CFE0D5]"
               />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={kDept}
                   onChange={(e) => setKDept(e.target.value)}
@@ -507,7 +530,7 @@ export function JobWorkManager({
       {challanModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setChallanModal(false)} />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <h2 className="text-base font-black text-text">Issue Outwork Job-Work Challan</h2>
               <button type="button" onClick={() => setChallanModal(false)} className="p-1 text-muted">
@@ -545,7 +568,7 @@ export function JobWorkManager({
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block font-bold mb-1">Process</label>
                   <select
@@ -584,7 +607,7 @@ export function JobWorkManager({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block font-bold mb-1">Due Date</label>
                   <input
@@ -630,7 +653,7 @@ export function JobWorkManager({
       {returnChallan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setReturnChallan(null)} />
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#CFE0D5] space-y-4 z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-[#CFE0D5]">
               <div>
                 <span className="font-mono text-xs font-bold text-primary">
@@ -649,7 +672,7 @@ export function JobWorkManager({
                   Rate: ₹{returnChallan.rate_per_piece}/pc
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">Good Returned Qty</label>
                   <input
@@ -733,8 +756,8 @@ export function JobWorkManager({
             </div>
             <div className="flex justify-between border-b-2 border-slate-900 pb-4">
               <div>
-                <h2 className="text-xl font-black">TOLAND PRIVATE LIMITED</h2>
-                <p className="text-xs text-slate-600">Job-Work Issue Challan &mdash; Barbigha Unit</p>
+                <h2 className="text-xl font-black">TOLAND</h2>
+                <p className="text-xs text-slate-600">Job-Work Issue Challan &mdash; Nalanda Unit</p>
               </div>
               <div className="text-right">
                 <div className="font-mono font-black text-lg text-[#14532D]">
