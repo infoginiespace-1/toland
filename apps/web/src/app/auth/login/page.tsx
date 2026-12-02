@@ -35,7 +35,9 @@ function LoginFormContent() {
   const redirectTo = searchParams.get('redirectTo') || '/';
 
   // Auth Mode: WhatsApp vs Email
-  const [authMode, setAuthMode] = useState<'whatsapp' | 'email'>('whatsapp');
+  const [authMode, setAuthMode] = useState<'whatsapp' | 'email'>(() =>
+    searchParams.get('mode') === 'email' || searchParams.get('verified') ? 'email' : 'whatsapp'
+  );
 
   // WhatsApp OTP states
   const [phone, setPhone] = useState('');
@@ -64,9 +66,49 @@ function LoginFormContent() {
   // Status states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(searchParams.get('error'));
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(() =>
+    searchParams.get('verified') === 'link_clicked'
+      ? 'Email confirmed! Please sign in with your registered email and password.'
+      : null
+  );
 
   const supabase = createClient();
+
+  // Auto-check email confirmation when user returns from their email app to the signup screen
+  useEffect(() => {
+    if (emailMode !== 'signup' || emailSignupStep !== 'otp' || !email || !password) return;
+
+    const tryAutoComplete = async () => {
+      try {
+        const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        if (!signInErr && data?.user) {
+          setSuccessMsg('Email verified! Activating session...');
+          completePostAuthRedirect(data.user, email.trim().toLowerCase());
+        }
+      } catch {
+        // Still waiting for user to confirm email link
+      }
+    };
+
+    const onFocus = () => {
+      tryAutoComplete();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tryAutoComplete();
+      }
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [emailMode, emailSignupStep, email, password, supabase]);
 
   // Resend countdown timer for WhatsApp & Email OTP
   useEffect(() => {
@@ -321,7 +363,7 @@ function LoginFormContent() {
       setEmailCountdown(60);
       setEmailOtp('');
       setSuccessMsg(
-        `Verification code sent to ${preData.email} via Supabase Auth. Verify your email below to activate your account.`
+        `Verification email sent to ${preData.email}. Click "Confirm email address" in your inbox to activate your account.`
       );
     } catch (err: any) {
       console.error('Email Sign Up Error:', err);
@@ -875,7 +917,7 @@ function LoginFormContent() {
 
               <div>
                 <label htmlFor="signupEmail" className="block text-sm font-semibold text-text mb-1.5">
-                  Email Address <span className="text-xs font-normal text-muted">(OTP required)</span>
+                  Email Address <span className="text-xs font-normal text-muted">(verification required)</span>
                 </label>
                 <div className="relative rounded-md shadow-sm">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted">
@@ -946,7 +988,7 @@ function LoginFormContent() {
 
               <div className="p-3 bg-surface rounded-lg border border-border flex items-center gap-2.5 text-xs text-muted">
                 <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                <span>Your account will only activate after verifying your email via Supabase Auth OTP.</span>
+                <span>Your account activates right after confirming via the verification link (or OTP) sent to your email.</span>
               </div>
 
               <button
@@ -957,7 +999,7 @@ function LoginFormContent() {
                 {loading ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Sending Verification OTP...</span>
+                    <span>Sending Verification Email...</span>
                   </>
                 ) : (
                   <>
@@ -968,67 +1010,66 @@ function LoginFormContent() {
               </button>
             </form>
           ) : (
-            /* Email Sign Up Form (Step 2: Supabase Auth Email OTP Verification) */
+            /* Email Sign Up Form (Step 2: Email Link Confirmation + Optional OTP Fallback) */
             <form onSubmit={handleVerifyEmailOtp} className="space-y-5">
-              <div className="p-3.5 bg-accent/10 border border-accent/25 rounded-lg space-y-1 text-xs text-text">
+              <div className="p-4 bg-accent/10 border border-accent/25 rounded-lg space-y-1.5 text-xs text-text">
                 <div className="flex items-center gap-2 font-semibold text-primary">
                   <Mail className="w-4 h-4 shrink-0" />
-                  <span>Supabase Auth Verification Required</span>
+                  <span>Confirm Your Email to Activate Account</span>
                 </div>
                 <p className="text-muted leading-relaxed">
-                  We sent an email verification code to <strong className="text-text">{email}</strong>. Enter the OTP code below (or click the confirmation link in your email) to activate your account.
+                  We sent a verification email to <strong className="text-text">{email}</strong>. Open your inbox (check Spam/Promotions too) and click <strong className="text-text">&quot;Confirm email address&quot;</strong>, then come back here.
                 </p>
               </div>
 
-              <div>
-                <label htmlFor="emailOtp" className="block text-sm font-semibold text-text mb-2">
-                  Enter Email Verification OTP
-                </label>
-                <div className="relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted">
-                    <KeyRound className="h-4 w-4" />
-                  </div>
-                  <input
-                    id="emailOtp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={8}
-                    placeholder="Enter OTP code"
-                    value={emailOtp}
-                    onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
-                    autoFocus
-                    required
-                    className="block w-full pl-10 pr-4 py-3 rounded-lg border border-border bg-surface text-text tracking-widest text-center text-xl font-bold placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent font-mono"
-                  />
-                </div>
-              </div>
-
               <button
-                type="submit"
+                type="button"
+                onClick={handleCheckEmailConfirmedViaLink}
                 disabled={loading}
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-primary hover:bg-primary-hover text-surface font-semibold shadow-sm transition-colors disabled:opacity-50 text-sm cursor-pointer"
               >
                 {loading ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Verifying Email OTP...</span>
+                    <span>Checking Confirmation...</span>
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Verify OTP &amp; Activate Account</span>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>I Clicked Confirmation Link &rarr; Continue</span>
                   </>
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={handleCheckEmailConfirmedViaLink}
-                disabled={loading}
-                className="w-full py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surface-alt text-xs font-semibold text-text transition-colors cursor-pointer"
-              >
-                Already clicked the confirmation link in email? Continue &rarr;
-              </button>
+              <div className="pt-3 border-t border-border space-y-3">
+                <label htmlFor="emailOtp" className="block text-xs font-semibold text-muted">
+                  Received an OTP code in your email? (Optional)
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 rounded-md shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted">
+                      <KeyRound className="h-4 w-4" />
+                    </div>
+                    <input
+                      id="emailOtp"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={8}
+                      placeholder="OTP code"
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      className="block w-full pl-9 pr-3 py-2.5 rounded-lg border border-border bg-surface text-text tracking-widest text-center text-sm font-bold placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || emailOtp.trim().length < 6}
+                    className="py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surface-alt text-xs font-semibold text-text transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+                  >
+                    Verify Code
+                  </button>
+                </div>
+              </div>
 
               <div className="flex items-center justify-between text-xs pt-1">
                 <button
@@ -1051,7 +1092,7 @@ function LoginFormContent() {
                     disabled={loading}
                     className="font-semibold text-primary hover:text-primary-hover transition-colors cursor-pointer"
                   >
-                    Resend Email OTP
+                    Resend Confirmation Email
                   </button>
                 )}
               </div>

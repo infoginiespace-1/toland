@@ -15,6 +15,10 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+    // External email apps (e.g. Gmail in-app browser) lack PKCE code_verifier even after email confirmation succeeds
+    return NextResponse.redirect(
+      `${origin}/auth/login?mode=email&verified=link_clicked&redirectTo=${encodeURIComponent(next)}`
+    );
   } else if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
@@ -26,6 +30,6 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.redirect(
-    `${origin}/auth/login?error=${encodeURIComponent('Email verification link expired or invalid. Please verify with OTP or sign in.')}`
+    `${origin}/auth/login?mode=email&error=${encodeURIComponent('Email verification link expired or invalid. Please sign in or request a new verification email.')}`
   );
 }
