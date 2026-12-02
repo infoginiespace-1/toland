@@ -54,19 +54,20 @@ export type AdminModule =
   | 'wa_settings'
   | 'users';
 
-export const PRIMARY_SUPER_ADMIN_EMAIL = 'dawoodhussain504@gmail.com';
-export const SUPER_ADMIN_EMAILS = [
-  PRIMARY_SUPER_ADMIN_EMAIL,
-  'dawoods8797@gmail.com',
-  '8797186001@phone.toland.in',
-  'info.giniespace@gmail.com',
-];
+export const SOLE_SUPER_ADMIN_LAST10 = '8797186001';
+export const SOLE_SUPER_ADMIN_PHONE = '+918797186001';
+export const PRIMARY_SUPER_ADMIN_EMAIL = '8797186001@phone.toland.in';
+export const SUPER_ADMIN_EMAILS = [PRIMARY_SUPER_ADMIN_EMAIL];
 export const PROTECTED_OWNER_PHONES: string[] = [
   '+918797186001',
+  '918797186001',
   '8797186001',
-  '+917870819862',
-  '7870819862',
 ];
+
+function extractPhoneLast10(raw?: string | null): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+}
 
 export const ALL_ROLES: AppRole[] = [
   'admin',
@@ -205,14 +206,14 @@ export const ROLE_META: Record<
     label: 'Admin',
     shortLabel: 'Admin',
     description: 'Full operational access across Storefront, ERP, CRM & WhatsApp (Only Super Admin manages Users/Roles).',
-    badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
+    badgeClass: 'bg-[#14532D] text-white border-[#14532D]',
     modules: [...ALL_GRANULAR_PERMISSIONS],
   },
   erp_manager: {
     label: 'ERP & Factory Manager',
     shortLabel: 'ERP Mgr',
     description: 'Manages Raw Materials, Suppliers, BOMs, Purchase Orders, Production Runs & Catalog SKUs.',
-    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+    badgeClass: 'bg-[#F0F7F2] text-[#14532D] border-[#CFE0D5]',
     modules: [
       'dashboard',
       'products',
@@ -251,7 +252,7 @@ export const ROLE_META: Record<
     label: 'Sales, Orders & CRM',
     shortLabel: 'Sales/CRM',
     description: 'Handles Orders, Shipments, Returns, CRM Customers, B2B Leads & WhatsApp Live Inbox.',
-    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     modules: [
       'dashboard',
       'orders',
@@ -271,7 +272,7 @@ export const ROLE_META: Record<
     label: 'Catalog & WhatsApp Marketing',
     shortLabel: 'Marketing',
     description: 'Manages Products, Banners, Coupons, Reviews & WhatsApp Broadcasts/Auto-Replies.',
-    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200',
     modules: [
       'dashboard',
       'products',
@@ -310,6 +311,7 @@ export const ROLE_META: Record<
 
 export interface UserAuthLike {
   email?: string | null;
+  phone?: string | null;
   app_metadata?: Record<string, any> | null;
   user_metadata?: Record<string, any> | null;
 }
@@ -320,13 +322,23 @@ export function normalizeRoleValue(raw?: string | null): AppRole {
   return 'customer';
 }
 
-export function isPrimarySuperAdmin(user?: { email?: string | null; phone?: string | null; user_metadata?: Record<string, any> | null } | null): boolean {
+export function isPrimarySuperAdmin(
+  user?: {
+    email?: string | null;
+    phone?: string | null;
+    app_metadata?: Record<string, any> | null;
+    user_metadata?: Record<string, any> | null;
+  } | null
+): boolean {
   if (!user) return false;
   const email = (user.email || '').trim().toLowerCase();
-  const phone = (user.phone || user.user_metadata?.phone || '').trim().replace(/\s+/g, '');
-  if (email && SUPER_ADMIN_EMAILS.some((e) => e.toLowerCase() === email)) return true;
-  if (phone && PROTECTED_OWNER_PHONES.some((p) => p === phone)) return true;
-  return false;
+  if (email && SUPER_ADMIN_EMAILS.some((e) => e.toLowerCase() === email)) {
+    return true;
+  }
+  const phoneLast10 = extractPhoneLast10(
+    user.phone || user.user_metadata?.phone || user.app_metadata?.phone
+  );
+  return phoneLast10 === SOLE_SUPER_ADMIN_LAST10;
 }
 
 export function resolveUserRole(user?: UserAuthLike | null): AppRole {
@@ -515,7 +527,8 @@ export function canRoleAccessPath(
   return hasModuleAccess(role, required);
 }
 
-export function isProtectedOwner(email?: string | null, _phone?: string | null): boolean {
+export function isProtectedOwner(email?: string | null, phone?: string | null): boolean {
   const cleanEmail = (email || '').trim().toLowerCase();
-  return cleanEmail === PRIMARY_SUPER_ADMIN_EMAIL;
+  if (cleanEmail === PRIMARY_SUPER_ADMIN_EMAIL) return true;
+  return extractPhoneLast10(phone) === SOLE_SUPER_ADMIN_LAST10;
 }

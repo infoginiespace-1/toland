@@ -1,16 +1,30 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { findVerifiedUserByPhone, normalizeIndianPhone } from '@/lib/auth-helpers';
-import { getFirstAllowedAdminPath, isTeamRole, normalizeRoleValue } from '@/lib/rbac';
+import {
+  checkIdentityAvailability,
+  findVerifiedUserByPhone,
+  normalizeIndianPhone,
+} from '@/lib/auth-helpers';
+import {
+  SOLE_SUPER_ADMIN_LAST10,
+  getFirstAllowedAdminPath,
+  isTeamRole,
+  normalizeRoleValue,
+} from '@/lib/rbac';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const rawPhone = String(body.phone || '').trim();
     const otp = String(body.otp || '').trim();
+    const authMode = body.mode === 'signup' ? 'signup' : 'login';
+    const rawName = String(body.name || '').trim();
 
     if (!rawPhone || !otp) {
-      return NextResponse.json({ error: 'Phone number and OTP are required' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'WhatsApp number and 6-digit OTP are required' },
+        { status: 400 }
+      );
     }
 
     const phoneInfo = normalizeIndianPhone(rawPhone);
@@ -23,6 +37,7 @@ export async function POST(request: Request) {
 
     const formattedPhone = phoneInfo.canonical;
     const last10 = phoneInfo.last10;
+    const isOwner8797 = last10 === SOLE_SUPER_ADMIN_LAST10;
     const supabaseAdmin = createAdminClient();
 
     // 1. Verify OTP from phone_otps table
@@ -45,29 +60,50 @@ export async function POST(request: Request) {
 
     await (supabaseAdmin as any).from('phone_otps').delete().eq('id', otpRecords[0].id);
 
-    // 2. Check if phone is in admin allowlist
-    const { data: allowlistRows } = await (supabaseAdmin as any)
-      .from('admin_allowlist')
-      .select('role')
-      .or(`phone.eq.${formattedPhone},phone.eq.${last10},phone.eq.${phoneInfo.authDigits}`);
+    // 2. Check existing account & enforce strict Sign Up vs Login boundary
+    const [existingUser, avail] = await Promise.all([
+      findVerifiedUserByPhone(formattedPhone),
+      checkIdentityAvailability('', formattedPhone),
+    ]);
 
-    const isAllowlisted = Boolean(allowlistRows && allowlistRows.length > 0);
-    const allowlistedRole = isAllowlisted ? allowlistRows[0].role || 'admin' : null;
-
-    // 3. Look up ANY existing user owning this mobile number (email-signup OR phone-signup)
-    let targetUser = await findVerifiedUserByPhone(formattedPhone);
+    let targetUser = existingUser;
     let targetEmail = targetUser?.email || `${last10}@phone.toland.in`;
-    let assignedRole = allowlistedRole || targetUser?.role || 'customer';
+    let assignedRole = isOwner8797 ? 'admin' : 'customer';
 
-    if (!targetUser) {
-      // Create brand new single account for this phone (trigger creates profile & CRM row)
+    if (authMode === 'signup') {
+      if (targetUser || avail.phone_taken) {
+        return NextResponse.json(
+          {
+            error: 'This WhatsApp number is already registered. Please Sign In instead.',
+            code: 'ALREADY_REGISTERED',
+          },
+          { status: 409 }
+        );
+      }
+
+      const displayName = rawName.length >= 2 ? rawName : isOwner8797 ? 'TOLAND Super Admin' : '';
+      if (!displayName) {
+        return NextResponse.json(
+          { error: 'Please enter your full name (minimum 2 characters).' },
+          { status: 400 }
+        );
+      }
+
+      if (avail.unconfirmed_user_id) {
+        await supabaseAdmin.auth.admin.deleteUser(avail.unconfirmed_user_id).catch(() => {});
+      }
+
+      // Every new signup starts strictly as 'customer' (except sole owner 8797186001)
+      assignedRole = isOwner8797 ? 'admin' : 'customer';
+      targetEmail = `${last10}@phone.toland.in`;
+
       const { data: newUser, error: createErr } = await supabaseAdmin.auth.admin.createUser({
         email: targetEmail,
         phone: formattedPhone,
         email_confirm: true,
         phone_confirm: true,
         user_metadata: {
-          name: isAllowlisted ? 'TOLAND Desk' : 'Customer',
+          name: displayName,
           phone: formattedPhone,
           role: assignedRole,
         },
@@ -75,8 +111,8 @@ export async function POST(request: Request) {
       });
 
       if (createErr || !newUser?.user) {
-        console.error('Error creating phone user:', createErr);
-        throw createErr || new Error('Failed to create user account');
+        console.error('Error creating WhatsApp signup user:', createErr);
+        throw createErr || new Error('Failed to create account');
       }
 
       targetUser = {
@@ -84,14 +120,78 @@ export async function POST(request: Request) {
         email: targetEmail,
         phone: formattedPhone,
         role: assignedRole,
-        name: isAllowlisted ? 'TOLAND Desk' : 'Customer',
+        name: displayName,
       };
+
+      await (supabaseAdmin as any)
+        .from('profiles')
+        .upsert(
+          {
+            id: targetUser.id,
+            phone: formattedPhone,
+            name: displayName,
+            email: targetEmail,
+            role: assignedRole,
+            permissions: null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
     } else {
-      // Link & confirm phone on the existing single account (never create a duplicate)
+      // LOGIN MODE: do NOT auto-create non-existent users (only allow 8797186001 owner bootstrap if missing)
+      if (!targetUser) {
+        if (!isOwner8797) {
+          return NextResponse.json(
+            {
+              error: 'No account found for this WhatsApp number. Please Sign Up first.',
+              code: 'NOT_REGISTERED',
+            },
+            { status: 404 }
+          );
+        }
+
+        targetEmail = `${last10}@phone.toland.in`;
+        const { data: ownerUser, error: ownerErr } = await supabaseAdmin.auth.admin.createUser({
+          email: targetEmail,
+          phone: formattedPhone,
+          email_confirm: true,
+          phone_confirm: true,
+          user_metadata: {
+            name: 'TOLAND Super Admin',
+            phone: formattedPhone,
+            role: 'admin',
+          },
+          app_metadata: { role: 'admin' },
+        });
+        if (ownerErr || !ownerUser?.user) {
+          throw ownerErr || new Error('Failed to initialize Super Admin account');
+        }
+        targetUser = {
+          id: ownerUser.user.id,
+          email: targetEmail,
+          phone: formattedPhone,
+          role: 'admin',
+          name: 'TOLAND Super Admin',
+        };
+      }
+
+      // Enforce sole Super Admin lock for 8797186001; preserve assigned role & custom permissions
+      assignedRole = isOwner8797 ? 'admin' : normalizeRoleValue(targetUser.role);
+      const { data: existingProf } = await (supabaseAdmin as any)
+        .from('profiles')
+        .select('permissions')
+        .eq('id', targetUser.id)
+        .maybeSingle();
+
+      const nextAppMeta: Record<string, any> = { role: assignedRole };
+      if (!isOwner8797 && Array.isArray(existingProf?.permissions)) {
+        nextAppMeta.permissions = existingProf.permissions;
+      }
+
       await supabaseAdmin.auth.admin.updateUserById(targetUser.id, {
         phone: formattedPhone,
         phone_confirm: true,
-        app_metadata: { role: assignedRole },
+        app_metadata: nextAppMeta,
         user_metadata: {
           name: targetUser.name,
           phone: formattedPhone,
@@ -114,7 +214,7 @@ export async function POST(request: Request) {
         );
     }
 
-    // 4. Generate magiclink token hash for the matched single account
+    // 3. Generate magiclink token hash to establish authenticated Supabase session
     const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
       type: 'magiclink',
       email: targetEmail,
@@ -125,7 +225,6 @@ export async function POST(request: Request) {
       throw new Error(linkErr?.message || 'Failed to generate authentication token');
     }
 
-    // Read saved permissions too so redirect lands on their first allowed module
     const { data: finalProf } = await (supabaseAdmin as any)
       .from('profiles')
       .select('permissions')
@@ -133,7 +232,11 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     const firstAdminPath = getFirstAllowedAdminPath(
-      { email: targetEmail, app_metadata: { role: assignedRole, permissions: finalProf?.permissions } },
+      {
+        email: targetEmail,
+        phone: formattedPhone,
+        app_metadata: { role: assignedRole, permissions: finalProf?.permissions },
+      },
       finalProf?.permissions
     );
 
@@ -141,7 +244,8 @@ export async function POST(request: Request) {
       success: true,
       token_hash: linkData.properties.hashed_token,
       role: assignedRole,
-      redirectTo: isTeamRole(normalizeRoleValue(assignedRole)) && firstAdminPath ? firstAdminPath : '/',
+      redirectTo:
+        isTeamRole(normalizeRoleValue(assignedRole)) && firstAdminPath ? firstAdminPath : '/',
     });
   } catch (err: any) {
     console.error('Error in /api/auth/verify-otp:', err);

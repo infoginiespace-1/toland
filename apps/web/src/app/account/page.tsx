@@ -109,7 +109,7 @@ export default function AccountPage() {
           <div className="space-y-2">
             <h1 className="text-xl font-bold text-text">Customer Profile &amp; Orders</h1>
             <p className="text-xs text-muted leading-relaxed">
-              Sign in with your registered mobile number or email to manage your orders, download GST invoices, or track live parcels.
+              Sign in with your registered WhatsApp mobile number to manage your orders, download GST invoices, or track live parcels.
             </p>
           </div>
           <div className="space-y-3 pt-2">

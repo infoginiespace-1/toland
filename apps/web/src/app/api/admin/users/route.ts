@@ -185,9 +185,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!email && !rawPhone) {
+    if (!rawPhone && !email) {
       return NextResponse.json(
-        { error: 'Please provide an email address or 10-digit mobile number' },
+        { error: 'Please enter a valid 10-digit WhatsApp mobile number' },
         { status: 400 }
       );
     }
@@ -201,7 +201,7 @@ export async function POST(request: Request) {
       const phoneInfo = normalizeIndianPhone(rawPhone);
       if (!phoneInfo.valid) {
         return NextResponse.json(
-          { error: 'Please enter a valid 10-digit Indian mobile number' },
+          { error: 'Please enter a valid 10-digit WhatsApp mobile number' },
           { status: 400 }
         );
       }

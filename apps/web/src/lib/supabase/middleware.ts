@@ -114,6 +114,7 @@ export async function updateSession(request: NextRequest) {
 
     const effectiveUser = {
       email: user.email,
+      phone: user.phone,
       app_metadata: {
         ...(user.app_metadata || {}),
         ...(liveProfile?.role ? { role: liveProfile.role } : {}),

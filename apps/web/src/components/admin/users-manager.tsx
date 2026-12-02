@@ -21,6 +21,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  ALL_GRANULAR_PERMISSIONS,
   ALL_ROLES,
   AdminModule,
   AppRole,
@@ -102,7 +103,7 @@ function GroupedPermissionsSelector({
             {selectedPermissions.length} tabs ticked
           </span>
           {isCustom && (
-            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700">
+            <span className="px-2 py-0.5 rounded-full bg-[#F0F7F2] border border-[#CFE0D5] text-[11px] font-bold text-[#14532D]">
               Customized
             </span>
           )}
@@ -229,7 +230,6 @@ export function UsersManager({
 
   // Pre-Assign Team Role + Checkboxes Modal
   const [showInviteModal, setShowInviteModal] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
   const [invitePhone, setInvitePhone] = useState('');
   const [inviteRole, setInviteRole] = useState<AppRole>('sales_crm');
   const [invitePermissions, setInvitePermissions] = useState<AdminModule[]>(
@@ -409,7 +409,6 @@ export function UsersManager({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: inviteEmail.trim(),
           phone: invitePhone.trim(),
           role: inviteRole,
           permissions: invitePermissions,
@@ -426,7 +425,6 @@ export function UsersManager({
         message: data.message,
       });
       setShowInviteModal(false);
-      setInviteEmail('');
       setInvitePhone('');
       setInviteNotes('');
       await refreshData();
@@ -538,7 +536,7 @@ export function UsersManager({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Team &amp; Admin Roles
           </span>
-          <div className="text-2xl font-black font-mono text-purple-700 mt-1">
+          <div className="text-2xl font-black font-mono text-primary mt-1">
             {stats.teamCount}
           </div>
         </div>
@@ -554,7 +552,7 @@ export function UsersManager({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Pending OTP Verification
           </span>
-          <div className="text-2xl font-black font-mono text-amber-600 mt-1">
+          <div className="text-2xl font-black font-mono text-slate-600 mt-1">
             {stats.pendingVerify}
           </div>
         </div>
@@ -569,7 +567,7 @@ export function UsersManager({
               <span>TOLAND Role Presets &amp; Custom Checkboxes</span>
             </h2>
             <span className="text-[11px] text-slate-500">
-              Use the Access button in any row to manually tick/untick any of the 25 tabs
+              Use the Access button in any row to manually tick/untick any of the {ALL_GRANULAR_PERMISSIONS.length} tabs
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -686,7 +684,7 @@ export function UsersManager({
                               {u.isProtected && (
                                 <span
                                   title="Sole Protected Super Admin"
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold uppercase"
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#14532D] text-white border border-[#14532D] text-[11px] font-bold uppercase"
                                 >
                                   <Lock className="w-2.5 h-2.5" />
                                   Super Admin
@@ -765,7 +763,7 @@ export function UsersManager({
                               onClick={() => openPermissionsModal(u)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
                                 u.hasCustomPermissions
-                                  ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
+                                  ? 'bg-[#F0F7F2] border-[#CFE0D5] text-[#14532D] hover:bg-[#E4EFE8]'
                                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                               }`}
                               title="Tick or untick individual tabs for this user"
@@ -781,7 +779,7 @@ export function UsersManager({
 
                           {u.isProtected && (
                             <span className="text-[11px] text-slate-500 font-semibold">
-                              All 26 tabs (Locked)
+                              All {ALL_GRANULAR_PERMISSIONS.length} tabs (Locked)
                             </span>
                           )}
 
@@ -872,7 +870,7 @@ export function UsersManager({
                   {ROLE_META[entry.role]?.shortLabel || entry.role}
                 </span>
                 {Array.isArray(entry.permissions) && (
-                  <span className="text-[11px] font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="text-[11px] font-mono text-[#14532D] bg-[#F0F7F2] border border-[#CFE0D5] px-1.5 py-0.5 rounded-full font-bold">
                     {entry.permissions.length} custom tabs
                   </span>
                 )}
@@ -990,7 +988,7 @@ export function UsersManager({
                 &bull; Deletes login account, profile, saved addresses &amp; active sessions immediately.
               </p>
               <p>
-                &bull; Clears role allowlist &amp; OTP locks so the user can <strong>sign up again anytime with the exact same mobile or email</strong>.
+                &bull; Clears role allowlist &amp; OTP locks so the user can <strong>sign up again anytime with the exact same WhatsApp number</strong>.
               </p>
               {deleteTarget.ordersCount > 0 && (
                 <p className="text-amber-700 font-semibold">
@@ -1050,32 +1048,27 @@ export function UsersManager({
             </div>
 
             <form onSubmit={handlePreAssignRole} className="space-y-4 overflow-y-auto flex-1 pr-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Staff Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="manager@toland.in"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mobile Number (10-digit Indian)
-                  </label>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Staff WhatsApp Mobile Number (10-digit Indian) *
+                </label>
+                <div className="flex">
+                  <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 text-slate-600 font-mono text-xs font-bold">
+                    +91
+                  </span>
                   <input
                     type="tel"
+                    required
+                    maxLength={10}
                     value={invitePhone}
-                    onChange={(e) => setInvitePhone(e.target.value)}
+                    onChange={(e) => setInvitePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                     placeholder="9876543210"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    className="w-full px-3.5 py-2 rounded-r-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   />
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  User must sign up via WhatsApp OTP with this number (or already have an account) to receive these permissions.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

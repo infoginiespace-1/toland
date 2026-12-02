@@ -1,39 +1,80 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  checkIdentityAvailability,
+  findVerifiedUserByPhone,
+  normalizeIndianPhone,
+} from '@/lib/auth-helpers';
+import { SOLE_SUPER_ADMIN_LAST10 } from '@/lib/rbac';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const rawPhone = String(body.phone || '').trim();
+    const authMode = body.mode === 'signup' ? 'signup' : 'login';
+    const rawName = String(body.name || '').trim();
 
     if (!rawPhone) {
-      return NextResponse.json({ error: 'Mobile number is required' }, { status: 400 });
+      return NextResponse.json({ error: 'WhatsApp mobile number is required' }, { status: 400 });
     }
 
-    // Standardize Indian phone number format (+91XXXXXXXXXX)
-    let cleaned = rawPhone.replace(/\D/g, '');
-    let formattedPhone = '';
-    if (cleaned.length === 10) {
-      formattedPhone = `+91${cleaned}`;
-    } else if (cleaned.startsWith('91') && cleaned.length === 12) {
-      formattedPhone = `+${cleaned}`;
-    } else {
-      formattedPhone = `+91${cleaned.slice(-10)}`;
-    }
-
-    if (!/^\+91[6-9]\d{9}$/.test(formattedPhone)) {
+    const phoneInfo = normalizeIndianPhone(rawPhone);
+    if (!phoneInfo.valid) {
       return NextResponse.json(
-        { error: 'Please enter a valid 10-digit Indian mobile number' },
+        { error: 'Please enter a valid 10-digit Indian WhatsApp number' },
         { status: 400 }
       );
     }
 
+    const formattedPhone = phoneInfo.canonical;
+    const isOwner8797 = phoneInfo.last10 === SOLE_SUPER_ADMIN_LAST10;
+
+    // Verify account existence strictly before generating or dispatching OTP
+    const [existingUser, avail] = await Promise.all([
+      findVerifiedUserByPhone(formattedPhone),
+      checkIdentityAvailability('', formattedPhone),
+    ]);
+    const isRegistered = Boolean(existingUser || avail.phone_taken);
+
+    if (authMode === 'signup') {
+      if (rawName.length < 2) {
+        return NextResponse.json(
+          { error: 'Please enter your full name (minimum 2 characters).' },
+          { status: 400 }
+        );
+      }
+      if (isRegistered) {
+        return NextResponse.json(
+          {
+            error: 'This WhatsApp number is already registered. Please Sign In instead.',
+            code: 'ALREADY_REGISTERED',
+          },
+          { status: 409 }
+        );
+      }
+    } else {
+      // Login mode: block unregistered numbers unless it's initial sole Super Admin recovery
+      if (!isRegistered && !isOwner8797) {
+        return NextResponse.json(
+          {
+            error: 'No account found for this WhatsApp number. Please Sign Up first.',
+            code: 'NOT_REGISTERED',
+          },
+          { status: 404 }
+        );
+      }
+    }
+
     // Generate secure 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
     const supabaseAdmin = createAdminClient();
 
-    // 1. Store in phone_otps table
+    // Clear previous pending OTPs for this number so only the newest code is active
+    await (supabaseAdmin as any)
+      .from('phone_otps')
+      .delete()
+      .in('phone', [formattedPhone, phoneInfo.last10, phoneInfo.authDigits]);
+
     const { error: dbError } = await (supabaseAdmin as any).from('phone_otps').insert({
       phone: formattedPhone,
       otp,
@@ -42,9 +83,10 @@ export async function POST(request: Request) {
 
     if (dbError) {
       console.error('Failed to store OTP in database:', dbError);
+      throw new Error('Could not generate OTP. Please try again.');
     }
 
-    // 2. Deliver directly via WhatsApp Bridge
+    // Deliver directly via WhatsApp Bridge
     const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
     let bridgeDelivered = false;
 
@@ -68,22 +110,26 @@ export async function POST(request: Request) {
       console.log('[send-otp] Bridge push error, falling back to database queue:', (e as any)?.message);
     }
 
-    // 3. Fallback queue in wa_messages if bridge was offline
+    // Fallback queue in wa_messages if bridge was offline
     if (!bridgeDelivered) {
       const messageBody = `Your TOLAND verification code is *${otp}*.\nValid for 5 minutes. Do not share this code with anyone.`;
       await (supabaseAdmin as any).from('wa_messages').insert({
         direction: 'outbound',
         phone: formattedPhone,
         body: messageBody,
-        priority: 1, // High priority
+        priority: 1,
         status: 'queued',
-        metadata: { type: 'otp', code: otp },
+        metadata: { type: 'otp', code: otp, mode: authMode },
       });
     }
 
     return NextResponse.json({
       success: true,
-      message: '6-digit OTP code sent to your WhatsApp number',
+      mode: authMode,
+      message:
+        authMode === 'signup'
+          ? '6-digit verification code sent to your WhatsApp number to complete Sign Up.'
+          : '6-digit login code sent to your registered WhatsApp number.',
       phone: formattedPhone,
     });
   } catch (err: any) {

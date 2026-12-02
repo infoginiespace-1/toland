@@ -69,6 +69,7 @@ export async function verifyApiPermission(
 
   const effectiveAuth = {
     email: user.email,
+    phone: user.phone,
     app_metadata: {
       ...(user.app_metadata || {}),
       ...(profileRow?.role ? { role: profileRow.role } : {}),
