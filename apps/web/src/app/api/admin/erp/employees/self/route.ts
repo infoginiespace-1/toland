@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isPrimarySuperAdmin, isTeamRole, resolveUserRole } from '@/lib/rbac';
 import { computeAdvanceBalance, round2 } from '@/lib/payroll-calc';
+import { evaluateAttendanceGeofence } from '@/lib/geofence';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,6 @@ async function resolveTeamSelfContext() {
     return { ok: false as const, status: 403 as const };
   }
 
-  // Locate linked erp_employees row via profile_id OR last-10 phone digits
   let { data: emp } = await adminDb
     .from('erp_employees')
     .select('*')
@@ -59,7 +59,7 @@ async function resolveTeamSelfContext() {
     }
   }
 
-  return { ok: true as const, user, adminDb, employee: emp || null };
+  return { ok: true as const, user, isSuper, adminDb, employee: emp || null };
 }
 
 export async function GET() {
@@ -77,7 +77,7 @@ export async function GET() {
     }
 
     const today = new Date().toISOString().split('T')[0];
-    const [todayAttRes, leavesRes, slipsRes, advRes] = await Promise.all([
+    const [todayAttRes, leavesRes, slipsRes, advRes, hrSettingsRes] = await Promise.all([
       ctx.adminDb
         .from('erp_employee_attendance')
         .select('*')
@@ -100,15 +100,23 @@ export async function GET() {
         .from('erp_employee_advances')
         .select('entry_type, amount')
         .eq('employee_id', ctx.employee.id),
+      ctx.adminDb.from('erp_hr_settings').select('*').eq('id', 'default').maybeSingle(),
     ]);
 
     return NextResponse.json({
       success: true,
+      isSuperAdmin: ctx.isSuper,
       employee: ctx.employee,
       todayAttendance: todayAttRes.data || null,
       myLeaves: leavesRes.data || [],
       mySlips: slipsRes.data || [],
       advanceBalance: computeAdvanceBalance(advRes.data || []),
+      hrSettings: hrSettingsRes.data || {
+        factory_name: 'TOLAND Nalanda Apparel Unit',
+        factory_lat: 25.1982,
+        factory_lng: 85.5236,
+        geofence_radius_meters: 300,
+      },
     });
   } catch (err: any) {
     console.error('[Employee Self GET Error]:', err);
@@ -138,32 +146,94 @@ export async function POST(request: NextRequest) {
     const today = new Date().toISOString().split('T')[0];
     const nowIso = new Date().toISOString();
 
-    if (action === 'punch_in') {
-      const { gps_lat, gps_lng, notes } = body;
-      const { data: att, error } = await ctx.adminDb
-        .from('erp_employee_attendance')
-        .upsert(
-          {
-            employee_id: ctx.employee.id,
-            date: today,
-            status: 'present',
-            check_in_at: nowIso,
-            gps_lat: gps_lat !== undefined && gps_lat !== null ? Number(gps_lat) : null,
-            gps_lng: gps_lng !== undefined && gps_lng !== null ? Number(gps_lng) : null,
-            source: 'self_punch',
-            notes: notes || null,
-            updated_at: nowIso,
-          },
-          { onConflict: 'employee_id, date' }
-        )
+    if (action === 'punch_in' || action === 'punch_out') {
+      const { gps_lat, gps_lng, gps_accuracy, selfie_path, notes } = body;
+      const mode = ctx.employee.attendance_mode || 'standard';
+      const requiresPhotoAndGps =
+        !ctx.isSuper && (mode === 'gps_selfie_required' || mode === 'geofence_required');
+
+      const hasGps =
+        gps_lat !== undefined &&
+        gps_lat !== null &&
+        gps_lng !== undefined &&
+        gps_lng !== null &&
+        Number.isFinite(Number(gps_lat)) &&
+        Number.isFinite(Number(gps_lng));
+
+      if (requiresPhotoAndGps && action === 'punch_in') {
+        if (!selfie_path || !String(selfie_path).startsWith('selfies/')) {
+          return NextResponse.json(
+            { error: 'Live camera selfie is required before Check-In.' },
+            { status: 400 }
+          );
+        }
+        if (!hasGps) {
+          return NextResponse.json(
+            { error: 'Live GPS location is required for Check-In. Please enable Location access.' },
+            { status: 400 }
+          );
+        }
+      }
+
+      const { data: hrSettings } = await ctx.adminDb
+        .from('erp_hr_settings')
         .select('*')
-        .single();
+        .eq('id', 'default')
+        .maybeSingle();
 
-      if (error) throw error;
-      return NextResponse.json({ success: true, attendance: att });
-    }
+      const geofence = evaluateAttendanceGeofence({
+        department: ctx.employee.department,
+        factoryLat: hrSettings?.factory_lat,
+        factoryLng: hrSettings?.factory_lng,
+        radiusMeters: hrSettings?.geofence_radius_meters || 300,
+        gpsLat: hasGps ? Number(gps_lat) : null,
+        gpsLng: hasGps ? Number(gps_lng) : null,
+      });
 
-    if (action === 'punch_out') {
+      if (
+        !ctx.isSuper &&
+        mode === 'geofence_required' &&
+        geofence.geofenceStatus === 'outside_factory'
+      ) {
+        return NextResponse.json(
+          {
+            error: `Outside Factory Geofence: You are ${geofence.distanceMeters}m away from ${
+              hrSettings?.factory_name || 'factory gate'
+            } (max ${hrSettings?.geofence_radius_meters || 300}m allowed).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (action === 'punch_in') {
+        const { data: att, error } = await ctx.adminDb
+          .from('erp_employee_attendance')
+          .upsert(
+            {
+              employee_id: ctx.employee.id,
+              date: today,
+              status: 'present',
+              check_in_at: nowIso,
+              check_in_selfie_path: selfie_path ? String(selfie_path) : null,
+              gps_lat: hasGps ? Number(gps_lat) : null,
+              gps_lng: hasGps ? Number(gps_lng) : null,
+              gps_accuracy: gps_accuracy ? Number(gps_accuracy) : null,
+              distance_meters: geofence.distanceMeters,
+              geofence_status: geofence.geofenceStatus,
+              source: 'self_punch',
+              notes: notes || null,
+              updated_at: nowIso,
+            },
+            { onConflict: 'employee_id, date' }
+          )
+          .select('*')
+          .single();
+
+        if (error) throw error;
+        return NextResponse.json({ success: true, attendance: att });
+      }
+
+      // punch_out
       const { data: existing } = await ctx.adminDb
         .from('erp_employee_attendance')
         .select('*')
@@ -186,6 +256,18 @@ export async function POST(request: NextRequest) {
             status: existing?.status || 'present',
             check_in_at: existing?.check_in_at || nowIso,
             check_out_at: nowIso,
+            check_out_selfie_path: selfie_path ? String(selfie_path) : existing?.check_out_selfie_path || null,
+            gps_lat: hasGps ? Number(gps_lat) : existing?.gps_lat ?? null,
+            gps_lng: hasGps ? Number(gps_lng) : existing?.gps_lng ?? null,
+            gps_accuracy: gps_accuracy ? Number(gps_accuracy) : existing?.gps_accuracy ?? null,
+            distance_meters:
+              geofence.distanceMeters !== null
+                ? geofence.distanceMeters
+                : existing?.distance_meters ?? null,
+            geofence_status:
+              geofence.geofenceStatus !== 'no_gps'
+                ? geofence.geofenceStatus
+                : existing?.geofence_status || 'no_gps',
             overtime_hours: otHours,
             source: 'self_punch',
             updated_at: nowIso,

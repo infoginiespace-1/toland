@@ -20,12 +20,17 @@ import {
   Navigation,
   Loader2,
   Power,
+  Camera,
+  MapPin,
+  ShieldCheck,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { ModalDialog } from '@/components/ui/modal-dialog';
+import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { PayrollManager } from '@/components/admin/erp/payroll-manager';
+import { getDefaultAttendanceMode } from '@/lib/geofence';
 import {
   sortByLatest,
   sortByPriorityAndLatest,
@@ -39,6 +44,7 @@ interface HrPayrollHubProps {
   initialLeaves: any[];
   initialAdvances: any[];
   initialSalarySlips: any[];
+  initialHrSettings?: any;
   profiles: any[];
   karigars: any[];
   rates: any[];
@@ -66,6 +72,7 @@ export function HrPayrollHub({
   initialLeaves,
   initialAdvances,
   initialSalarySlips,
+  initialHrSettings,
   profiles,
   karigars,
   rates,
@@ -81,6 +88,14 @@ export function HrPayrollHub({
   const [leaves, setLeaves] = useState<any[]>(initialLeaves);
   const [advances, setAdvances] = useState<any[]>(initialAdvances);
   const [salarySlips, setSalarySlips] = useState<any[]>(initialSalarySlips);
+  const [hrSettings, setHrSettings] = useState<any>(
+    initialHrSettings || {
+      factory_name: 'TOLAND Nalanda Apparel Unit',
+      factory_lat: 25.1982,
+      factory_lng: 85.5236,
+      geofence_radius_meters: 300,
+    }
+  );
 
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -118,10 +133,28 @@ export function HrPayrollHub({
     emergency_contact: '',
     joining_date: new Date().toISOString().split('T')[0],
     shift_name: 'Day Shift (9 AM - 6 PM)',
+    attendance_mode: 'gps_selfie_required',
     profile_id: '',
     notes: '',
   });
   const [savingEmp, setSavingEmp] = useState(false);
+
+  const [zoomSelfieUrl, setZoomSelfieUrl] = useState<string | null>(null);
+  const [kioskModalOpen, setKioskModalOpen] = useState(false);
+  const [kioskEmpId, setKioskEmpId] = useState(initialEmployees[0]?.id || '');
+  const [kioskType, setKioskType] = useState<'check_in' | 'check_out'>('check_in');
+  const [kioskSelfiePath, setKioskSelfiePath] = useState('');
+  const [kioskGps, setKioskGps] = useState<{ lat: number; lng: number; acc: number } | null>(null);
+  const [kioskSubmitting, setKioskSubmitting] = useState(false);
+
+  const [geofenceModalOpen, setGeofenceModalOpen] = useState(false);
+  const [geoForm, setGeoForm] = useState({
+    factory_name: initialHrSettings?.factory_name || 'TOLAND Nalanda Apparel Unit',
+    factory_lat: String(initialHrSettings?.factory_lat ?? '25.1982'),
+    factory_lng: String(initialHrSettings?.factory_lng ?? '85.5236'),
+    geofence_radius_meters: String(initialHrSettings?.geofence_radius_meters ?? '300'),
+  });
+  const [savingGeo, setSavingGeo] = useState(false);
 
   const [advModalOpen, setAdvModalOpen] = useState(false);
   const [advForm, setAdvForm] = useState({
@@ -163,6 +196,7 @@ export function HrPayrollHub({
         setLeaves(data.leaves || []);
         setAdvances(data.advances || []);
         setSalarySlips(data.salarySlips || []);
+        if (data.hrSettings) setHrSettings(data.hrSettings);
       }
     } finally {
       setSyncing(false);
@@ -178,6 +212,7 @@ export function HrPayrollHub({
       .on('postgres_changes', { event: '*', schema: 'public', table: 'erp_leave_requests' }, () => refreshAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'erp_employee_advances' }, () => refreshAll())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'erp_salary_slips' }, () => refreshAll())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'erp_hr_settings' }, () => refreshAll())
       .subscribe((status) => {
         setRealtimeLive(status === 'SUBSCRIBED');
       });
@@ -281,6 +316,7 @@ export function HrPayrollHub({
       emergency_contact: '',
       joining_date: new Date().toISOString().split('T')[0],
       shift_name: 'Day Shift (9 AM - 6 PM)',
+      attendance_mode: 'gps_selfie_required',
       profile_id: '',
       notes: '',
     });
@@ -308,6 +344,9 @@ export function HrPayrollHub({
       emergency_contact: emp.emergency_contact || '',
       joining_date: emp.joining_date || new Date().toISOString().split('T')[0],
       shift_name: emp.shift_name || 'Day Shift (9 AM - 6 PM)',
+      attendance_mode:
+        emp.attendance_mode ||
+        getDefaultAttendanceMode({ department: emp.department, employmentType: emp.employment_type }),
       profile_id: emp.profile_id || '',
       notes: emp.notes || '',
     });
@@ -669,6 +708,13 @@ export function HrPayrollHub({
                       ) : (
                         <span className="text-slate-400">No login linked</span>
                       )}
+                      <span className="block mt-1 text-[10px] font-semibold text-blue-700">
+                        {emp.attendance_mode === 'geofence_required'
+                          ? 'Policy: Factory Geofence'
+                          : emp.attendance_mode === 'gps_selfie_required'
+                          ? 'Policy: Selfie + GPS'
+                          : 'Policy: Standard / Kiosk'}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right font-mono font-bold text-rose-700">
                       ₹{Number(emp.advance_balance || 0).toLocaleString('en-IN')}
@@ -740,6 +786,46 @@ export function HrPayrollHub({
                   className="px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-bold text-[#14532D] hover:bg-[#E3EFE7]"
                 >
                   Mark All Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeoForm({
+                      factory_name: hrSettings?.factory_name || 'TOLAND Nalanda Apparel Unit',
+                      factory_lat: String(hrSettings?.factory_lat ?? '25.1982'),
+                      factory_lng: String(hrSettings?.factory_lng ?? '85.5236'),
+                      geofence_radius_meters: String(hrSettings?.geofence_radius_meters ?? '300'),
+                    });
+                    setGeofenceModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-white text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#14532D]" />
+                  <span>Geofence ({hrSettings?.geofence_radius_meters || 300}m)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKioskEmpId(activeEmployees[0]?.id || '');
+                    setKioskSelfiePath('');
+                    setKioskModalOpen(true);
+                    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                      navigator.geolocation.getCurrentPosition(
+                        (p) =>
+                          setKioskGps({
+                            lat: Number(p.coords.latitude.toFixed(6)),
+                            lng: Number(p.coords.longitude.toFixed(6)),
+                            acc: Math.round(p.coords.accuracy),
+                          }),
+                        () => {},
+                        { timeout: 6000 }
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Gate Kiosk Check-In</span>
                 </button>
                 <button
                   type="button"
@@ -820,7 +906,75 @@ export function HrPayrollHub({
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
                                 <Clock className="w-3 h-3" />
                                 In {new Date(liveRec.check_in_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                                {liveRec.check_out_at
+                                  ? ` · Out ${new Date(liveRec.check_out_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+                                  : ''}
                               </span>
+                            )}
+                            {liveRec?.geofence_status && liveRec.geofence_status !== 'no_gps' && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  liveRec.geofence_status === 'inside_factory'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : liveRec.geofence_status === 'field_duty'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {liveRec.geofence_status === 'inside_factory'
+                                  ? `Inside (${liveRec.distance_meters ?? 0}m)`
+                                  : liveRec.geofence_status === 'field_duty'
+                                  ? 'Field Duty'
+                                  : `Outside (${liveRec.distance_meters ?? '?'}m)`}
+                              </span>
+                            )}
+                            {liveRec?.check_in_selfie_path && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setZoomSelfieUrl(
+                                    `/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                      liveRec.check_in_selfie_path
+                                    )}`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[#CFE0D5] bg-white hover:bg-[#F0F7F2] text-[10px] font-bold text-[#14532D]"
+                                title="View Check-In Selfie"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                    liveRec.check_in_selfie_path
+                                  )}`}
+                                  alt="Check-in Selfie"
+                                  className="w-5 h-5 rounded object-cover"
+                                />
+                                <span>In Photo</span>
+                              </button>
+                            )}
+                            {liveRec?.check_out_selfie_path && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setZoomSelfieUrl(
+                                    `/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                      liveRec.check_out_selfie_path
+                                    )}`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800"
+                                title="View Check-Out Selfie"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                    liveRec.check_out_selfie_path
+                                  )}`}
+                                  alt="Check-out Selfie"
+                                  className="w-5 h-5 rounded object-cover"
+                                />
+                                <span>Out Photo</span>
+                              </button>
                             )}
                             {liveRec?.gps_lat && liveRec?.gps_lng && (
                               <a
@@ -1220,6 +1374,18 @@ export function HrPayrollHub({
                 <option value="monthly_salary">Monthly Salary</option>
                 <option value="daily_wage">Daily Wage (Dihadi)</option>
                 <option value="piece_rate">Piece-Rate Karigar</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Attendance Policy</label>
+              <select
+                value={empForm.attendance_mode}
+                onChange={(e) => setEmpForm((p) => ({ ...p, attendance_mode: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg border border-[#CFE0D5]"
+              >
+                <option value="gps_selfie_required">GPS + Live Selfie Required</option>
+                <option value="geofence_required">Strict Factory Geofence + Selfie</option>
+                <option value="standard">Standard / Kiosk Optional</option>
               </select>
             </div>
             <div>
@@ -1631,6 +1797,233 @@ export function HrPayrollHub({
               </button>
             </div>
           </div>
+        )}
+      </ModalDialog>
+
+      {/* MODAL: FACTORY GATE KIOSK CHECK-IN */}
+      <ModalDialog
+        open={kioskModalOpen}
+        onClose={() => setKioskModalOpen(false)}
+        title="Supervisor Factory Gate Kiosk"
+        subtitle="Capture live photo & check-in time for workers without individual phones/logins."
+      >
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Select Employee / Karigar</label>
+              <select
+                value={kioskEmpId}
+                onChange={(e) => setKioskEmpId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[#CFE0D5]"
+              >
+                {activeEmployees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.emp_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Punch Type</label>
+              <select
+                value={kioskType}
+                onChange={(e) => setKioskType(e.target.value as any)}
+                className="w-full px-3 py-2 rounded-lg border border-[#CFE0D5]"
+              >
+                <option value="check_in">Check-In (Arrival)</option>
+                <option value="check_out">Check-Out (Departure)</option>
+              </select>
+            </div>
+          </div>
+
+          <LiveSelfieCapture
+            kind="kiosk"
+            defaultFacing="environment"
+            allowCameraSwitch={true}
+            gpsCoords={kioskGps}
+            watermarkLabel="TOLAND Gate Kiosk"
+            onCaptured={(path) => setKioskSelfiePath(path)}
+            onReset={() => setKioskSelfiePath('')}
+          />
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#CFE0D5]">
+            <button
+              type="button"
+              onClick={() => setKioskModalOpen(false)}
+              className="px-4 py-2 rounded-lg border border-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={kioskSubmitting || !kioskEmpId || !kioskSelfiePath}
+              onClick={async () => {
+                try {
+                  setKioskSubmitting(true);
+                  const res = await fetch('/api/admin/erp/employees', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'kiosk_punch',
+                      employee_id: kioskEmpId,
+                      punch_type: kioskType,
+                      selfie_path: kioskSelfiePath,
+                      gps_lat: kioskGps?.lat,
+                      gps_lng: kioskGps?.lng,
+                      gps_accuracy: kioskGps?.acc,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.error || 'Kiosk check-in failed');
+                  showAppToast('Kiosk attendance logged with live photo!', 'success');
+                  setKioskModalOpen(false);
+                  await refreshAll();
+                } catch (err: any) {
+                  showAppToast(err?.message || 'Error logging kiosk attendance', 'error');
+                } finally {
+                  setKioskSubmitting(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#14532D] text-white font-bold disabled:opacity-50"
+            >
+              {kioskSubmitting ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <ShieldCheck className="w-3.5 h-3.5" />
+              )}
+              <span>Save Gate Kiosk Punch</span>
+            </button>
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* MODAL: FACTORY GEOFENCE SETTINGS */}
+      <ModalDialog
+        open={geofenceModalOpen}
+        onClose={() => setGeofenceModalOpen(false)}
+        title="Factory Gate Geofence Settings"
+        subtitle="Define the factory center pin & allowed check-in radius in meters."
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              setSavingGeo(true);
+              const res = await fetch('/api/admin/erp/employees', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'save_hr_settings', ...geoForm }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Failed to save geofence');
+              showAppToast('Factory Geofence settings updated!', 'success');
+              setGeofenceModalOpen(false);
+              await refreshAll();
+            } catch (err: any) {
+              showAppToast(err?.message || 'Geofence save error', 'error');
+            } finally {
+              setSavingGeo(false);
+            }
+          }}
+          className="space-y-3 text-xs"
+        >
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Unit Name</label>
+            <input
+              type="text"
+              value={geoForm.factory_name}
+              onChange={(e) => setGeoForm((p) => ({ ...p, factory_name: e.target.value }))}
+              className="w-full px-3 py-2 rounded-lg border border-[#CFE0D5]"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Latitude</label>
+              <input
+                type="number"
+                step="any"
+                value={geoForm.factory_lat}
+                onChange={(e) => setGeoForm((p) => ({ ...p, factory_lat: e.target.value }))}
+                className="w-full px-2.5 py-2 rounded-lg border border-[#CFE0D5] font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Longitude</label>
+              <input
+                type="number"
+                step="any"
+                value={geoForm.factory_lng}
+                onChange={(e) => setGeoForm((p) => ({ ...p, factory_lng: e.target.value }))}
+                className="w-full px-2.5 py-2 rounded-lg border border-[#CFE0D5] font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Radius (m)</label>
+              <input
+                type="number"
+                min="50"
+                value={geoForm.geofence_radius_meters}
+                onChange={(e) =>
+                  setGeoForm((p) => ({ ...p, geofence_radius_meters: e.target.value }))
+                }
+                className="w-full px-2.5 py-2 rounded-lg border border-[#CFE0D5] font-mono"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!navigator.geolocation) return;
+              navigator.geolocation.getCurrentPosition(
+                (p) => {
+                  setGeoForm((f) => ({
+                    ...f,
+                    factory_lat: String(Number(p.coords.latitude.toFixed(6))),
+                    factory_lng: String(Number(p.coords.longitude.toFixed(6))),
+                  }));
+                  showAppToast('Current location filled as Factory Gate Pin!', 'success');
+                },
+                (err) => showAppToast(err.message || 'Location denied', 'error'),
+                { enableHighAccuracy: true, timeout: 8000 }
+              );
+            }}
+            className="w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50 text-blue-800 font-bold flex items-center justify-center gap-1.5"
+          >
+            <Navigation className="w-3.5 h-3.5" />
+            <span>Use My Current GPS as Factory Gate Pin</span>
+          </button>
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#CFE0D5]">
+            <button
+              type="button"
+              onClick={() => setGeofenceModalOpen(false)}
+              className="px-4 py-2 rounded-lg border border-slate-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingGeo}
+              className="px-4 py-2 rounded-lg bg-[#14532D] text-white font-bold"
+            >
+              {savingGeo ? 'Saving...' : 'Save Geofence'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* MODAL: ZOOM SELFIE LIGHTBOX */}
+      <ModalDialog
+        open={Boolean(zoomSelfieUrl)}
+        onClose={() => setZoomSelfieUrl(null)}
+        title="Verified Attendance Photo"
+      >
+        {zoomSelfieUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={zoomSelfieUrl}
+            alt="Verified Attendance Selfie"
+            className="w-full rounded-xl border border-[#CFE0D5] object-contain max-h-[70vh]"
+          />
         )}
       </ModalDialog>
     </div>

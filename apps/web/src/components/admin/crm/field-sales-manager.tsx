@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { ModalDialog } from '@/components/ui/modal-dialog';
+import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import {
@@ -157,6 +158,8 @@ export function FieldSalesManager({
   const [vNotes, setVNotes] = useState('');
   const [vSendWa, setVSendWa] = useState(true);
   const [vGps, setVGps] = useState<{ lat: number; lng: number; acc?: number } | null>(null);
+  const [vPhotoUrl, setVPhotoUrl] = useState('');
+  const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
 
   // Quick Order Form
@@ -755,6 +758,35 @@ export function FieldSalesManager({
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        {v.photo_url && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomPhotoUrl(
+                                String(v.photo_url).startsWith('http')
+                                  ? v.photo_url
+                                  : `/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                      v.photo_url
+                                    )}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5] text-[11px] font-bold text-[#14532D] hover:bg-[#E3EFE7]"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                String(v.photo_url).startsWith('http')
+                                  ? v.photo_url
+                                  : `/api/admin/erp/employees/selfie?path=${encodeURIComponent(
+                                      v.photo_url
+                                    )}`
+                              }
+                              alt="Shop Photo"
+                              className="w-5 h-5 rounded object-cover"
+                            />
+                            <span>Shop Photo</span>
+                          </button>
+                        )}
                         {v.gps_lat && v.gps_lng && (
                           <a
                             href={`https://maps.google.com/?q=${v.gps_lat},${v.gps_lng}`}
@@ -1120,6 +1152,7 @@ export function FieldSalesManager({
                 gps_lat: vGps?.lat,
                 gps_lng: vGps?.lng,
                 gps_accuracy: vGps?.acc,
+                photo_url: vPhotoUrl || undefined,
                 send_whatsapp: vSendWa,
               },
               'Shop Visit logged & synced to CRM Leads!',
@@ -1130,6 +1163,7 @@ export function FieldSalesManager({
                 setVOwnerName('');
                 setVNotes('');
                 setVGps(null);
+                setVPhotoUrl('');
               }
             );
           }}
@@ -1284,6 +1318,21 @@ export function FieldSalesManager({
               {gpsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
               <span>{vGps ? `GPS Locked (${vGps.lat}, ${vGps.lng})` : 'Capture Shop GPS Pin'}</span>
             </button>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Shop Front / Rep Live Camera Photo
+            </label>
+            <LiveSelfieCapture
+              kind="field_visit"
+              defaultFacing="environment"
+              allowCameraSwitch={true}
+              gpsCoords={vGps}
+              watermarkLabel="TOLAND Beat"
+              onCaptured={(path) => setVPhotoUrl(path)}
+              onReset={() => setVPhotoUrl('')}
+            />
           </div>
 
           <div>
@@ -1937,6 +1986,21 @@ export function FieldSalesManager({
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(zoomPhotoUrl)}
+        onClose={() => setZoomPhotoUrl(null)}
+        title="Shop Visit Verification Photo"
+      >
+        {zoomPhotoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={zoomPhotoUrl}
+            alt="Shop Visit Verification"
+            className="w-full rounded-xl border border-[#CFE0D5] object-contain max-h-[70vh]"
+          />
+        )}
       </ModalDialog>
     </div>
   );

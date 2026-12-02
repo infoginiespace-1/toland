@@ -16,6 +16,7 @@ export default async function AdminErpPayrollPage() {
     empAdvRes,
     slipsRes,
     profilesRes,
+    hrSettingsRes,
     karigarsRes,
     ratesRes,
     kAttRes,
@@ -55,6 +56,7 @@ export default async function AdminErpPayrollPage() {
     safeSupabaseQuery(
       supabase.from('profiles').select('id, name, phone, role').neq('role', 'customer').order('name')
     ),
+    safeSupabaseQuery(supabase.from('erp_hr_settings').select('*').eq('id', 'default').maybeSingle()),
     supabase.from('erp_karigars').select('*').order('name', { ascending: true }),
     supabase.from('erp_karigar_rates').select('*').order('category', { ascending: true }),
     supabase
@@ -90,6 +92,7 @@ export default async function AdminErpPayrollPage() {
         initialLeaves={(leavesRes.data || []) as any[]}
         initialAdvances={advances}
         initialSalarySlips={(slipsRes.data || []) as any[]}
+        initialHrSettings={hrSettingsRes?.data || null}
         profiles={(profilesRes.data || []) as any[]}
         karigars={(karigarsRes.data || []) as any[]}
         rates={(ratesRes.data || []) as any[]}

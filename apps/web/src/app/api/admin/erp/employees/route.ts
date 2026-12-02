@@ -9,6 +9,7 @@ import {
   getDaysInMonth,
   round2,
 } from '@/lib/payroll-calc';
+import { evaluateAttendanceGeofence, getDefaultAttendanceMode } from '@/lib/geofence';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
       advancesRes,
       slipsRes,
       profilesRes,
+      hrSettingsRes,
     ] = await Promise.all([
       supabase.from('erp_employees').select('*').order('name', { ascending: true }),
       supabase
@@ -77,6 +79,7 @@ export async function GET(request: NextRequest) {
         .select('id, name, phone, role')
         .neq('role', 'customer')
         .order('name', { ascending: true }),
+      supabase.from('erp_hr_settings').select('*').eq('id', 'default').maybeSingle(),
     ]);
 
     const advances = advancesRes.data || [];
@@ -101,6 +104,12 @@ export async function GET(request: NextRequest) {
       advances,
       salarySlips: slipsRes.data || [],
       profiles: profilesRes.data || [],
+      hrSettings: hrSettingsRes?.data || {
+        factory_name: 'TOLAND Nalanda Apparel Unit',
+        factory_lat: 25.1982,
+        factory_lng: 85.5236,
+        geofence_radius_meters: 300,
+      },
     });
   } catch (err: any) {
     console.error('[ERP Employees GET Error]:', err);
@@ -147,6 +156,7 @@ export async function POST(request: NextRequest) {
         emergency_contact,
         joining_date,
         shift_name = 'Day Shift (9 AM - 6 PM)',
+        attendance_mode,
         profile_id,
         notes,
       } = body;
@@ -189,6 +199,8 @@ export async function POST(request: NextRequest) {
         emergency_contact: emergency_contact ? String(emergency_contact).trim() : null,
         joining_date: joining_date || new Date().toISOString().split('T')[0],
         shift_name: String(shift_name || 'Day Shift (9 AM - 6 PM)').trim(),
+        attendance_mode:
+          attendance_mode || getDefaultAttendanceMode({ department, employmentType: employment_type }),
         profile_id: resolvedProfileId,
         notes: notes ? String(notes).trim() : null,
         updated_at: new Date().toISOString(),
@@ -521,6 +533,151 @@ export async function POST(request: NextRequest) {
 
       await triggerBridgeEndpoint('/trigger-queue');
       return NextResponse.json({ success: true, phone: normalizedPhone });
+    }
+
+    // -------------------------------------------------------------
+    // 6. SAVE FACTORY GEOFENCE SETTINGS
+    // -------------------------------------------------------------
+    if (action === 'save_hr_settings') {
+      const {
+        factory_name = 'TOLAND Nalanda Apparel Unit',
+        factory_lat,
+        factory_lng,
+        geofence_radius_meters = 300,
+      } = body;
+
+      const { data: settings, error } = await supabase
+        .from('erp_hr_settings')
+        .upsert(
+          {
+            id: 'default',
+            factory_name: String(factory_name || 'TOLAND Nalanda Apparel Unit').trim(),
+            factory_lat:
+              factory_lat !== undefined && factory_lat !== null && factory_lat !== ''
+                ? Number(factory_lat)
+                : null,
+            factory_lng:
+              factory_lng !== undefined && factory_lng !== null && factory_lng !== ''
+                ? Number(factory_lng)
+                : null,
+            geofence_radius_meters: Math.max(50, Math.round(Number(geofence_radius_meters || 300))),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        )
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, hrSettings: settings });
+    }
+
+    // -------------------------------------------------------------
+    // 7. FACTORY GATE KIOSK PUNCH-IN / OUT BY SUPERVISOR
+    // -------------------------------------------------------------
+    if (action === 'kiosk_punch') {
+      const {
+        employee_id,
+        punch_type = 'check_in',
+        selfie_path,
+        gps_lat,
+        gps_lng,
+        gps_accuracy,
+        notes,
+      } = body;
+
+      if (!employee_id) {
+        return NextResponse.json({ error: 'Employee is required for Kiosk punch.' }, { status: 400 });
+      }
+
+      const { data: targetEmp } = await supabase
+        .from('erp_employees')
+        .select('id, name, department')
+        .eq('id', employee_id)
+        .single();
+      if (!targetEmp) {
+        return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const nowIso = new Date().toISOString();
+
+      const { data: hrSettings } = await supabase
+        .from('erp_hr_settings')
+        .select('*')
+        .eq('id', 'default')
+        .maybeSingle();
+
+      const hasGps =
+        gps_lat !== undefined &&
+        gps_lat !== null &&
+        gps_lng !== undefined &&
+        gps_lng !== null &&
+        Number.isFinite(Number(gps_lat)) &&
+        Number.isFinite(Number(gps_lng));
+
+      const geofence = evaluateAttendanceGeofence({
+        department: targetEmp.department,
+        factoryLat: hrSettings?.factory_lat,
+        factoryLng: hrSettings?.factory_lng,
+        radiusMeters: hrSettings?.geofence_radius_meters || 300,
+        gpsLat: hasGps ? Number(gps_lat) : null,
+        gpsLng: hasGps ? Number(gps_lng) : null,
+      });
+
+      const { data: existing } = await supabase
+        .from('erp_employee_attendance')
+        .select('*')
+        .eq('employee_id', employee_id)
+        .eq('date', today)
+        .maybeSingle();
+
+      const isOut = punch_type === 'check_out';
+      let otHours = Number(existing?.overtime_hours || 0);
+      if (isOut && existing?.check_in_at) {
+        const diffHrs = (Date.now() - new Date(existing.check_in_at).getTime()) / 3600000;
+        if (diffHrs > 9) otHours = round2(diffHrs - 9);
+      }
+
+      const { data: att, error } = await supabase
+        .from('erp_employee_attendance')
+        .upsert(
+          {
+            employee_id,
+            date: today,
+            status: existing?.status || 'present',
+            check_in_at: isOut ? existing?.check_in_at || nowIso : nowIso,
+            check_out_at: isOut ? nowIso : existing?.check_out_at || null,
+            check_in_selfie_path: !isOut
+              ? selfie_path || existing?.check_in_selfie_path || null
+              : existing?.check_in_selfie_path || null,
+            check_out_selfie_path: isOut
+              ? selfie_path || existing?.check_out_selfie_path || null
+              : existing?.check_out_selfie_path || null,
+            gps_lat: hasGps ? Number(gps_lat) : existing?.gps_lat ?? null,
+            gps_lng: hasGps ? Number(gps_lng) : existing?.gps_lng ?? null,
+            gps_accuracy: gps_accuracy ? Number(gps_accuracy) : existing?.gps_accuracy ?? null,
+            distance_meters:
+              geofence.distanceMeters !== null
+                ? geofence.distanceMeters
+                : existing?.distance_meters ?? null,
+            geofence_status:
+              geofence.geofenceStatus !== 'no_gps'
+                ? geofence.geofenceStatus
+                : existing?.geofence_status || 'no_gps',
+            overtime_hours: otHours,
+            source: 'kiosk_supervisor',
+            kiosk_by_profile_id: auth.user.id,
+            notes: notes || existing?.notes || null,
+            updated_at: nowIso,
+          },
+          { onConflict: 'employee_id, date' }
+        )
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return NextResponse.json({ success: true, attendance: att });
     }
 
     return NextResponse.json({ error: 'Invalid employee action' }, { status: 400 });
