@@ -299,3 +299,14 @@ export const FIELD_KIT_PRIORITY = {
   returned: 2,
   closed: 3,
 };
+
+export const LEAVE_STATUS_PRIORITY = {
+  pending: 0,
+  approved: 1,
+  rejected: 2,
+};
+
+export const SALARY_SLIP_PRIORITY = {
+  pending: 0,
+  paid: 1,
+};

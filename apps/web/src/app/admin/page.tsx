@@ -9,6 +9,7 @@ import {
   ROLE_META,
   type AdminModule,
 } from '@/lib/rbac';
+import { EmployeeSelfDesk } from '@/components/admin/employee-self-desk';
 import {
   Package,
   ShoppingBag,
@@ -121,6 +122,8 @@ export default async function AdminDashboardPage() {
     machinesRes,
     fieldCollectionsRes,
     fieldExpensesRes,
+    leaveRequestsRes,
+    salarySlipsRes,
   ] = await Promise.all([
     can('products')
       ? supabase.from('products').select('*', { count: 'exact', head: true })
@@ -208,6 +211,12 @@ export default async function AdminDashboardPage() {
       : Promise.resolve({ data: [] }),
     can('crm_field_sales')
       ? (supabase as any).from('field_expenses').select('id, status')
+      : Promise.resolve({ data: [] }),
+    can('erp_payroll')
+      ? (supabase as any).from('erp_leave_requests').select('id, status')
+      : Promise.resolve({ data: [] }),
+    can('erp_payroll')
+      ? (supabase as any).from('erp_salary_slips').select('id, payment_status')
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -297,6 +306,12 @@ export default async function AdminDashboardPage() {
   ).length;
   const pendingFieldExpensesCount = (((fieldExpensesRes as any)?.data || []) as any[]).filter(
     (e) => e.status === 'pending'
+  ).length;
+  const pendingLeavesCount = (((leaveRequestsRes as any)?.data || []) as any[]).filter(
+    (l) => l.status === 'pending'
+  ).length;
+  const pendingSalariesCount = (((salarySlipsRes as any)?.data || []) as any[]).filter(
+    (s) => s.payment_status === 'pending'
   ).length;
 
   const actionQueueItems = [
@@ -390,6 +405,26 @@ export default async function AdminDashboardPage() {
           badge: 'bg-rose-600 text-white',
         }
       : null,
+    can('erp_payroll') && pendingLeavesCount > 0
+      ? {
+          key: 'leave_requests',
+          label: 'Employee Leave Requests',
+          count: pendingLeavesCount,
+          href: '/admin/erp/payroll',
+          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
+          badge: 'bg-amber-600 text-white',
+        }
+      : null,
+    can('erp_payroll') && pendingSalariesCount > 0
+      ? {
+          key: 'salary_dues',
+          label: 'Salary Slips Pending Payout',
+          count: pendingSalariesCount,
+          href: '/admin/erp/payroll',
+          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
+          badge: 'bg-[#14532D] text-white',
+        }
+      : null,
   ].filter(Boolean) as Array<{
     key: string;
     label: string;
@@ -464,6 +499,9 @@ export default async function AdminDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Self-Service Employee Desk (Punch In/Out, Leave & Payslips if linked) */}
+      <EmployeeSelfDesk />
 
       {/* Priority Action Queue (Urgent Pending Tasks Across Modules) */}
       {actionQueueItems.length > 0 && (

@@ -59,7 +59,7 @@ export const ERP_PERMISSION_ITEMS = [
   { key: 'erp_marketplaces', label: 'Amazon & Flipkart Radar', href: '/admin/erp/marketplaces', description: 'Channel label OCR sales, MTR & weight audit', subGroup: '4. B2B, Marketplaces & Dispatch' },
 
   // Stage 5: Payroll, Finance & GST Filing
-  { key: 'erp_payroll', label: 'Karigar Payroll & Wages', href: '/admin/erp/payroll', description: 'Attendance, piece-rate logs & weekly wage slips', subGroup: '5. Payroll, Finance & GST Filing' },
+  { key: 'erp_payroll', label: 'Employees, Attendance & Payroll', href: '/admin/erp/payroll', description: 'Unified employee directory, daily bulk attendance, leaves, monthly salary & karigar wages', subGroup: '5. Payroll, Finance & GST Filing' },
   { key: 'erp_expenses', label: 'Factory Expenses (OpEx)', href: '/admin/erp/expenses', description: 'Power, rent, spares, chemicals & ITC input bills', subGroup: '5. Payroll, Finance & GST Filing' },
   { key: 'erp_payables', label: 'Payables, Advances & CN/DN', href: '/admin/erp/payables', description: 'Supplier dues, karigar advances & credit/debit notes', subGroup: '5. Payroll, Finance & GST Filing' },
   { key: 'erp_cash_bank', label: 'Cash, Bank & Reconciliation', href: '/admin/erp/cash-bank', description: 'Galla cash drawer, bank ledger & payout match', subGroup: '5. Payroll, Finance & GST Filing' },
