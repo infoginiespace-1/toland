@@ -117,6 +117,7 @@ interface SidebarLinkItem {
   href: string;
   icon: any;
   subGroup?: string;
+  stepCode?: string;
 }
 
 interface SidebarSection {
@@ -126,6 +127,7 @@ interface SidebarSection {
   directLinks: SidebarLinkItem[];
   subGroups: Array<{
     name: string;
+    stageNumber?: number;
     links: SidebarLinkItem[];
   }>;
   totalCount: number;
@@ -215,10 +217,24 @@ export function AdminSidebar({
         }
       }
 
-      const subGroups = Array.from(subMap.entries()).map(([name, links]) => ({
-        name,
-        links,
-      }));
+      const subGroups = Array.from(subMap.entries()).map(([name, links], sgIdx) => {
+        const stageNumMatch = name.match(/^(\d+)\.\s*(.+)$/);
+        const stageNumber = stageNumMatch ? Number(stageNumMatch[1]) : sgIdx + 1;
+        const cleanName = stageNumMatch ? stageNumMatch[2] : name;
+        const sequencedLinks =
+          group.id === 'erp'
+            ? links.map((lnk, lIdx) => ({
+                ...lnk,
+                stepCode: `${stageNumber}.${lIdx + 1}`,
+              }))
+            : links;
+
+        return {
+          name: cleanName,
+          stageNumber: group.id === 'erp' ? stageNumber : undefined,
+          links: sequencedLinks,
+        };
+      });
 
       return {
         id: group.id,
@@ -270,7 +286,7 @@ export function AdminSidebar({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     command: true,
     storefront: true,
-    erp: false,
+    erp: true,
     crm: false,
     whatsapp: false,
     access: true,
@@ -493,20 +509,37 @@ export function AdminSidebar({
                                 subHasActive ? 'text-emerald-300' : 'text-slate-300'
                               }`}
                             >
-                              {subOpen ? (
+                              {sg.stageNumber ? (
+                                <span
+                                  className={`w-4 h-4 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
+                                    subHasActive
+                                      ? 'bg-emerald-500 text-[#0B1120]'
+                                      : 'bg-white/10 text-emerald-300'
+                                  }`}
+                                >
+                                  {sg.stageNumber}
+                                </span>
+                              ) : subOpen ? (
                                 <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
                               ) : (
                                 <ChevronRight className="w-3 h-3 text-slate-500 shrink-0" />
                               )}
                               <span className="truncate">{sg.name}</span>
                             </span>
-                            <span className="text-[11px] font-mono text-slate-500">
-                              {sg.links.length}
-                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-[11px] font-mono text-slate-500">
+                                {sg.links.length}
+                              </span>
+                              <ChevronDown
+                                className={`w-3 h-3 text-slate-500 transition-transform ${
+                                  subOpen ? 'rotate-0' : '-rotate-90'
+                                }`}
+                              />
+                            </div>
                           </button>
 
                           {subOpen && (
-                            <div className="pl-2 space-y-0.5">
+                            <div className="pl-2 space-y-0.5 border-l border-emerald-500/20 ml-2">
                               {sg.links.map((link) => {
                                 const Icon = link.icon;
                                 const isActive = isLinkActive(link.href);
@@ -516,12 +549,23 @@ export function AdminSidebar({
                                     key={link.href}
                                     href={link.href}
                                     onClick={() => setMobileOpen(false)}
-                                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] transition-all ${
+                                    className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11.5px] transition-all ${
                                       isActive
                                         ? 'bg-primary text-white font-semibold shadow-sm'
                                         : 'text-slate-400 hover:bg-white/5 hover:text-slate-100 font-medium'
                                     }`}
                                   >
+                                    {link.stepCode && (
+                                      <span
+                                        className={`text-[10px] font-mono font-bold px-1 rounded shrink-0 ${
+                                          isActive
+                                            ? 'bg-white/20 text-white'
+                                            : 'bg-white/5 text-slate-400'
+                                        }`}
+                                      >
+                                        {link.stepCode}
+                                      </span>
+                                    )}
                                     <Icon
                                       className={`w-3.5 h-3.5 shrink-0 ${
                                         isActive ? 'text-white' : 'text-slate-400'

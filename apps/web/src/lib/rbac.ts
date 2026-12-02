@@ -1,3 +1,13 @@
+import {
+  ERP_STAGE_ORDER,
+  COMMAND_PERMISSION_ITEMS,
+  STOREFRONT_PERMISSION_ITEMS,
+  ERP_PERMISSION_ITEMS,
+  CRM_PERMISSION_ITEMS,
+  WHATSAPP_PERMISSION_ITEMS,
+  getSequentialErpSteps,
+} from './rbac-sequence.mjs';
+
 export type AppRole =
   | 'customer'
   | 'staff'
@@ -101,90 +111,47 @@ export interface PermissionGroupMeta {
   items: PermissionTabMeta[];
 }
 
+export interface ErpSequentialStep extends PermissionTabMeta {
+  stageNumber: number;
+  stageTitle: string;
+  stepNumberInStage: number;
+  stepCode: string;
+}
+
+export { ERP_STAGE_ORDER };
+
+export const ERP_SEQUENTIAL_STEPS: ErpSequentialStep[] = getSequentialErpSteps() as ErpSequentialStep[];
+
 export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
   {
     id: 'command',
     label: 'Command & Analytics',
-    description: 'Executive overview, omnichannel sales radar, marketplaces & costing',
-    items: [
-      { key: 'dashboard', label: 'Main Overview', href: '/admin', description: 'Role-adaptive live workspace overview' },
-      { key: 'erp_sales_analytics', label: 'Omnichannel Sales Radar', href: '/admin/erp/sales-analytics', description: 'D2C vs B2B revenue, COD/prepaid ratios, margins & top styles' },
-      { key: 'erp_marketplaces', label: 'Amazon & Flipkart Radar', href: '/admin/erp/marketplaces', description: 'Shipping label OCR sales entry, MTR reports, payouts & weight watchdog' },
-      { key: 'erp_costing', label: 'Landed Costing & Output', href: '/admin/erp/costing', description: 'True cost-per-piece breakdown & factory stage throughput' },
-    ],
+    description: 'Executive overview & omnichannel sales intelligence',
+    items: COMMAND_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'storefront',
     label: 'D2C Storefront & Orders',
     description: 'Catalog SKUs, categories, banners, promos, reviews, orders & returns',
-    items: [
-      { key: 'products', label: 'Products Catalog', href: '/admin/products', description: 'Create, edit & price catalog SKUs' },
-      { key: 'categories', label: 'Categories', href: '/admin/categories', description: 'Manage product categories' },
-      { key: 'banners', label: 'Banners', href: '/admin/banners', description: 'Hero slides & promotional media' },
-      { key: 'coupons', label: 'Coupons', href: '/admin/coupons', description: 'Promo codes & checkout discounts' },
-      { key: 'reviews', label: 'Customer Reviews', href: '/admin/reviews', description: 'Approve, feature or remove reviews' },
-      { key: 'orders', label: 'Orders & Shipments', href: '/admin/orders', description: 'Process orders, AWB & invoices' },
-      { key: 'returns', label: 'Returns & Exchanges', href: '/admin/returns', description: 'Handle 7-day exchange tickets' },
-    ],
+    items: STOREFRONT_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'erp',
     label: 'ERP & Manufacturing',
-    description: 'End-to-end flow: Procurement → Production & QC → Dispatch & Finance',
-    items: [
-      { key: 'erp_overview', label: 'ERP Overview', href: '/admin/erp', description: 'Manufacturing KPIs & capacity' },
-      // 1. Procurement & Inventory (Inward Flow)
-      { key: 'erp_suppliers', label: 'Suppliers Directory', href: '/admin/erp/suppliers', description: 'Mill & vendor directory', subGroup: 'Procurement & Inventory' },
-      { key: 'erp_purchase_orders', label: 'Purchase Orders (GRN)', href: '/admin/erp/purchase-orders', description: 'Procurement & GRN receiving', subGroup: 'Procurement & Inventory' },
-      { key: 'erp_raw_materials', label: 'Raw Materials', href: '/admin/erp/raw-materials', description: 'Fabric rolls, trims & stock levels', subGroup: 'Procurement & Inventory' },
-      { key: 'erp_fabric_rolls', label: 'Fabric Roll Master', href: '/admin/erp/fabric-rolls', description: 'Thaan roll barcode tracking, lot shade grouping & shrinkage wash tests', subGroup: 'Procurement & Inventory' },
-      { key: 'erp_warehouse_bins', label: 'Warehouse Bins', href: '/admin/erp/warehouse-bins', description: 'Zone, rack, shelf & bin storage mapping with capacity levels', subGroup: 'Procurement & Inventory' },
-      { key: 'erp_stock_ledger', label: 'Stock Ledger', href: '/admin/erp/stock-ledger', description: 'Material inward/outward audit', subGroup: 'Procurement & Inventory' },
-      // 2. R&D, Production & Quality (Factory Floor Flow)
-      { key: 'erp_tech_packs', label: 'Tech Packs & Specs', href: '/admin/erp/tech-packs', description: 'Garment specs, graded POM measurements, shrinkage & sampling gold seal approval', subGroup: 'Production & Quality' },
-      { key: 'erp_boms', label: 'Bill of Materials (BOM)', href: '/admin/erp/boms', description: 'Product-to-material recipes', subGroup: 'Production & Quality' },
-      { key: 'erp_washing_recipes', label: 'Denim Washing Recipes', href: '/admin/erp/washing-recipes', description: 'Standard chemical formulation, enzyme dosage & laundry wash cards', subGroup: 'Production & Quality' },
-      { key: 'erp_production', label: 'Production Runs', href: '/admin/erp/production', description: 'Batch cutting, wash & QC runs', subGroup: 'Production & Quality' },
-      { key: 'erp_bundles', label: 'Bundle QR Tracking', href: '/admin/erp/bundles', description: 'Cutting bundle tickets, floor station scans & real-time WIP line balancing', subGroup: 'Production & Quality' },
-      { key: 'erp_job_work', label: 'Karigar & Job Work', href: '/admin/erp/job-work', description: 'Outwork challans & karigar piece-rate wages', subGroup: 'Production & Quality' },
-      { key: 'erp_machines', label: 'Sewing Machine Assets', href: '/admin/erp/machines', description: 'Machine directory, preventive service schedules & breakdown downtime logs', subGroup: 'Production & Quality' },
-      { key: 'erp_qc', label: 'QC & Defect Lab', href: '/admin/erp/qc', description: 'Fabric roll & stage defect inspections', subGroup: 'Production & Quality' },
-      // 3. B2B & Dispatch
-      { key: 'erp_b2b_tiers', label: 'B2B Price Tiers', href: '/admin/erp/b2b-tiers', description: 'Wholesale MOQ slab pricing', subGroup: 'B2B & Dispatch' },
-      { key: 'erp_wholesale', label: 'B2B Quotes & Khata', href: '/admin/erp/wholesale', description: 'Wholesale proforma quotes & buyer credit ledger', subGroup: 'B2B & Dispatch' },
-      { key: 'erp_transporters', label: 'Transporters & Bilty (LR)', href: '/admin/erp/transporters', description: 'Road carriers, consignment bilty booking & buyer dispatch tracking', subGroup: 'B2B & Dispatch' },
-      // 4. Accounting & Tax Compliance
-      { key: 'erp_accounting', label: 'Accounts, P&L & Day Book', href: '/admin/erp/accounting', description: 'Live Profit & Loss statement, Day Book & journal vouchers', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_cash_bank', label: 'Cash, Bank & Reconciliation', href: '/admin/erp/cash-bank', description: 'Galla cash drawer, bank ledger, contra & Razorpay/COD/Marketplace match', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_payables', label: 'Payables, Advances & CN/DN', href: '/admin/erp/payables', description: 'Vendor payable khata, karigar advance ledger & Credit/Debit notes', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_invoices', label: 'B2B GST Invoices & Aging', href: '/admin/erp/invoices', description: 'Tax invoices, e-way bills, buyer khata & receivable aging', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_expenses', label: 'Factory Expenses (OpEx)', href: '/admin/erp/expenses', description: 'Factory overheads, power, rent, spares, chemicals & ITC bills', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_payroll', label: 'Karigar Payroll & Wages', href: '/admin/erp/payroll', description: 'Piece-rate operation logs, attendance register & weekly slips', subGroup: 'Accounting & Tax Compliance' },
-      { key: 'erp_gst_reports', label: 'GST Reports (GSTR-1/3B/ITC)', href: '/admin/erp/gst-reports', description: 'GSTR-1 B2B/B2C, Input Tax Credit (ITC), Net 3B & TDS/TCS filings', subGroup: 'Accounting & Tax Compliance' },
-    ],
+    description: 'Step-by-step factory flow: 1. Procurement → 2. R&D → 3. Production & QC → 4. B2B & Dispatch → 5. Finance & GST',
+    items: ERP_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'crm',
     label: 'CRM & B2B Pipeline',
     description: 'CRM overview, wholesale leads, follow-ups, buyers & activity feed',
-    items: [
-      { key: 'crm_leads', label: 'B2B Leads Pipeline', href: '/admin/crm/leads', description: 'Wholesale inquiries & deal stages' },
-      { key: 'crm_followups', label: 'Scheduled Follow-ups', href: '/admin/crm/followups', description: 'Call & WhatsApp task reminders' },
-      { key: 'crm_customers', label: 'Customer Directory', href: '/admin/crm/customers', description: 'Buyer profiles & tiers' },
-      { key: 'crm_activities', label: 'Activity Audit Feed', href: '/admin/crm/activities', description: 'Sales interaction timeline' },
-    ],
+    items: CRM_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'whatsapp',
     label: 'WhatsApp & Engagement',
     description: 'Two-way WhatsApp inbox, message templates, broadcasts, bot & settings',
-    items: [
-      { key: 'wa_inbox', label: 'Live Inbox & Bridge', href: '/admin/whatsapp', description: 'Two-way chat & connection status' },
-      { key: 'wa_templates', label: 'Message Templates', href: '/admin/whatsapp/templates', description: 'Reusable spintax/alert templates' },
-      { key: 'wa_campaigns', label: 'Broadcast Campaigns', href: '/admin/whatsapp/campaigns', description: 'Segment outreach campaigns' },
-      { key: 'wa_autoreplies', label: 'Auto-Reply Bot', href: '/admin/whatsapp/auto-replies', description: 'Keyword/regex auto-responders' },
-      { key: 'wa_settings', label: 'Anti-Ban Engine & Pairing', href: '/admin/whatsapp/settings', description: 'Rate limits, warmup & bridge pairing' },
-    ],
+    items: WHATSAPP_PERMISSION_ITEMS as PermissionTabMeta[],
   },
 ];
 
