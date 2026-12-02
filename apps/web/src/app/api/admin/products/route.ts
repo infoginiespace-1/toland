@@ -193,7 +193,14 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const auth = await verifyApiPermission('products');
+    const body = await request.json();
+    const isQuickToggle =
+      body?.action === 'toggle_active' ||
+      (body?.is_active !== undefined && !body?.name && !body?.base_price);
+
+    const auth = await verifyApiPermission(
+      isQuickToggle ? ['products', 'erp_production'] : 'products'
+    );
     if (!auth.allowed) {
       return NextResponse.json(
         { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
@@ -202,7 +209,6 @@ export async function PUT(request: NextRequest) {
     }
     const supabase = createClient();
 
-    const body = await request.json();
     const {
       id,
       action,
@@ -229,11 +235,16 @@ export async function PUT(request: NextRequest) {
 
     // Quick toggle active / 1-click publish
     if (action === 'toggle_active' || (is_active !== undefined && !name && !base_price)) {
+      const toggleUpdate: Record<string, any> = {
+        is_active: Boolean(is_active),
+        updated_at: new Date().toISOString(),
+      };
+      if (is_featured !== undefined) {
+        toggleUpdate.is_featured = Boolean(is_featured);
+      }
+
       const { data: toggled, error: toggleErr } = (await (supabase.from('products') as any)
-        .update({
-          is_active: Boolean(is_active),
-          updated_at: new Date().toISOString(),
-        })
+        .update(toggleUpdate)
         .eq('id', id)
         .select('*')
         .single()) as any;
@@ -304,23 +315,31 @@ export async function PUT(request: NextRequest) {
       throw updateError;
     }
 
-    // 2. Refresh variants & trigger Back-in-Stock WhatsApp alerts for 0 -> >0 transitions
+    // 2. Update variants in-place (preserving variant UUIDs referenced by production batches & orders)
     if (variants && variants.length > 0) {
       const { data: oldVariants } = (await supabase
         .from('product_variants')
-        .select('size, stock_qty')
+        .select('id, size, sku, stock_qty')
         .eq('product_id', id)) as any;
 
       const prevStockBySize = new Map<string, number>();
+      const oldById = new Map<string, any>();
+      const oldBySku = new Map<string, any>();
+      const oldBySize = new Map<string, any>();
+      const matchedOldIds = new Set<string>();
+
       for (const ov of oldVariants || []) {
         const key = String(ov.size || '').trim();
         prevStockBySize.set(key, Math.max(prevStockBySize.get(key) || 0, Number(ov.stock_qty || 0)));
+        if (ov.id) oldById.set(ov.id, ov);
+        if (ov.sku) oldBySku.set(String(ov.sku).trim().toLowerCase(), ov);
+        if (key && !oldBySize.has(key.toLowerCase())) oldBySize.set(key.toLowerCase(), ov);
       }
 
-      await supabase.from('product_variants').delete().eq('product_id', id);
       const variantRows = variants.map((v: any, index: number) => {
         const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
         return {
+          _clientId: v.id as string | undefined,
           product_id: id,
           sku: generatedSku,
           size: v.size || '32',
@@ -332,7 +351,43 @@ export async function PUT(request: NextRequest) {
           barcode: v.barcode || generatedSku,
         };
       });
-      await supabase.from('product_variants').insert(variantRows as any);
+
+      const toInsert: any[] = [];
+      for (const row of variantRows) {
+        const { _clientId, ...dbFields } = row;
+        const matched =
+          (_clientId && oldById.get(_clientId)) ||
+          oldBySku.get(String(dbFields.sku).trim().toLowerCase()) ||
+          oldBySize.get(String(dbFields.size).trim().toLowerCase());
+
+        if (matched && !matchedOldIds.has(matched.id)) {
+          matchedOldIds.add(matched.id);
+          await (supabase.from('product_variants') as any)
+            .update({
+              ...dbFields,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', matched.id);
+        } else {
+          toInsert.push(dbFields);
+        }
+      }
+
+      if (toInsert.length > 0) {
+        await supabase.from('product_variants').insert(toInsert as any);
+      }
+
+      const removedIds = (oldVariants || [])
+        .map((ov: any) => ov.id)
+        .filter((oldId: string) => oldId && !matchedOldIds.has(oldId));
+
+      if (removedIds.length > 0) {
+        try {
+          await supabase.from('product_variants').delete().in('id', removedIds);
+        } catch (delErr) {
+          console.warn('[Variant Cleanup Warning]:', delErr);
+        }
+      }
 
       // Find sizes that transitioned from 0 (or missing) to > 0 stock
       const restockedSizes = new Set(

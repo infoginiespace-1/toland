@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { ProductDetailView } from '@/components/storefront/product-detail-view';
 import { ChevronRight } from 'lucide-react';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 interface ProductDetailPageProps {
   params: {

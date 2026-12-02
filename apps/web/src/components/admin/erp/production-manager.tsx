@@ -142,6 +142,11 @@ export function ProductionManager({
   initialVariantId?: string;
 }) {
   const router = useRouter();
+  const [ordersState, setOrdersState] = useState<ProductionOrder[]>(productionOrders);
+  useEffect(() => {
+    setOrdersState(productionOrders);
+  }, [productionOrders]);
+
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -169,6 +174,7 @@ export function ProductionManager({
   const [overrideQcGate, setOverrideQcGate] = useState(false);
 
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [reopeningId, setReopeningId] = useState<string | null>(null);
   const [cancelModalOrder, setCancelModalOrder] = useState<ProductionOrder | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -181,16 +187,66 @@ export function ProductionManager({
         body: JSON.stringify({
           id: targetProductId,
           is_active: nextActive,
+          ...(nextActive ? { is_featured: true } : {}),
           action: 'toggle_active',
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update storefront visibility');
+
+      setOrdersState((prev) =>
+        prev.map((o) =>
+          o.product_id === targetProductId && o.product
+            ? { ...o, product: { ...o.product, is_active: nextActive } }
+            : o
+        )
+      );
+      showAppToast(
+        data.message ||
+          (nextActive ? 'Product is now Live on Storefront!' : 'Product moved to Draft'),
+        'success'
+      );
       router.refresh();
     } catch (err: any) {
       showAppToast(err?.message || 'Error updating storefront visibility', 'error');
     } finally {
       setPublishingId(null);
+    }
+  };
+
+  const handleReopenPacking = async (order: ProductionOrder) => {
+    try {
+      setReopeningId(order.id);
+      const res = await fetch('/api/admin/erp/production', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reopen_packing',
+          production_order_id: order.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to re-open packing stage');
+
+      showAppToast(`Packing stage re-opened for ${order.order_no}. Enter packed pcs now.`, 'success');
+      setOrdersState((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                status: 'in_progress',
+                stages: o.stages?.map((s) =>
+                  s.stage === 'packing' ? { ...s, ended_at: null, qty_out: 0 } : s
+                ),
+              }
+            : o
+        )
+      );
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error re-opening packing stage', 'error');
+    } finally {
+      setReopeningId(null);
     }
   };
 
@@ -227,7 +283,7 @@ export function ProductionManager({
   const anyShortfall = bomRequirements.some((r) => r.hasShortfall);
 
   const filteredOrders = sortByPriorityAndLatest(
-    productionOrders.filter((o) => {
+    ordersState.filter((o) => {
       const q = search.toLowerCase();
       const matchesSearch =
         o.order_no.toLowerCase().includes(q) ||
@@ -242,8 +298,8 @@ export function ProductionManager({
     }
   );
 
-  const inProgressOrders = productionOrders.filter((o) => o.status === 'in_progress');
-  const completedOrders = productionOrders.filter((o) => o.status === 'completed');
+  const inProgressOrders = ordersState.filter((o) => o.status === 'in_progress');
+  const completedOrders = ordersState.filter((o) => o.status === 'completed');
   const totalGarmentsInProgress = inProgressOrders.reduce((sum, o) => sum + o.planned_qty, 0);
   const totalGarmentsCompleted = completedOrders.reduce(
     (sum, o) => sum + (o.completed_qty || o.planned_qty),
@@ -314,7 +370,7 @@ export function ProductionManager({
     setOverrideQcGate(false);
     setActiveOrder(order);
     setActiveStage(stage);
-    setQtyOut(String(stage.qty_out || stage.qty_in || 0));
+    setQtyOut(String(stage.qty_out > 0 ? stage.qty_out : stage.qty_in || 0));
     setWastage(String(stage.wastage || 0));
     setAssignedTo(stage.assigned_to || '');
     setMarkComplete(true);
@@ -322,7 +378,11 @@ export function ProductionManager({
     if (stage.stage === 'packing' && order.size_allocations && order.size_allocations.length > 0) {
       const initMap: Record<string, string> = {};
       order.size_allocations.forEach((a) => {
-        initMap[a.variant_id] = String(a.completed_qty ?? a.planned_qty ?? 0);
+        const useSavedCompleted =
+          order.status === 'completed' && Number(a.completed_qty || 0) > 0;
+        initMap[a.variant_id] = String(
+          useSavedCompleted ? a.completed_qty : a.planned_qty ?? 0
+        );
       });
       setCompletedSizeMap(initMap);
     } else {
@@ -372,6 +432,12 @@ export function ProductionManager({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update manufacturing stage');
 
+      showAppToast(
+        markComplete
+          ? `${activeStage.stage.toUpperCase()} stage completed${activeStage.stage === 'packing' ? ' & finished stock synced!' : '.'}`
+          : 'Stage progress saved.',
+        'success'
+      );
       setStageModalOpen(false);
       router.refresh();
     } catch (err: any) {
@@ -521,12 +587,12 @@ export function ProductionManager({
       <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-2 flex-wrap">
           {[
-            { key: 'all', label: `All (${productionOrders.length})` },
+            { key: 'all', label: `All (${ordersState.length})` },
             { key: 'in_progress', label: `In Progress (${inProgressOrders.length})` },
             { key: 'completed', label: `Completed (${completedOrders.length})` },
             {
               key: 'cancelled',
-              label: `Cancelled (${productionOrders.filter((o) => o.status === 'cancelled').length})`,
+              label: `Cancelled (${ordersState.filter((o) => o.status === 'cancelled').length})`,
             },
           ].map((tab) => (
             <button
@@ -695,9 +761,23 @@ export function ProductionManager({
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                     {STAGE_CONFIG.map((conf, idx) => {
                       const stageRecord = sortedStages.find((s) => s.stage === conf.key);
-                      const isDone = Boolean(stageRecord && stageRecord.qty_out > 0);
+                      const isZeroCompletedPacking = Boolean(
+                        conf.key === 'packing' &&
+                          order.status === 'completed' &&
+                          (stageRecord?.qty_out || 0) === 0 &&
+                          (order.completed_qty || 0) === 0
+                      );
+                      const isDone = Boolean(
+                        stageRecord &&
+                          !isZeroCompletedPacking &&
+                          (stageRecord.qty_out > 0 || Boolean(stageRecord.ended_at))
+                      );
                       const isCurrent = Boolean(
-                        stageRecord && stageRecord.qty_in > 0 && stageRecord.qty_out === 0
+                        stageRecord &&
+                          !isDone &&
+                          !isZeroCompletedPacking &&
+                          stageRecord.qty_in > 0 &&
+                          order.status === 'in_progress'
                       );
 
                       return (
@@ -706,6 +786,8 @@ export function ProductionManager({
                           className={`p-3.5 rounded-xl border transition flex flex-col justify-between ${
                             isDone
                               ? 'bg-[#F0F7F2] border-[#228B22]/30'
+                              : isZeroCompletedPacking
+                              ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-300'
                               : isCurrent
                               ? 'bg-blue-50/70 border-blue-300 ring-1 ring-blue-300'
                               : 'bg-gray-50 border-gray-200 opacity-70'
@@ -717,6 +799,8 @@ export function ProductionManager({
                                 className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
                                   isDone
                                     ? 'bg-[#14532D] text-white'
+                                    : isZeroCompletedPacking
+                                    ? 'bg-amber-600 text-white'
                                     : isCurrent
                                     ? 'bg-blue-600 text-white animate-pulse'
                                     : 'bg-gray-200 text-gray-600'
@@ -728,12 +812,20 @@ export function ProductionManager({
                                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                                   isDone
                                     ? 'bg-emerald-100 text-emerald-800'
+                                    : isZeroCompletedPacking
+                                    ? 'bg-amber-100 text-amber-800'
                                     : isCurrent
                                     ? 'bg-blue-100 text-blue-800'
                                     : 'bg-gray-200 text-gray-600'
                                 }`}
                               >
-                                {isDone ? 'Finished' : isCurrent ? 'In Progress' : 'Pending'}
+                                {isDone
+                                  ? 'Finished'
+                                  : isZeroCompletedPacking
+                                  ? '0 pcs Packed'
+                                  : isCurrent
+                                  ? 'In Progress'
+                                  : 'Pending'}
                               </span>
                             </div>
 
@@ -790,6 +882,22 @@ export function ProductionManager({
                               <ArrowRight className="w-3 h-3" />
                             </button>
                           )}
+
+                          {isZeroCompletedPacking && (
+                            <button
+                              type="button"
+                              onClick={() => handleReopenPacking(order)}
+                              disabled={reopeningId === order.id}
+                              className="mt-2.5 w-full py-1.5 px-2 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                            >
+                              {reopeningId === order.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                              )}
+                              <span>Re-open &amp; Fix Packing</span>
+                            </button>
+                          )}
                         </div>
                       );
                     })}
@@ -808,14 +916,24 @@ export function ProductionManager({
                       <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
                         <Package className="w-4 h-4 text-[#14532D]" />
                         <span>Finished Ready:</span>
-                        <span className="font-mono text-[#14532D] font-black">
+                        <span
+                          className={`font-mono font-black ${
+                            (order.completed_qty || 0) > 0 ? 'text-[#14532D]' : 'text-amber-700'
+                          }`}
+                        >
                           {order.completed_qty || 0} pcs
                         </span>
                       </div>
                       <span className="text-gray-400">•</span>
                       <div className="flex items-center gap-1.5 text-xs text-gray-700">
                         <span>Photos:</span>
-                        <span className="font-mono font-bold">
+                        <span
+                          className={`font-mono font-bold ${
+                            (order.product?.images?.length || 0) > 0
+                              ? 'text-gray-900'
+                              : 'text-amber-700'
+                          }`}
+                        >
                           {order.product?.images?.length || 0} uploaded
                         </span>
                       </div>
@@ -834,7 +952,16 @@ export function ProductionManager({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(order.product?.images?.length || 0) === 0 && (
+                        <Link
+                          href={`/admin/products/${order.product_id}/edit`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 transition shadow-sm"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Upload Photos</span>
+                        </Link>
+                      )}
                       {order.product?.is_active ? (
                         <>
                           {order.product?.slug && (

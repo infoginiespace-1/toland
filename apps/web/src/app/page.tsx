@@ -14,12 +14,12 @@ import {
   Percent,
 } from 'lucide-react';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const supabase = createClient();
 
-  // Fetch active categories, featured products, banners, and verified reviews in parallel
+  // Fetch active categories, featured/active products, banners, and verified reviews in parallel
   const [categoriesRes, productsRes, bannersRes, reviewsRes] = await Promise.all([
     supabase
       .from('categories')
@@ -35,7 +35,8 @@ export default async function HomePage() {
         images:product_images(path, sort)
       `)
       .eq('is_active', true)
-      .eq('is_featured', true)
+      .order('is_featured', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(8),
     supabase
       .from('banners')

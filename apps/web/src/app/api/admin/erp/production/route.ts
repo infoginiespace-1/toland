@@ -390,6 +390,39 @@ export async function PUT(request: NextRequest) {
       });
     }
 
+    // Re-open Packing Stage for completed batches accidentally closed with 0 finished pcs
+    if (action === 'reopen_packing') {
+      const { data: order, error: ordErr } = (await supabase
+        .from('production_orders')
+        .select('id, status, completed_qty')
+        .eq('id', production_order_id)
+        .single()) as any;
+
+      if (ordErr || !order) {
+        return NextResponse.json({ error: 'Production order not found' }, { status: 404 });
+      }
+      if (order.status !== 'completed' || Number(order.completed_qty || 0) > 0) {
+        return NextResponse.json(
+          { error: 'Only 0-pcs completed batches can be re-opened to avoid duplicate stock credits.' },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      await (supabase.from('production_stages') as any)
+        .update({ ended_at: null, qty_out: 0, updated_at: nowIso })
+        .eq('production_order_id', production_order_id)
+        .eq('stage', 'packing');
+
+      const { error: reopenErr } = await (supabase.from('production_orders') as any)
+        .update({ status: 'in_progress', updated_at: nowIso })
+        .eq('id', production_order_id);
+
+      if (reopenErr) throw reopenErr;
+
+      return NextResponse.json({ success: true, reopened: true });
+    }
+
     // Stage progress update
     if (!stage_id) {
       return NextResponse.json(
@@ -435,6 +468,16 @@ export async function PUT(request: NextRequest) {
     const stageIndex = STAGES_SEQUENCE.indexOf(currentStage.stage as any);
     const outQty = Number(qty_out || 0);
     const scrapQty = Number(wastage || 0);
+
+    if (mark_stage_complete && Number(currentStage.qty_in || 0) > 0 && outQty <= 0 && scrapQty <= 0) {
+      return NextResponse.json(
+        {
+          error:
+            'Cannot complete stage with 0 output and 0 wastage. Enter packed/passed pieces or scrap quantity.',
+        },
+        { status: 400 }
+      );
+    }
 
     await (supabase.from('production_stages') as any)
       .update({
@@ -499,33 +542,55 @@ export async function PUT(request: NextRequest) {
           });
         }
 
-        for (const alloc of finalAllocs) {
-          const creditQty = Number(alloc.completed_qty || 0);
-          if (!alloc.variant_id || creditQty <= 0) continue;
+        const { data: liveVariants } = (await supabase
+          .from('product_variants')
+          .select('id, size, sku, stock_qty')
+          .eq('product_id', batch.product_id)) as any;
 
-          const { data: variant } = (await supabase
-            .from('product_variants')
-            .select('stock_qty')
-            .eq('id', alloc.variant_id)
-            .single()) as any;
-
-          if (variant) {
-            await (supabase.from('product_variants') as any)
-              .update({
-                stock_qty: Number(variant.stock_qty || 0) + creditQty,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', alloc.variant_id);
-
-            await (supabase.from('stock_ledger') as any).insert({
-              item_type: 'finished_variant',
-              item_id: alloc.variant_id,
-              change: creditQty,
-              reason: 'production_in',
-              ref_id: production_order_id,
-            });
-          }
+        const byId = new Map<string, any>();
+        const bySku = new Map<string, any>();
+        const bySize = new Map<string, any>();
+        for (const lv of liveVariants || []) {
+          byId.set(lv.id, lv);
+          if (lv.sku) bySku.set(String(lv.sku).trim().toLowerCase(), lv);
+          if (lv.size) bySize.set(String(lv.size).trim().toLowerCase(), lv);
         }
+
+        const resolvedAllocs: any[] = [];
+        for (const alloc of finalAllocs) {
+          const matchedVariant =
+            byId.get(alloc.variant_id) ||
+            (alloc.sku ? bySku.get(String(alloc.sku).trim().toLowerCase()) : undefined) ||
+            (alloc.size ? bySize.get(String(alloc.size).trim().toLowerCase()) : undefined);
+
+          const resolvedVariantId = matchedVariant?.id || alloc.variant_id;
+          resolvedAllocs.push({
+            ...alloc,
+            variant_id: resolvedVariantId,
+          });
+
+          const creditQty = Number(alloc.completed_qty || 0);
+          if (!matchedVariant || creditQty <= 0) continue;
+
+          const newStock = Number(matchedVariant.stock_qty || 0) + creditQty;
+          matchedVariant.stock_qty = newStock;
+
+          await (supabase.from('product_variants') as any)
+            .update({
+              stock_qty: newStock,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', resolvedVariantId);
+
+          await (supabase.from('stock_ledger') as any).insert({
+            item_type: 'finished_variant',
+            item_id: resolvedVariantId,
+            change: creditQty,
+            reason: 'production_in',
+            ref_id: production_order_id,
+          });
+        }
+        finalAllocs = resolvedAllocs;
       } else if (batch?.variant_id && outQty > 0) {
         const { data: variant } = (await supabase
           .from('product_variants')
@@ -552,7 +617,7 @@ export async function PUT(request: NextRequest) {
       }
 
       const totalCompleted =
-        finalAllocs.length > 0 && Array.isArray(completed_size_allocations)
+        finalAllocs.length > 0
           ? finalAllocs.reduce((s, a) => s + Number(a.completed_qty || 0), 0)
           : outQty;
 
