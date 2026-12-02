@@ -207,13 +207,22 @@ export function AdminSidebar({
       const directLinks: SidebarLinkItem[] = [];
       const subMap = new Map<string, SidebarLinkItem[]>();
 
+      let directIdx = 0;
       for (const item of filteredItems) {
         if (item.subGroup) {
           const existing = subMap.get(item.subGroup) || [];
           existing.push(item);
           subMap.set(item.subGroup, existing);
         } else {
-          directLinks.push(item);
+          const showStepNum =
+            (group.id === 'crm' && item.key !== 'crm_overview') ||
+            group.id === 'whatsapp';
+          if (showStepNum) {
+            directIdx += 1;
+            directLinks.push({ ...item, stepCode: String(directIdx) });
+          } else {
+            directLinks.push(item);
+          }
         }
       }
 
@@ -472,12 +481,23 @@ export function AdminSidebar({
                           key={link.href}
                           href={link.href}
                           onClick={() => setMobileOpen(false)}
-                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs transition-all ${
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all ${
                             isActive
                               ? 'bg-primary text-white font-semibold shadow-sm'
                               : 'text-slate-400 hover:bg-white/5 hover:text-slate-100 font-medium'
                           }`}
                         >
+                          {link.stepCode && (
+                            <span
+                              className={`text-[10px] font-mono font-bold px-1 rounded shrink-0 ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-white/5 text-slate-400'
+                              }`}
+                            >
+                              {link.stepCode}
+                            </span>
+                          )}
                           <Icon
                             className={`w-3.5 h-3.5 shrink-0 ${
                               isActive ? 'text-white' : 'text-slate-400'

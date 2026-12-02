@@ -16,11 +16,11 @@ interface WhatsAppSubNavProps {
 }
 
 const WHATSAPP_TABS = [
-  { href: '/admin/whatsapp', label: 'Live Inbox & Bridge', icon: MessageSquare, exact: true },
-  { href: '/admin/whatsapp/auto-replies', label: 'Auto-Reply Bot', icon: Bot },
-  { href: '/admin/whatsapp/campaigns', label: 'Broadcast Campaigns', icon: Radio },
-  { href: '/admin/whatsapp/templates', label: 'Templates', icon: FileSpreadsheet, showTemplateCount: true },
-  { href: '/admin/whatsapp/settings', label: 'Anti-Ban Engine', icon: Sliders },
+  { step: '1', href: '/admin/whatsapp', label: 'Live Inbox & Bridge', icon: MessageSquare, exact: true },
+  { step: '2', href: '/admin/whatsapp/templates', label: 'Templates', icon: FileSpreadsheet, showTemplateCount: true },
+  { step: '3', href: '/admin/whatsapp/campaigns', label: 'Broadcast Campaigns', icon: Radio },
+  { step: '4', href: '/admin/whatsapp/auto-replies', label: 'Auto-Reply Bot', icon: Bot },
+  { step: '5', href: '/admin/whatsapp/settings', label: 'Anti-Ban Engine', icon: Sliders },
 ];
 
 export function WhatsAppSubNav({ templatesCount }: WhatsAppSubNavProps) {
@@ -51,6 +51,13 @@ export function WhatsAppSubNav({ templatesCount }: WhatsAppSubNavProps) {
                 : 'bg-white border border-[#CFE0D5] text-slate-700 hover:border-[#14532D] hover:bg-[#F0F7F2]/60'
             }`}
           >
+            <span
+              className={`text-[10px] font-mono font-bold px-1 rounded ${
+                isActive ? 'bg-white/20 text-white' : 'bg-[#F0F7F2] text-[#14532D]'
+              }`}
+            >
+              {tab.step}
+            </span>
             <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-[#14532D]'}`} />
             <span>{label}</span>
           </Link>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { TOLAND_SUPPORT_EMAIL, TOLAND_WHATSAPP_DISPLAY } from '@/lib/brand-config';
 import { notFound, useParams } from 'next/navigation';
 import { Printer, ArrowLeft, ShieldCheck, Truck, Phone, FileText, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -215,7 +216,7 @@ export default function OrderInvoicePage() {
             </p>
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-3xs text-slate-600 space-y-0.5">
               <div><strong>Dispatched directly from Nalanda Factory</strong></div>
-              <div>Factory Helpdesk: +91 87971 86001 · info.giniespace@gmail.com</div>
+              <div>Factory Helpdesk: {TOLAND_WHATSAPP_DISPLAY} · {TOLAND_SUPPORT_EMAIL}</div>
             </div>
           </div>
 

@@ -21,6 +21,7 @@ import {
   Shield,
   Layers,
 } from 'lucide-react';
+import { BarcodeSvg } from '@/lib/barcode';
 
 interface OrderDetailManagerProps {
   order: any;
@@ -659,12 +660,9 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
                 </div>
               </div>
 
-              {/* Barcode Mockup */}
-              <div className="text-center py-2 bg-slate-50 border border-black/20 rounded">
-                <div className="font-mono text-xl tracking-[0.3em] font-black uppercase">
-                  ||| | |||| | ||||| || |
-                </div>
-                <span className="font-mono text-2xs font-bold block mt-0.5">{order.order_no}</span>
+              {/* Scannable Code-128 Barcode */}
+              <div className="text-center py-2.5 px-2 bg-white border border-black/20 rounded flex flex-col items-center justify-center">
+                <BarcodeSvg value={order.order_no} height={42} barWidth={1.6} showText={true} />
               </div>
 
               {/* Payment Box */}

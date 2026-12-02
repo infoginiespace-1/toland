@@ -24,6 +24,8 @@ import {
 import { ErpOcrScanner } from './erp-ocr-scanner';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { sortByPriorityAndLatest, BILTY_STATUS_PRIORITY } from '@/lib/admin-sort';
+import { ModalDialog } from '@/components/ui/modal-dialog';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Transporter {
   id: string;
@@ -236,11 +238,11 @@ export function TransportersManager({
       if (biltyFileInputRef.current) biltyFileInputRef.current.value = '';
     }
   };
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [waBiltyModal, setWaBiltyModal] = useState<ShipmentBilty | null>(null);
+  const [waBiltyPhone, setWaBiltyPhone] = useState('');
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 4000);
+    showAppToast(text, type);
   };
 
   // Metrics
@@ -355,13 +357,22 @@ export function TransportersManager({
     }
   };
 
-  // Direct WhatsApp Alert for Bilty
-  const handleSendWhatsAppBilty = async (bilty: ShipmentBilty) => {
-    const phone = window.prompt(
-      `Enter WhatsApp phone number for ${bilty.party_name}:`,
-      bilty.receiver_phone || '9835012345'
-    );
-    if (!phone) return;
+  // Direct WhatsApp Alert for Bilty (opens branded ModalDialog instead of native window.prompt)
+  const handleSendWhatsAppBilty = (bilty: ShipmentBilty) => {
+    const cleanExisting = (bilty.receiver_phone || '').replace(/\D/g, '').slice(-10);
+    setWaBiltyPhone(cleanExisting);
+    setWaBiltyModal(bilty);
+  };
+
+  const submitSendWhatsAppBilty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!waBiltyModal) return;
+    const bilty = waBiltyModal;
+    const digits = waBiltyPhone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      showToast('Please enter a valid 10-digit WhatsApp mobile number.', 'error');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -369,7 +380,7 @@ export function TransportersManager({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone,
+          phone: digits.slice(-10),
           message:
             `*TOLAND - DISPATCH & BILTY (LR) ADVICE* 🚛\n\n` +
             `Dear *${bilty.party_name}*,\n` +
@@ -388,7 +399,9 @@ export function TransportersManager({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to send WhatsApp alert');
-      showToast(`Bilty advice sent on WhatsApp!`);
+      showToast(`Bilty advice sent on WhatsApp to ${digits.slice(-10)}!`);
+      setWaBiltyModal(null);
+      setWaBiltyPhone('');
     } catch (err: any) {
       showToast(err.message || 'Error sending alert', 'error');
     } finally {
@@ -438,24 +451,6 @@ export function TransportersManager({
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert */}
-      {toastMsg && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg shadow-xl border flex items-center gap-2 text-sm font-medium ${
-            toastMsg.type === 'success'
-              ? 'bg-emerald-900/90 border-emerald-600 text-emerald-100'
-              : 'bg-rose-900/90 border-rose-600 text-rose-100'
-          }`}
-        >
-          {toastMsg.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-rose-400" />
-          )}
-          <span>{toastMsg.text}</span>
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
@@ -1194,6 +1189,56 @@ export function TransportersManager({
           </div>
         </div>
       )}
+
+      <ModalDialog
+        open={Boolean(waBiltyModal)}
+        onClose={() => setWaBiltyModal(null)}
+        title={waBiltyModal ? `Send Bilty LR #${waBiltyModal.bilty_no} on WhatsApp` : 'Send Bilty Alert'}
+        subtitle={waBiltyModal ? `Party: ${waBiltyModal.party_name} · ${waBiltyModal.destination_city}` : undefined}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setWaBiltyModal(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="wa-bilty-form"
+              disabled={loading}
+              className="px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>{loading ? 'Sending...' : 'Send LR Advice'}</span>
+            </button>
+          </>
+        }
+      >
+        <form id="wa-bilty-form" onSubmit={submitSendWhatsAppBilty} className="space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Buyer / Receiver WhatsApp Number (10-digit) *
+            </label>
+            <div className="flex">
+              <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 text-slate-600 font-mono text-xs font-bold">
+                +91
+              </span>
+              <input
+                type="tel"
+                required
+                maxLength={10}
+                value={waBiltyPhone}
+                onChange={(e) => setWaBiltyPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="Enter 10-digit WhatsApp number"
+                className="w-full px-3.5 py-2.5 rounded-r-xl border border-[#CFE0D5] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
+              />
+            </div>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

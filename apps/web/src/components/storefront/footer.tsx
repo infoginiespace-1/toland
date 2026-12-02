@@ -4,6 +4,11 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  TOLAND_SUPPORT_EMAIL,
+  TOLAND_WHATSAPP_DISPLAY,
+  TOLAND_WHATSAPP_WA_ME,
+} from '@/lib/brand-config';
+import {
   Phone,
   Mail,
   MapPin,
@@ -83,19 +88,19 @@ export function StorefrontFooter() {
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-primary shrink-0" />
-                <a href="mailto:info.giniespace@gmail.com" className="hover:text-primary transition-colors">
-                  info.giniespace@gmail.com
+                <a href={`mailto:${TOLAND_SUPPORT_EMAIL}`} className="hover:text-primary transition-colors">
+                  {TOLAND_SUPPORT_EMAIL}
                 </a>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-success shrink-0" />
                 <a
-                  href="https://wa.me/918797186001"
+                  href={TOLAND_WHATSAPP_WA_ME}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold text-success hover:underline"
                 >
-                  WhatsApp: +91 87971 86001
+                  WhatsApp: {TOLAND_WHATSAPP_DISPLAY}
                 </a>
               </div>
             </div>

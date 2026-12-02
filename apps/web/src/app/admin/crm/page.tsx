@@ -26,6 +26,7 @@ export default async function AdminCrmOverviewPage() {
   const effectiveAuth = user
     ? {
         email: user.email,
+        phone: user.phone,
         app_metadata: {
           ...(user.app_metadata || {}),
           ...(profileRow?.role ? { role: profileRow.role } : {}),

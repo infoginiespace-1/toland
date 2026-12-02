@@ -23,6 +23,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { sortByPriorityAndLatest, PAYROLL_STATUS_PRIORITY } from '@/lib/admin-sort';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface Karigar {
   id: string;
@@ -129,11 +130,9 @@ export function PayrollManager({
   const [editRateVal, setEditRateVal] = useState<number>(0);
 
   const [loading, setLoading] = useState(false);
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 4000);
+    showAppToast(text, type);
   };
 
   // Top Metrics
@@ -335,24 +334,6 @@ export function PayrollManager({
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert */}
-      {toastMsg && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg shadow-xl border flex items-center gap-2 text-sm font-medium ${
-            toastMsg.type === 'success'
-              ? 'bg-emerald-900/90 border-emerald-600 text-emerald-100'
-              : 'bg-rose-900/90 border-rose-600 text-rose-100'
-          }`}
-        >
-          {toastMsg.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-rose-400" />
-          )}
-          <span>{toastMsg.text}</span>
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>

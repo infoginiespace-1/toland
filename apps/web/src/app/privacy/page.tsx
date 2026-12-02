@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Lock, Shield, Eye, Smartphone } from 'lucide-react';
+import { TOLAND_SUPPORT_EMAIL } from '@/lib/brand-config';
 
 export const metadata = {
   title: 'Privacy Policy | TOLAND Denim',
@@ -107,7 +108,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="mt-2 text-xs font-mono text-muted space-y-1 bg-[#F0F7F2] p-4 rounded-xl border border-[#CFE0D5]">
               <p className="text-text font-bold">Grievance Officer: TOLAND Legal & Compliance Desk</p>
-              <p>Email: privacy@toland.pvt.ltd / info.giniespace@gmail.com</p>
+              <p>Email: {TOLAND_SUPPORT_EMAIL}</p>
               <p>Address: TOLAND Pvt. Ltd., Nalanda, Bihar 803101, Bihar, India</p>
             </div>
           </section>

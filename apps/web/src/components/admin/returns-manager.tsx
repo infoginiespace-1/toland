@@ -15,6 +15,7 @@ import {
   Package,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ModalDialog } from '@/components/ui/modal-dialog';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, RETURN_STATUS_PRIORITY } from '@/lib/admin-sort';
 
@@ -42,6 +43,12 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'closed'>('all');
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [actionModal, setActionModal] = useState<{
+    orderId: string;
+    ticketId: string;
+    nextStatus: string;
+  } | null>(null);
+  const [actionNote, setActionNote] = useState('');
 
   // Group history entries by order_id keeping the original request + latest resolution status
   const ticketMap = new Map<
@@ -122,8 +129,15 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
     return true;
   });
 
-  const handleAction = async (orderId: string, ticketId: string, nextStatus: string) => {
-    const note = prompt(`Optional note for ${ticketId} (${nextStatus.replace(/_/g, ' ')}):`) ?? '';
+  const handleAction = (orderId: string, ticketId: string, nextStatus: string) => {
+    setActionNote('');
+    setActionModal({ orderId, ticketId, nextStatus });
+  };
+
+  const submitTicketAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!actionModal) return;
+    const { orderId, ticketId, nextStatus } = actionModal;
     try {
       setProcessingId(orderId);
       const res = await fetch('/api/admin/returns', {
@@ -133,11 +147,14 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
           order_id: orderId,
           ticket_id: ticketId,
           next_status: nextStatus,
-          admin_note: note,
+          admin_note: actionNote.trim(),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update ticket');
+      showAppToast(`Ticket ${ticketId} updated to ${nextStatus.replace(/_/g, ' ')}`, 'success');
+      setActionModal(null);
+      setActionNote('');
       router.refresh();
     } catch (err: any) {
       showAppToast(err?.message || 'Error updating ticket', 'error');
@@ -336,6 +353,54 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
           })}
         </div>
       )}
+
+      <ModalDialog
+        open={Boolean(actionModal)}
+        onClose={() => setActionModal(null)}
+        title={actionModal ? `Update Ticket ${actionModal.ticketId}` : 'Update Ticket'}
+        subtitle={
+          actionModal
+            ? `Target status: ${actionModal.nextStatus.replace(/_/g, ' ').toUpperCase()}`
+            : undefined
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setActionModal(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="return-action-form"
+              disabled={Boolean(actionModal && processingId === actionModal.orderId)}
+              className="px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {actionModal && processingId === actionModal.orderId && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              )}
+              <span>Confirm Update</span>
+            </button>
+          </>
+        }
+      >
+        <form id="return-action-form" onSubmit={submitTicketAction} className="space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Resolution / Pickup Note (Optional)
+            </label>
+            <textarea
+              rows={3}
+              value={actionNote}
+              onChange={(e) => setActionNote(e.target.value)}
+              placeholder="e.g. Pickup scheduled with Delhivery, new Size 32 dispatching tomorrow..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#CFE0D5] text-xs focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
+            />
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

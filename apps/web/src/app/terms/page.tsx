@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FileText, Shield, AlertCircle } from 'lucide-react';
+import { TOLAND_SUPPORT_EMAIL, TOLAND_WHATSAPP_DISPLAY } from '@/lib/brand-config';
 
 export const metadata = {
   title: 'Terms & Conditions | TOLAND Denim',
@@ -43,7 +44,7 @@ export default function TermsPage() {
               <p className="font-bold text-text">TOLAND Manufacturing Facility</p>
               <p>City: Bihar Sharif, Nalanda</p>
               <p>District: Nalanda, Bihar - 803101, India</p>
-              <p>Email: info.giniespace@gmail.com | WhatsApp: +91 94718 12345</p>
+              <p>Email: {TOLAND_SUPPORT_EMAIL} | WhatsApp: {TOLAND_WHATSAPP_DISPLAY}</p>
             </div>
           </section>
 

@@ -8,6 +8,11 @@ import {
   PhoneCall,
   Sparkles,
 } from 'lucide-react';
+import {
+  TOLAND_SUPPORT_EMAIL,
+  TOLAND_WHATSAPP_DISPLAY,
+  TOLAND_WHATSAPP_WA_ME,
+} from '@/lib/brand-config';
 
 export const metadata = {
   title: 'Contact Us | TOLAND Denim',
@@ -43,13 +48,13 @@ export default function ContactPage() {
               Message us for live size recommendations, order tracking updates, and B2B rate cards.
             </p>
             <a
-              href="https://wa.me/918797186001"
+              href={TOLAND_WHATSAPP_WA_ME}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-success text-white text-xs font-bold hover:bg-success/90 transition-colors shadow-subtle"
             >
               <PhoneCall className="w-3.5 h-3.5" />
-              <span>Chat on WhatsApp (+91 87971 86001)</span>
+              <span>Chat on WhatsApp ({TOLAND_WHATSAPP_DISPLAY})</span>
             </a>
           </div>
 
@@ -59,8 +64,8 @@ export default function ContactPage() {
             <div className="space-y-2 text-xs text-text">
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-primary shrink-0" />
-                <a href="mailto:info.giniespace@gmail.com" className="hover:text-primary transition-colors font-medium">
-                  info.giniespace@gmail.com
+                <a href={`mailto:${TOLAND_SUPPORT_EMAIL}`} className="hover:text-primary transition-colors font-medium">
+                  {TOLAND_SUPPORT_EMAIL}
                 </a>
               </div>
               <div className="flex items-center gap-2 text-muted">

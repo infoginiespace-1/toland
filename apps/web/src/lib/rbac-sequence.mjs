@@ -18,13 +18,13 @@ export const COMMAND_PERMISSION_ITEMS = [
 ];
 
 export const STOREFRONT_PERMISSION_ITEMS = [
+  { key: 'categories', label: 'Categories', href: '/admin/categories', description: 'Define product categories & navigation first' },
   { key: 'products', label: 'Products Catalog', href: '/admin/products', description: 'Create, edit & price catalog SKUs' },
-  { key: 'categories', label: 'Categories', href: '/admin/categories', description: 'Manage product categories' },
   { key: 'banners', label: 'Banners', href: '/admin/banners', description: 'Hero slides & promotional media' },
   { key: 'coupons', label: 'Coupons', href: '/admin/coupons', description: 'Promo codes & checkout discounts' },
-  { key: 'reviews', label: 'Customer Reviews', href: '/admin/reviews', description: 'Approve, feature or remove reviews' },
   { key: 'orders', label: 'Orders & Shipments', href: '/admin/orders', description: 'Process orders, AWB & invoices' },
   { key: 'returns', label: 'Returns & Exchanges', href: '/admin/returns', description: 'Handle 7-day exchange tickets' },
+  { key: 'reviews', label: 'Customer Reviews', href: '/admin/reviews', description: 'Approve, feature or remove reviews' },
 ];
 
 export const ERP_PERMISSION_ITEMS = [

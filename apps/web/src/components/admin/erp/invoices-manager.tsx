@@ -23,6 +23,8 @@ import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { computeReceivableAging, getApparelGstRate } from '@/lib/accounting';
 import { sortByPriorityAndLatest, INVOICE_STATUS_PRIORITY } from '@/lib/admin-sort';
+import { ModalDialog } from '@/components/ui/modal-dialog';
+import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface InvoiceItem {
   description: string;
@@ -160,11 +162,11 @@ export function InvoicesManager({
   });
 
   const [loading, setLoading] = useState(false);
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [waModalInv, setWaModalInv] = useState<B2BInvoice | null>(null);
+  const [waPhoneInput, setWaPhoneInput] = useState('');
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 4000);
+    showAppToast(text, type);
   };
 
   // Top Metrics
@@ -349,13 +351,20 @@ export function InvoicesManager({
     }
   };
 
-  // Send WhatsApp Invoice
-  const handleSendWhatsAppInvoice = async (inv: B2BInvoice) => {
-    const phone = window.prompt(
-      `Enter 10-digit WhatsApp phone number for ${inv.party_name}:`,
-      '9835012345'
-    );
-    if (!phone) return;
+  // Send WhatsApp Invoice (opens branded ModalDialog instead of native window.prompt)
+  const handleSendWhatsAppInvoice = (inv: B2BInvoice) => {
+    setWaPhoneInput('');
+    setWaModalInv(inv);
+  };
+
+  const submitSendWhatsAppInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!waModalInv) return;
+    const digits = waPhoneInput.replace(/\D/g, '');
+    if (digits.length < 10) {
+      showToast('Please enter a valid 10-digit WhatsApp mobile number.', 'error');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -364,13 +373,15 @@ export function InvoicesManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'send_whatsapp_invoice',
-          invoice_id: inv.id,
-          recipient_phone: phone,
+          invoice_id: waModalInv.id,
+          recipient_phone: digits.slice(-10),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to send WhatsApp invoice');
       showToast(`Tax invoice details sent on WhatsApp to ${data.phone}!`);
+      setWaModalInv(null);
+      setWaPhoneInput('');
     } catch (err: any) {
       showToast(err.message || 'Error sending WhatsApp invoice', 'error');
     } finally {
@@ -467,24 +478,6 @@ export function InvoicesManager({
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert */}
-      {toastMsg && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg shadow-xl border flex items-center gap-2 text-sm font-medium ${
-            toastMsg.type === 'success'
-              ? 'bg-emerald-900/90 border-emerald-600 text-emerald-100'
-              : 'bg-rose-900/90 border-rose-600 text-rose-100'
-          }`}
-        >
-          {toastMsg.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-rose-400" />
-          )}
-          <span>{toastMsg.text}</span>
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div>
@@ -1435,6 +1428,56 @@ export function InvoicesManager({
           </div>
         </div>
       )}
+
+      <ModalDialog
+        open={Boolean(waModalInv)}
+        onClose={() => setWaModalInv(null)}
+        title={waModalInv ? `Send Invoice ${waModalInv.invoice_no} on WhatsApp` : 'Send WhatsApp Invoice'}
+        subtitle={waModalInv ? `Party: ${waModalInv.party_name}` : undefined}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setWaModalInv(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="wa-invoice-form"
+              disabled={loading}
+              className="px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>{loading ? 'Sending...' : 'Send Tax Invoice'}</span>
+            </button>
+          </>
+        }
+      >
+        <form id="wa-invoice-form" onSubmit={submitSendWhatsAppInvoice} className="space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Buyer WhatsApp Number (10-digit Indian) *
+            </label>
+            <div className="flex">
+              <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-slate-200 bg-slate-50 text-slate-600 font-mono text-xs font-bold">
+                +91
+              </span>
+              <input
+                type="tel"
+                required
+                maxLength={10}
+                value={waPhoneInput}
+                onChange={(e) => setWaPhoneInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="Enter 10-digit WhatsApp number"
+                className="w-full px-3.5 py-2.5 rounded-r-xl border border-[#CFE0D5] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
+              />
+            </div>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

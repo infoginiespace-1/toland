@@ -50,7 +50,7 @@ export function CrmOverviewClient({
   ];
   const maxStageCount = Math.max(1, ...stageCounts.map((s) => s.count));
 
-  const pendingFollowups = followups.filter((f) => f.status !== 'completed' && f.status !== 'done');
+  const pendingFollowups = followups.filter((f) => !f.done);
   const now = new Date();
   const overdueFollowups = pendingFollowups.filter(
     (f) => f.due_at && new Date(f.due_at).getTime() < now.getTime()

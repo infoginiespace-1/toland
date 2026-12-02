@@ -51,6 +51,7 @@ export default async function AdminDashboardPage() {
   const effectiveAuth = user
     ? {
         email: user.email,
+        phone: user.phone,
         app_metadata: {
           ...(user.app_metadata || {}),
           ...(profileRow?.role ? { role: profileRow.role } : {}),
@@ -116,6 +117,8 @@ export default async function AdminDashboardPage() {
     leadsRes,
     customersRes,
     followupsRes,
+    returnsHistoryRes,
+    machinesRes,
   ] = await Promise.all([
     can('products')
       ? supabase.from('products').select('*', { count: 'exact', head: true })
@@ -134,7 +137,7 @@ export default async function AdminDashboardPage() {
           .limit(6)
       : Promise.resolve({ data: [] }),
     can('orders')
-      ? supabase.from('orders').select('total, status')
+      ? supabase.from('orders').select('total, status, payment_method, payment_status')
       : Promise.resolve({ data: [] }),
     showWhatsapp
       ? supabase.from('wa_messages').select('*', { count: 'exact', head: true })
@@ -179,7 +182,24 @@ export default async function AdminDashboardPage() {
       ? supabase.from('customers_crm').select('id', { count: 'exact', head: true })
       : Promise.resolve({ count: 0 }),
     showCrm
-      ? supabase.from('followups').select('id, status, due_at')
+      ? supabase.from('followups').select('id, done, due_at')
+      : Promise.resolve({ data: [] }),
+    can('returns')
+      ? supabase
+          .from('order_status_history')
+          .select('order_id, status, created_at')
+          .in('status', [
+            'return_requested',
+            'exchange_requested',
+            'exchange_approved',
+            'exchange_dispatched',
+            'return_refunded',
+            'return_rejected',
+          ])
+          .order('created_at', { ascending: true })
+      : Promise.resolve({ data: [] }),
+    can('erp_machines')
+      ? (supabase as any).from('erp_machines').select('id, status')
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -235,9 +255,115 @@ export default async function AdminDashboardPage() {
   const activeLeads = leads.filter((l) => l.stage !== 'lost' && l.stage !== 'converted');
   const crmPipelineVal = activeLeads.reduce((s, l) => s + Number(l.value || 0), 0);
   const customersCount = (customersRes as any)?.count || 0;
-  const pendingFollowupsCount = (((followupsRes as any)?.data || []) as any[]).filter(
-    (f) => f.status !== 'completed' && f.status !== 'done'
+  const pendingFollowupsList = (((followupsRes as any)?.data || []) as any[]).filter(
+    (f) => !f.done
+  );
+  const pendingFollowupsCount = pendingFollowupsList.length;
+  const overdueFollowupsCount = pendingFollowupsList.filter(
+    (f) => f.due_at && new Date(f.due_at).getTime() < Date.now()
   ).length;
+
+  // Priority Action Queue metrics
+  const pendingUpiCount = allOrders.filter(
+    (o) =>
+      o.payment_method === 'upi' &&
+      o.payment_status === 'pending' &&
+      o.status !== 'cancelled' &&
+      o.status !== 'returned'
+  ).length;
+  const pendingOrdersCount = allOrders.filter((o) => o.status === 'pending').length;
+  const pendingReviewsCount = allReviews.filter((r) => r.status === 'pending').length;
+
+  const returnStatusByOrder = new Map<string, string>();
+  for (const r of ((returnsHistoryRes as any)?.data || []) as any[]) {
+    returnStatusByOrder.set(r.order_id, r.status);
+  }
+  const pendingReturnsCount = Array.from(returnStatusByOrder.values()).filter((st) =>
+    st.endsWith('_requested')
+  ).length;
+  const breakdownMachinesCount = (((machinesRes as any)?.data || []) as any[]).filter(
+    (m) => m.status === 'breakdown'
+  ).length;
+
+  const actionQueueItems = [
+    can('orders') && pendingUpiCount > 0
+      ? {
+          key: 'upi',
+          label: 'UPI Verification Needed',
+          count: pendingUpiCount,
+          href: '/admin/orders',
+          tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
+          badge: 'bg-rose-600 text-white',
+        }
+      : null,
+    can('orders') && pendingOrdersCount > 0
+      ? {
+          key: 'pending_orders',
+          label: 'Orders Pending Pack',
+          count: pendingOrdersCount,
+          href: '/admin/orders',
+          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
+          badge: 'bg-[#14532D] text-white',
+        }
+      : null,
+    can('returns') && pendingReturnsCount > 0
+      ? {
+          key: 'returns',
+          label: 'Open Return / Exchange Tickets',
+          count: pendingReturnsCount,
+          href: '/admin/returns',
+          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
+          badge: 'bg-amber-600 text-white',
+        }
+      : null,
+    can('reviews') && pendingReviewsCount > 0
+      ? {
+          key: 'reviews',
+          label: 'Reviews Pending Approval',
+          count: pendingReviewsCount,
+          href: '/admin/reviews',
+          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
+          badge: 'bg-[#14532D] text-white',
+        }
+      : null,
+    can('crm_followups') && overdueFollowupsCount > 0
+      ? {
+          key: 'followups',
+          label: 'Overdue CRM Follow-ups',
+          count: overdueFollowupsCount,
+          href: '/admin/crm/followups',
+          tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
+          badge: 'bg-rose-600 text-white',
+        }
+      : null,
+    can('erp_raw_materials') && lowRawCount > 0
+      ? {
+          key: 'raw_low',
+          label: 'Low Stock Raw Materials',
+          count: lowRawCount,
+          href: '/admin/erp/raw-materials',
+          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
+          badge: 'bg-amber-600 text-white',
+        }
+      : null,
+    can('erp_machines') && breakdownMachinesCount > 0
+      ? {
+          key: 'machines',
+          label: 'Machines Under Breakdown',
+          count: breakdownMachinesCount,
+          href: '/admin/erp/machines',
+          tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
+          badge: 'bg-rose-600 text-white',
+        }
+      : null,
+  ].filter(Boolean) as Array<{
+    key: string;
+    label: string;
+    count: number;
+    href: string;
+    tone: string;
+    badge: string;
+  }>;
 
   const displayName =
     profileRow?.name || user?.user_metadata?.name || user?.email || user?.phone || 'Team Member';
@@ -304,6 +430,35 @@ export default async function AdminDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Priority Action Queue (Urgent Pending Tasks Across Modules) */}
+      {actionQueueItems.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#CFE0D5] p-4 shadow-card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#14532D] flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <span>Action Required Right Now ({actionQueueItems.reduce((s, x) => s + x.count, 0)})</span>
+            </h2>
+            <span className="text-[11px] text-slate-500">
+              Click any priority alert to resolve immediately
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {actionQueueItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={`p-3 rounded-xl border transition hover:shadow-sm flex items-center justify-between gap-2 ${item.tone}`}
+              >
+                <span className="text-xs font-bold leading-snug">{item.label}</span>
+                <span className={`px-2 py-0.5 rounded-full font-mono text-xs font-black shrink-0 ${item.badge}`}>
+                  {item.count}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* SECTION 1: Storefront & Orders Overview (Only if permitted) */}
       {showStorefront && (
