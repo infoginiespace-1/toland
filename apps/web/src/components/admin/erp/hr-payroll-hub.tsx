@@ -30,6 +30,7 @@ import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { PayrollManager } from '@/components/admin/erp/payroll-manager';
+import { EmployeeListImportModal } from '@/components/admin/erp/employee-list-import-modal';
 import { getDefaultAttendanceMode } from '@/lib/geofence';
 import {
   sortByLatest,
@@ -88,6 +89,7 @@ export function HrPayrollHub({
   const [leaves, setLeaves] = useState<any[]>(initialLeaves);
   const [advances, setAdvances] = useState<any[]>(initialAdvances);
   const [salarySlips, setSalarySlips] = useState<any[]>(initialSalarySlips);
+  const [empImportOpen, setEmpImportOpen] = useState(false);
   const [hrSettings, setHrSettings] = useState<any>(
     initialHrSettings || {
       factory_name: 'TOLAND Nalanda Apparel Unit',
@@ -541,6 +543,14 @@ export function HrPayrollHub({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
             <span>Sync</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEmpImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#14532D] text-xs font-semibold text-[#14532D] hover:bg-[#F0F7F2]"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Import PDF / Image</span>
           </button>
           <button
             type="button"
@@ -2026,6 +2036,12 @@ export function HrPayrollHub({
           />
         )}
       </ModalDialog>
+
+      <EmployeeListImportModal
+        open={empImportOpen}
+        onClose={() => setEmpImportOpen(false)}
+        onImported={() => refreshAll()}
+      />
     </div>
   );
 }

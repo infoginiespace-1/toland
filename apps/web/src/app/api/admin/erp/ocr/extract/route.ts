@@ -364,6 +364,33 @@ Rules:
 - Parse Indian currency amounts like "₹1,52,306" into pure numbers (152306). Treat "—" or blank as 0.
 - Keep mobile as clean digits (e.g. "9234284020") or empty string if blank.
 - Ignore the final "Total Outstanding" summary row inside the "parties" array; put that total in "total_outstanding".`;
+        } else if (documentType === 'employee_list') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian garment factory employee rosters, worker registers, and payroll summaries.
+Extract EVERY single employee/worker row across ALL pages of this uploaded image or multi-page PDF. Do not skip or summarize rows.
+Respond strictly with a valid JSON object matching this TypeScript structure without any Markdown fences, backticks, or other text:
+{
+  "report_date": "YYYY-MM-DD",
+  "total_employees": 0,
+  "active_count": 0,
+  "inactive_count": 0,
+  "employees": [
+    {
+      "emp_code": "EMP-000001",
+      "name": "Employee full name",
+      "department": "Raw department from document (e.g. Stitching, Washing, Packing, Marketing, Management, Ecommerce, Accounts, Sales)",
+      "unit": "Factory unit or branch if present, else empty string",
+      "type": "Salary | Piece Rate | Daily",
+      "current_rate": 0,
+      "advance_os": 0,
+      "status": "Active | Inactive",
+      "phone": "Mobile number if present, else empty string"
+    }
+  ]
+}
+Rules:
+- Parse Indian currency amounts like "₹0.00" or "₹12,500" into pure numbers.
+- Preserve exact Employee ID (emp_code), Name, Department, Unit, Type, and Status for each row.`;
         } else {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian textile mills, garment manufacturing, fabric roll slips, and raw material vendor invoices.
@@ -426,7 +453,9 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                 generationConfig: {
                   temperature: 0.1,
                   responseMimeType: 'application/json',
-                  ...(documentType === 'stock_register_matrix' || documentType === 'party_list'
+                  ...(documentType === 'stock_register_matrix' ||
+                  documentType === 'party_list' ||
+                  documentType === 'employee_list'
                     ? { maxOutputTokens: 8192 }
                     : {}),
                 },
