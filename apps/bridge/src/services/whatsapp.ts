@@ -489,6 +489,9 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
       });
 
       const data = (await res.json().catch(() => ({}))) as any;
+      console.log(
+        `[Baileys Super Admin Copilot] status=${res.status} engine=${data?.engine || 'unknown'} model=${data?.gemini_model || 'none'} err=${data?.gemini_error || 'none'}`
+      );
       const replyBody =
         res.ok && data?.reply
           ? String(data.reply)
