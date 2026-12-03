@@ -24,6 +24,7 @@ export default async function AdminStockLedgerPage() {
           id,
           product_id,
           size,
+          color,
           fit,
           wash,
           sku,

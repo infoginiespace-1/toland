@@ -1,3 +1,5 @@
+import { buildTolandVariantSku, inferLotFromText } from './sku-helper';
+
 export interface ProductCategoryOption {
   id: string;
   name: string;
@@ -97,7 +99,7 @@ export function normalizeAutofillPayload(
     raw?.category_id
   );
 
-  const styleCode = shortCode(cleanSlug.replace(/toland/gi, ''), 5);
+  const styleCode = inferLotFromText(`${cleanName} ${cleanSlug}`, shortCode(cleanSlug.replace(/toland/gi, ''), 5));
   const seenSkus = new Set<string>();
 
   const rawVariants = Array.isArray(raw?.variants) ? raw.variants : [];
@@ -110,7 +112,12 @@ export function normalizeAutofillPayload(
       const stockQty = Math.max(0, Math.round(Number(v?.stock_qty ?? 20)));
       let sku = String(v?.sku || '').trim().toUpperCase();
       if (!sku) {
-        sku = `TLND-${styleCode}-${shortCode(color, 4)}-${shortCode(size, 3)}`;
+        sku = buildTolandVariantSku({
+          color,
+          size,
+          lot: v?.lot || styleCode,
+          garmentType: cleanName,
+        });
       }
       if (seenSkus.has(sku)) {
         sku = `${sku}-${idx + 1}`;
@@ -137,7 +144,12 @@ export function normalizeAutofillPayload(
           wash: 'Raw Indigo',
           color: 'Indigo',
           stock_qty: 20,
-          sku: `TLND-${styleCode}-IND-${sz}`,
+          sku: buildTolandVariantSku({
+            color: 'Indigo',
+            size: sz,
+            lot: styleCode,
+            garmentType: cleanName,
+          }),
           price: basePrice,
         }));
 

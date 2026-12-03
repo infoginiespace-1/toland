@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { MultiImageUploadPicker, type UploadedProductMediaItem } from '@/components/admin/image-upload-picker';
 import { AiProductCopilot } from '@/components/admin/ai-product-copilot';
 import type { ParsedProductAutofill } from '@/lib/ai-product-parser';
+import { buildTolandVariantSku, inferLotFromText } from '@/lib/sku-helper';
 import {
   Save,
   ArrowLeft,
@@ -129,15 +130,18 @@ export function ProductForm({
   };
 
   const addVariantRow = () => {
+    const lotCode = inferLotFromText(`${name} ${slug}`);
+    const nextColor = 'Indigo';
+    const nextSize = '32';
     setVariants([
       ...variants,
       {
-        size: '32',
+        size: nextSize,
         fit: 'Regular',
         wash: 'Raw Indigo',
-        color: 'Indigo',
+        color: nextColor,
         stock_qty: 10,
-        sku: `${slug.toUpperCase() || 'TLD'}-${variants.length + 1}`,
+        sku: buildTolandVariantSku({ color: nextColor, size: nextSize, lot: lotCode, garmentType: name }),
       },
     ]);
   };
@@ -148,19 +152,30 @@ export function ProductForm({
 
   const updateVariant = (index: number, field: keyof VariantItem, val: any) => {
     const updated = [...variants];
-    updated[index] = { ...updated[index], [field]: val };
+    const current = { ...updated[index], [field]: val };
+    if ((field === 'color' || field === 'size') && (!current.sku || current.sku.startsWith('TPL-'))) {
+      const lotCode = inferLotFromText(`${name} ${slug}`);
+      current.sku = buildTolandVariantSku({
+        color: current.color,
+        size: current.size,
+        lot: lotCode,
+        garmentType: name,
+      });
+    }
+    updated[index] = current;
     setVariants(updated);
   };
 
   const generateStandardDenimSizes = () => {
     const standardSizes = ['28', '30', '32', '34', '36', '38'];
+    const lotCode = inferLotFromText(`${name} ${slug}`);
     const generated: VariantItem[] = standardSizes.map((sz) => ({
       size: sz,
       fit: 'Regular',
       wash: 'Raw Indigo',
       color: 'Indigo',
       stock_qty: 20,
-      sku: `${(slug || 'TLD').toUpperCase()}-${sz}`,
+      sku: buildTolandVariantSku({ color: 'Indigo', size: sz, lot: lotCode, garmentType: name }),
       price: basePrice ? Number(basePrice) : undefined,
     }));
     setVariants(generated);

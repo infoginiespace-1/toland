@@ -26,7 +26,8 @@ export type ErpOcrDocumentType =
   | 'supplier_bill_or_payment'
   | 'credit_debit_note'
   | 'accounting_voucher'
-  | 'karigar_tally_sheet';
+  | 'karigar_tally_sheet'
+  | 'stock_register_matrix';
 
 export interface ErpOcrScannerProps {
   documentType: ErpOcrDocumentType;

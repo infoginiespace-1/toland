@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { buildTolandVariantSku, inferLotFromText } from '@/lib/sku-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -144,14 +145,28 @@ export async function POST(request: NextRequest) {
 
     // 2. Insert variants
     if (variants && variants.length > 0) {
+      const inferredLot = inferLotFromText(`${name || ''} ${slug || ''}`);
+      const seenSkus = new Set<string>();
       const variantRows = variants.map((v: any, index: number) => {
-        const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
+        const sizeVal = String(v.size || '32').trim();
+        const colorVal = String(v.color || 'Indigo').trim();
+        let generatedSku =
+          String(v.sku || '').trim().toUpperCase() ||
+          buildTolandVariantSku({
+            color: colorVal,
+            size: sizeVal,
+            lot: v.lot || inferredLot,
+          });
+        if (seenSkus.has(generatedSku)) {
+          generatedSku = `${generatedSku}-${index + 1}`;
+        }
+        seenSkus.add(generatedSku);
         return {
           product_id: productId,
           sku: generatedSku,
-          size: v.size || '32',
+          size: sizeVal,
           fit: v.fit || 'Regular',
-          color: v.color || 'Indigo',
+          color: colorVal,
           wash: v.wash || 'Raw',
           price: v.price ? Number(v.price) : Number(base_price),
           stock_qty: Number(v.stock_qty || 0),
@@ -319,32 +334,52 @@ export async function PUT(request: NextRequest) {
     if (variants && variants.length > 0) {
       const { data: oldVariants } = (await supabase
         .from('product_variants')
-        .select('id, size, sku, stock_qty')
+        .select('id, size, color, sku, stock_qty')
         .eq('product_id', id)) as any;
 
+      const prevStockByKey = new Map<string, number>();
       const prevStockBySize = new Map<string, number>();
       const oldById = new Map<string, any>();
       const oldBySku = new Map<string, any>();
+      const oldByColorSize = new Map<string, any>();
       const oldBySize = new Map<string, any>();
       const matchedOldIds = new Set<string>();
 
       for (const ov of oldVariants || []) {
-        const key = String(ov.size || '').trim();
-        prevStockBySize.set(key, Math.max(prevStockBySize.get(key) || 0, Number(ov.stock_qty || 0)));
+        const szKey = String(ov.size || '').trim();
+        const colKey = String(ov.color || '').trim().toLowerCase();
+        const compKey = `${colKey}::${szKey.toLowerCase()}`;
+        prevStockByKey.set(compKey, Number(ov.stock_qty || 0));
+        prevStockBySize.set(szKey, Math.max(prevStockBySize.get(szKey) || 0, Number(ov.stock_qty || 0)));
         if (ov.id) oldById.set(ov.id, ov);
         if (ov.sku) oldBySku.set(String(ov.sku).trim().toLowerCase(), ov);
-        if (key && !oldBySize.has(key.toLowerCase())) oldBySize.set(key.toLowerCase(), ov);
+        if (szKey && !oldByColorSize.has(compKey)) oldByColorSize.set(compKey, ov);
+        if (szKey && !oldBySize.has(szKey.toLowerCase())) oldBySize.set(szKey.toLowerCase(), ov);
       }
 
+      const inferredLot = inferLotFromText(`${name || ''} ${slug || ''}`);
+      const seenSkus = new Set<string>();
       const variantRows = variants.map((v: any, index: number) => {
-        const generatedSku = v.sku || `${slug.toUpperCase()}-${v.size || index}`;
+        const sizeVal = String(v.size || '32').trim();
+        const colorVal = String(v.color || 'Indigo').trim();
+        let generatedSku =
+          String(v.sku || '').trim().toUpperCase() ||
+          buildTolandVariantSku({
+            color: colorVal,
+            size: sizeVal,
+            lot: v.lot || inferredLot,
+          });
+        if (seenSkus.has(generatedSku)) {
+          generatedSku = `${generatedSku}-${index + 1}`;
+        }
+        seenSkus.add(generatedSku);
         return {
           _clientId: v.id as string | undefined,
           product_id: id,
           sku: generatedSku,
-          size: v.size || '32',
+          size: sizeVal,
           fit: v.fit || 'Regular',
-          color: v.color || 'Indigo',
+          color: colorVal,
           wash: v.wash || 'Raw',
           price: v.price ? Number(v.price) : Number(base_price),
           stock_qty: Number(v.stock_qty || 0),
@@ -355,9 +390,11 @@ export async function PUT(request: NextRequest) {
       const toInsert: any[] = [];
       for (const row of variantRows) {
         const { _clientId, ...dbFields } = row;
+        const compKey = `${String(dbFields.color || '').trim().toLowerCase()}::${String(dbFields.size || '').trim().toLowerCase()}`;
         const matched =
           (_clientId && oldById.get(_clientId)) ||
           oldBySku.get(String(dbFields.sku).trim().toLowerCase()) ||
+          oldByColorSize.get(compKey) ||
           oldBySize.get(String(dbFields.size).trim().toLowerCase());
 
         if (matched && !matchedOldIds.has(matched.id)) {

@@ -17,8 +17,10 @@ import {
   X,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-modal';
 
 interface LedgerItem {
   id: string;
@@ -68,6 +70,7 @@ export function StockLedgerManager({
 
   // Adjustment Modal
   const [modalOpen, setModalOpen] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [adjItemType, setAdjItemType] = useState<'raw_material' | 'finished_variant'>('raw_material');
   const [adjItemId, setAdjItemId] = useState('');
   const [adjChange, setAdjChange] = useState('');
@@ -185,6 +188,14 @@ export function StockLedgerManager({
               { label: 'Outward', value: outFlowCount },
             ]}
           />
+
+          <button
+            onClick={() => setBulkImportOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 text-[#14532D] border border-[#CFE0D5] rounded-lg hover:bg-emerald-100 text-sm font-bold transition shadow-sm w-fit cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Bulk Import PDF / Photo
+          </button>
 
           <button
             onClick={openAdjustmentModal}
@@ -513,6 +524,12 @@ export function StockLedgerManager({
           </div>
         </div>
       )}
+
+      <BulkStockImportModal
+        isOpen={bulkImportOpen}
+        onClose={() => setBulkImportOpen(false)}
+        onImported={() => router.refresh()}
+      />
     </div>
   );
 }

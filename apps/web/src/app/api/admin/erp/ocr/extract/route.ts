@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { buildTolandVariantSku, parseLotMetadata } from '@/lib/sku-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,10 @@ export async function POST(request: NextRequest) {
       'erp_invoices',
       'erp_payroll',
       'erp_overview',
+      'erp_stock_ledger',
+      'erp_warehouse_bins',
+      'erp_production',
+      'products',
     ]);
     if (!auth.allowed) {
       return NextResponse.json(
@@ -278,6 +283,35 @@ Respond strictly with a valid JSON object without Markdown fences:
   "date": "Same as week_end_date"
 }
 Ensure numeric fields are pure numbers.`;
+        } else if (documentType === 'stock_register_matrix') {
+          promptText = `
+You are an expert garment-factory inventory OCR vision parser reading a Denim / Half-Pant Stock Register Sheet or Stock Chart (PDF with 1 or more pages, or a photo of handwritten/printed paper register).
+CRITICAL RULES FOR ACCURATE MATRIX EXTRACTION:
+1. Extract EVERY single data row across ALL pages (do NOT stop after page 1 and do NOT summarize). Skip header rows and the final "Total" summary row inside "rows", but extract the final Total row numbers into "reported_grand_total" and "reported_size_totals".
+2. Carefully align EVERY quantity to its EXACT vertical Size column header (for example Size 28, Size 30, Size 32, Size 34, Size 36, Size 38, or S/M/L/XL if present). Blank cells mean 0 — NEVER shift a number left or right into the wrong size column!
+3. Preserve leading zeros in lot/design numbers (e.g. "03", "04", "05").
+4. Preserve garment qualifiers such as "(Half Pant)" inside "lot_raw" (e.g. "30 (Half Pant)", "31 (Half Pant)") AND set "garment_type": "half_pant" (otherwise "jeans").
+5. Cross-check each row's numbers against the rightmost "Total Pcs" column if printed, and include "reported_row_total".
+
+Respond strictly with a valid JSON object without Markdown fences:
+{
+  "location_name": "Godown or room name from title, e.g. Room 1",
+  "stock_date": "YYYY-MM-DD",
+  "source_note": "Title or source note printed on sheet",
+  "size_columns": ["28", "30", "32", "34", "36", "38"],
+  "rows": [
+    {
+      "lot_raw": "03",
+      "garment_type": "jeans",
+      "color": "B Grey",
+      "sizes": { "28": 4, "30": 1 },
+      "reported_row_total": 5
+    }
+  ],
+  "reported_size_totals": { "28": 278, "30": 258, "32": 357, "34": 261, "36": 124, "38": 26 },
+  "reported_grand_total": 1304
+}
+Ensure all quantity values inside "sizes", "reported_row_total", and "reported_grand_total" are pure integers >= 0 (omit or set 0 for blank cells).`;
         } else if (documentType === 'marketplace_settlement') {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian e-commerce marketplace settlement statements (Amazon Seller Central MTR / Flipkart Seller Hub).
@@ -365,6 +399,7 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                 generationConfig: {
                   temperature: 0.1,
                   responseMimeType: 'application/json',
+                  ...(documentType === 'stock_register_matrix' ? { maxOutputTokens: 8192 } : {}),
                 },
               }),
             });
@@ -383,6 +418,101 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
 
                 const parsed = JSON.parse(cleanJsonText);
                 parsed.is_simulated = false;
+
+                if (documentType === 'stock_register_matrix') {
+                  const defaultCols = ['28', '30', '32', '34', '36', '38'];
+                  const sizeCols: string[] = Array.isArray(parsed.size_columns) && parsed.size_columns.length > 0
+                    ? parsed.size_columns.map((c: any) => String(c).trim()).filter(Boolean)
+                    : defaultCols;
+
+                  const normalizedRows = (Array.isArray(parsed.rows) ? parsed.rows : []).map((row: any, idx: number) => {
+                    const lotRaw = String(row?.lot_raw || row?.lot || row?.design || '').trim() || `${idx + 1}`;
+                    const lotMeta = parseLotMetadata(lotRaw, row?.garment_type);
+                    const color = String(row?.color || 'Indigo').trim();
+                    const cleanSizes: Record<string, number> = {};
+                    let calcTotal = 0;
+
+                    for (const col of sizeCols) {
+                      const rawQty = row?.sizes?.[col] ?? row?.sizes?.[Number(col)] ?? 0;
+                      const qty = Math.max(0, Math.round(Number(rawQty) || 0));
+                      if (qty > 0) {
+                        cleanSizes[col] = qty;
+                        calcTotal += qty;
+                      }
+                    }
+
+                    // Capture any extra size keys returned outside sizeCols
+                    if (row?.sizes && typeof row.sizes === 'object') {
+                      for (const [k, v] of Object.entries(row.sizes)) {
+                        const cleanKey = String(k).trim();
+                        if (!sizeCols.includes(cleanKey)) {
+                          const qty = Math.max(0, Math.round(Number(v) || 0));
+                          if (qty > 0) {
+                            cleanSizes[cleanKey] = qty;
+                            calcTotal += qty;
+                          }
+                        }
+                      }
+                    }
+
+                    const reportedTotal =
+                      row?.reported_row_total !== undefined && row?.reported_row_total !== null
+                        ? Math.max(0, Math.round(Number(row.reported_row_total) || 0))
+                        : calcTotal;
+
+                    const skuPreviewMap: Record<string, string> = {};
+                    for (const [sz, qty] of Object.entries(cleanSizes)) {
+                      if (qty > 0) {
+                        skuPreviewMap[sz] = buildTolandVariantSku({
+                          color,
+                          size: sz,
+                          lot: lotMeta.lotCode,
+                          garmentType: lotMeta.garmentType,
+                        });
+                      }
+                    }
+
+                    return {
+                      row_index: idx + 1,
+                      lot_raw: lotRaw,
+                      lot_code: lotMeta.lotCode,
+                      garment_type: lotMeta.garmentType,
+                      default_product_name: lotMeta.defaultProductName,
+                      default_slug: lotMeta.defaultSlug,
+                      color,
+                      sizes: cleanSizes,
+                      sku_map: skuPreviewMap,
+                      calculated_row_total: calcTotal,
+                      reported_row_total: reportedTotal,
+                      row_mismatch: calcTotal !== reportedTotal,
+                    };
+                  });
+
+                  const calcSizeTotals: Record<string, number> = {};
+                  for (const col of sizeCols) calcSizeTotals[col] = 0;
+                  let calcGrandTotal = 0;
+
+                  for (const r of normalizedRows) {
+                    calcGrandTotal += r.calculated_row_total;
+                    for (const [sz, qty] of Object.entries(r.sizes) as Array<[string, number]>) {
+                      calcSizeTotals[sz] = (calcSizeTotals[sz] || 0) + qty;
+                    }
+                  }
+
+                  const reportedGrand =
+                    parsed.reported_grand_total !== undefined && parsed.reported_grand_total !== null
+                      ? Math.max(0, Math.round(Number(parsed.reported_grand_total) || 0))
+                      : calcGrandTotal;
+
+                  parsed.size_columns = Object.keys(calcSizeTotals);
+                  parsed.rows = normalizedRows;
+                  parsed.calculated_size_totals = calcSizeTotals;
+                  parsed.calculated_grand_total = calcGrandTotal;
+                  parsed.reported_grand_total = reportedGrand;
+                  parsed.grand_total_mismatch = calcGrandTotal !== reportedGrand;
+                  parsed.unique_lots_count = new Set(normalizedRows.map((r: any) => r.lot_code)).size;
+                  parsed.title = `${parsed.location_name || 'Stock Chart'} (${normalizedRows.length} rows, ${calcGrandTotal} pcs)`;
+                }
 
                 return NextResponse.json({
                   success: true,
@@ -466,6 +596,15 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
       fallbackData.pieces_completed = 0;
       fallbackData.rate_per_piece = 14;
       fallbackData.advance_deducted = 0;
+    } else if (documentType === 'stock_register_matrix') {
+      fallbackData.location_name = 'Room 1';
+      fallbackData.stock_date = fallbackData.invoice_date;
+      fallbackData.size_columns = ['28', '30', '32', '34', '36', '38'];
+      fallbackData.rows = [];
+      fallbackData.calculated_grand_total = 0;
+      fallbackData.reported_grand_total = 0;
+      fallbackData.grand_total_mismatch = false;
+      fallbackData.notes = 'AI OCR service was unreachable; add or edit rows manually below.';
     } else if (documentType === 'marketplace_label') {
       fallbackData.channel = 'amazon';
       fallbackData.orders = [
@@ -473,7 +612,7 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
           channel: 'amazon',
           marketplace_order_id: `AMZ-${Math.floor(1000000 + Math.random() * 9000000)}`,
           order_date: new Date().toISOString().split('T')[0],
-          sku: 'TLND-DNM-SLM-32',
+          sku: 'TPL-INDIGO-32-01',
           title: file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
           qty: 1,
           selling_price: 0,

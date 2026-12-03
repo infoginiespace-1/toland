@@ -16,9 +16,11 @@ import {
   Edit2,
   X,
   TrendingUp,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-modal';
 
 interface WarehouseBin {
   id: string;
@@ -87,6 +89,7 @@ export function WarehouseBinsManager({
   // Modals
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [editingBin, setEditingBin] = useState<WarehouseBin | null>(null);
 
   // Generate Rack Form
@@ -296,6 +299,13 @@ export function WarehouseBinsManager({
               { label: 'Utilization', value: `${metrics.utilizationPct}%` },
             ]}
           />
+          <button
+            onClick={() => setIsBulkImportOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] hover:bg-[#E1EFE6] text-[#14532D] text-sm font-bold transition"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Import Room Chart
+          </button>
           <button
             onClick={() => setIsTransferModalOpen(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-medium transition"
@@ -894,6 +904,20 @@ export function WarehouseBinsManager({
           </div>
         </div>
       )}
+
+      <BulkStockImportModal
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        onImported={async () => {
+          try {
+            const res = await fetch('/api/admin/erp/warehouse-bins');
+            const data = await res.json();
+            if (data.bins) setBins(data.bins);
+          } catch {
+            // Best-effort live bin refresh
+          }
+        }}
+      />
     </div>
   );
 }
