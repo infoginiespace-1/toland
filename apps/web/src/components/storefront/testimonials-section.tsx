@@ -19,43 +19,14 @@ interface TestimonialsSectionProps {
   reviews?: CustomerReview[];
 }
 
-const DEFAULT_REVIEWS: CustomerReview[] = [
-  {
-    id: 'f-1',
-    customer_name: 'Aditya Verma',
-    rating: 5,
-    title: 'Heavyweight raw selvedge is pure gold',
-    comment: 'Bohot premium denim fabric hai! 13.5oz ring-spun cotton feels authentic and rigid at first, but after 3 days of wear, it molds perfectly. Factory direct price me aisi quality market me 3000+ ki milti hai.',
-    is_verified_buyer: true,
-  },
-  {
-    id: 'f-2',
-    customer_name: 'Mohd. Imran',
-    rating: 5,
-    title: 'Mid-blue wash looks super classy',
-    comment: 'Stonewash finishing is subtle and elegant. Double needle chainstitch is very strong. Fast express delivery from Nalanda to Patna in 24 hours. Highly recommended!',
-    is_verified_buyer: true,
-  },
-  {
-    id: 'f-3',
-    customer_name: 'Vikram Singh',
-    rating: 5,
-    title: 'Best black jeans I have ever purchased',
-    comment: 'Deep pitch black color, zero fading after two washes. Stretch is comfortable without losing structural shape. Will buy wholesale for my boutique next month.',
-    is_verified_buyer: true,
-  },
-  {
-    id: 'f-4',
-    customer_name: 'Rajesh Agarwal (Retail Boutique)',
-    rating: 5,
-    title: 'Reliable Wholesale Denim Manufacturer',
-    comment: 'Ordered 150 pieces bulk sample lot for our retail store in Muzaffarpur. Seamless delivery, GST invoice provided, and our retail customers loved the authentic fit.',
-    is_verified_buyer: true,
-  },
-];
-
 export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) {
-  const displayReviews = reviews && reviews.length > 0 ? reviews : DEFAULT_REVIEWS;
+  if (!reviews || reviews.length === 0) {
+    return null;
+  }
+
+  const avgRating = (
+    reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / reviews.length
+  ).toFixed(1);
 
   return (
     <section className="bg-gradient-to-b from-white via-surface-alt to-white py-12 sm:py-16 border-t border-border">
@@ -78,7 +49,7 @@ export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) 
           {/* Aggregate Rating Scorecard */}
           <div className="p-4 sm:p-5 rounded-2xl bg-white border border-border shadow-subtle flex items-center gap-4 shrink-0">
             <div className="text-3xl sm:text-4xl font-extrabold text-text leading-none">
-              4.9
+              {avgRating}
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-1 text-amber-500">
@@ -87,7 +58,7 @@ export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) 
                 ))}
               </div>
               <div className="text-[11px] font-semibold text-muted">
-                Based on verified purchases
+                Based on {reviews.length} verified {reviews.length === 1 ? 'review' : 'reviews'}
               </div>
             </div>
           </div>
@@ -95,7 +66,7 @@ export function TestimonialsSection({ reviews = [] }: TestimonialsSectionProps) 
 
         {/* Reviews Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {displayReviews.map((rev) => (
+          {reviews.map((rev) => (
             <div
               key={rev.id}
               className="p-6 rounded-2xl bg-white border border-border shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between group"

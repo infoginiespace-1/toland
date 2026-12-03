@@ -343,16 +343,10 @@ export function InvoiceOcrScanner({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-bold text-emerald-950">Data Extracted Successfully</span>
-                  {extractedData.is_simulated ? (
-                    <span className="px-1.5 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded text-[11px] font-bold shrink-0">
-                      Demo Mode (Key Missing)
-                    </span>
-                  ) : (
-                    <span className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                      <Sparkles className="w-2.5 h-2.5" />
-                      <span>Live Gemini Vision AI</span>
-                    </span>
-                  )}
+                  <span className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    <span>Live Gemini Vision AI</span>
+                  </span>
                 </div>
                 <p className="text-[11px] text-emerald-800/80 truncate mt-0.5">
                   Bill #{extractedData.supplier_invoice_no} · {extractedData.items?.length || 0} items identified
@@ -383,25 +377,6 @@ export function InvoiceOcrScanner({
               )}
             </button>
           </div>
-
-          {/* Demo Mode Notice Banner if simulated */}
-          {extractedData.is_simulated && (
-            <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-950 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <span className="font-bold">⚠️ Real bill ka data extract kyu nahi hua?</span>
-                <p className="text-[11px] text-amber-900/80 mt-0.5">
-                  Server par abhi Gemini Vision Key connect nahi hai, isliye simulated data dikh raha hai.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowKeyModal(true)}
-                className="px-2.5 py-1 rounded-md bg-amber-800 text-white font-bold text-[11px] hover:bg-amber-900 w-fit shrink-0 cursor-pointer"
-              >
-                Connect Free Key Now
-              </button>
-            </div>
-          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-emerald-500/20 text-[11px]">
             <div className="p-2 rounded-lg bg-white/80 border border-emerald-500/15">

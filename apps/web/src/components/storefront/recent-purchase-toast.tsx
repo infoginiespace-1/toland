@@ -13,34 +13,42 @@ interface PurchaseEvent {
   size: string;
 }
 
-const SAMPLE_PURCHASES: PurchaseEvent[] = [
-  { name: 'Aditya K.', city: 'Patna', state: 'Bihar', item: 'TOLAND Slim Fit Raw Denim', size: '32', timeAgo: '4 mins ago' },
-  { name: 'Rahul S.', city: 'Muzaffarpur', state: 'Bihar', item: 'Regular Straight Classic Denim', size: '34', timeAgo: '9 mins ago' },
-  { name: 'Sameer V.', city: 'Delhi NCR', state: 'Delhi', item: 'Heavyweight Trucker Jacket', size: 'L', timeAgo: '16 mins ago' },
-  { name: 'Deepak M.', city: 'Gaya', state: 'Bihar', item: 'Heavy Stonewash Slim Fit', size: '30', timeAgo: '22 mins ago' },
-  { name: 'Kunal R.', city: 'Ranchi', state: 'Jharkhand', item: 'Deep Indigo Selvedge Finish', size: '32', timeAgo: '31 mins ago' },
-  { name: 'Praveen T.', city: 'Kolkata', state: 'West Bengal', item: 'TOLAND Slim Fit Raw Denim', size: '36', timeAgo: '39 mins ago' },
-];
-
 export function RecentPurchaseToast() {
   const pathname = usePathname();
+  const [purchases, setPurchases] = useState<PurchaseEvent[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (dismissed) return;
+    if (pathname.startsWith('/admin')) return;
+    let active = true;
+    fetch('/api/orders/recent-public')
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && Array.isArray(data?.purchases) && data.purchases.length > 0) {
+          setPurchases(data.purchases);
+        }
+      })
+      .catch(() => {
+        // Silently ignore if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
-    // Show initial toast after 4 seconds
+  useEffect(() => {
+    if (dismissed || purchases.length === 0) return;
+
     const initialTimer = setTimeout(() => {
       setVisible(true);
     }, 4000);
 
-    // Loop interval: visible for 6s, hidden for 25s
     const interval = setInterval(() => {
       setVisible(false);
       setTimeout(() => {
-        setCurrentIdx((prev) => (prev + 1) % SAMPLE_PURCHASES.length);
+        setCurrentIdx((prev) => (prev + 1) % purchases.length);
         setVisible(true);
       }, 1000);
     }, 28000);
@@ -49,11 +57,14 @@ export function RecentPurchaseToast() {
       clearTimeout(initialTimer);
       clearInterval(interval);
     };
-  }, [dismissed]);
+  }, [dismissed, purchases.length]);
 
-  if (pathname.startsWith('/admin') || dismissed || !visible) return null;
+  if (pathname.startsWith('/admin') || dismissed || !visible || purchases.length === 0) {
+    return null;
+  }
 
-  const current = SAMPLE_PURCHASES[currentIdx];
+  const current = purchases[currentIdx % purchases.length];
+  if (!current) return null;
 
   return (
     <div className="hidden sm:flex fixed bottom-6 left-6 z-30 max-w-sm bg-white/95 backdrop-blur-md rounded-2xl border border-border shadow-2xl p-3 items-center gap-3 animate-in slide-in-from-bottom-5 duration-300">

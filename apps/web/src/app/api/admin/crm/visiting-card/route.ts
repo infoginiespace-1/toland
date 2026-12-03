@@ -102,22 +102,13 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
       }
     }
 
-    // Fallback simulation if key unavailable
-    return NextResponse.json({
-      success: true,
-      data: {
-        person_name: 'Rajesh Agarwal',
-        shop_name: 'Maa Sharda Garments & Jeans House',
-        phone: '9835012345',
-        alternate_phone: '',
-        gstin: '10AAACA8849L1Z8',
-        city: 'Patna',
-        state: 'Bihar',
-        address: 'Shop #14, Hathwa Market, Bari Path, Patna - 800004',
-        email: 'maashardajeans@gmail.com',
+    return NextResponse.json(
+      {
+        error:
+          'AI Vision visiting card scan could not read this card right now. Please enter the shop details manually.',
       },
-      source: 'simulated-fallback',
-    });
+      { status: 503 }
+    );
   } catch (err: any) {
     console.error('[Visiting Card OCR Error]:', err);
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });

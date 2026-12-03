@@ -534,116 +534,13 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
       }
     }
 
-    // Fallback if AI was unreachable
-    const isPdf = file.name.endsWith('.pdf') || mimeType === 'application/pdf';
-    const fallbackData: any = {
-      supplier_name: file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
-      supplier_invoice_no: `DOC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      invoice_date: new Date().toISOString().split('T')[0],
-      total_amount: 0,
-      subtotal: 0,
-      gst_amount: 0,
-      items: [],
-      notes: `Scanned file: ${file.name} (${isPdf ? 'PDF Document' : 'Photo Image'})`,
-      is_simulated: true,
-    };
-
-    if (documentType === 'expense_voucher') {
-      fallbackData.title = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-      fallbackData.amount = 0;
-      fallbackData.date = new Date().toISOString().split('T')[0];
-      fallbackData.vendor = 'Factory Supplier / Payee';
-      fallbackData.bill_no = `EXP-${Math.floor(1000 + Math.random() * 9000)}`;
-      fallbackData.payment_mode = 'cash';
-      fallbackData.category_suggestion = 'General Factory Overhead';
-      fallbackData.gst_rate = 0;
-      fallbackData.is_itc_eligible = false;
-    } else if (
-      documentType === 'bank_receipt_voucher' ||
-      documentType === 'payment_receipt' ||
-      documentType === 'accounting_voucher'
-    ) {
-      fallbackData.voucher_type = 'receipt';
-      fallbackData.party_name = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-      fallbackData.amount = 0;
-      fallbackData.date = new Date().toISOString().split('T')[0];
-      fallbackData.entry_date = fallbackData.date;
-      fallbackData.voucher_date = fallbackData.date;
-      fallbackData.payment_mode = 'upi';
-      fallbackData.utr_ref = fallbackData.supplier_invoice_no;
-      fallbackData.doc_no = fallbackData.supplier_invoice_no;
-    } else if (documentType === 'supplier_bill_or_payment') {
-      fallbackData.doc_type = 'payment';
-      fallbackData.amount = 0;
-      fallbackData.entry_date = fallbackData.invoice_date;
-      fallbackData.doc_no = fallbackData.supplier_invoice_no;
-      fallbackData.utr_ref = fallbackData.supplier_invoice_no;
-      fallbackData.payment_mode = 'bank_transfer';
-    } else if (documentType === 'credit_debit_note') {
-      fallbackData.note_type = 'credit_note';
-      fallbackData.party_name = fallbackData.supplier_name;
-      fallbackData.party_state = 'Bihar';
-      fallbackData.note_date = fallbackData.invoice_date;
-      fallbackData.reason = 'Return / Rate Difference';
-      fallbackData.taxable_value = 0;
-      fallbackData.gst_rate = 5;
-    } else if (documentType === 'b2b_order_slip') {
-      fallbackData.party_name = fallbackData.supplier_name;
-      fallbackData.party_state = 'Bihar';
-      fallbackData.items = [{ description: "Men's Denim Jeans", hsn_code: '62034200', qty: 50, rate: 550 }];
-    } else if (documentType === 'karigar_tally_sheet') {
-      fallbackData.karigar_name = fallbackData.supplier_name;
-      fallbackData.pieces_completed = 0;
-      fallbackData.rate_per_piece = 14;
-      fallbackData.advance_deducted = 0;
-    } else if (documentType === 'stock_register_matrix') {
-      fallbackData.location_name = 'Room 1';
-      fallbackData.stock_date = fallbackData.invoice_date;
-      fallbackData.size_columns = ['28', '30', '32', '34', '36', '38'];
-      fallbackData.rows = [];
-      fallbackData.calculated_grand_total = 0;
-      fallbackData.reported_grand_total = 0;
-      fallbackData.grand_total_mismatch = false;
-      fallbackData.notes = 'AI OCR service was unreachable; add or edit rows manually below.';
-    } else if (documentType === 'marketplace_label') {
-      fallbackData.channel = 'amazon';
-      fallbackData.orders = [
-        {
-          channel: 'amazon',
-          marketplace_order_id: `AMZ-${Math.floor(1000000 + Math.random() * 9000000)}`,
-          order_date: new Date().toISOString().split('T')[0],
-          sku: 'TPL-INDIGO-32-01',
-          title: file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
-          qty: 1,
-          selling_price: 0,
-          total_order_value: 0,
-          fulfillment_type: 'easy_ship',
-          courier_partner: 'ATS',
-          tracking_id: '',
-          customer_city: '',
-          customer_state: '',
-          label_weight_g: 650,
-          order_status: 'shipped',
-        },
-      ];
-    } else if (documentType === 'bilty') {
-      fallbackData.bilty_no = `LR-${Math.floor(10000 + Math.random() * 90000)}`;
-      fallbackData.transporter_name = 'Road Transport Carrier';
-      fallbackData.destination_city = 'Patna';
-      fallbackData.consignee_party = 'Consignee Buyer';
-      fallbackData.booking_date = new Date().toISOString().split('T')[0];
-      fallbackData.cartons_count = 2;
-      fallbackData.gross_weight_kg = 75;
-      fallbackData.freight_amount = 0;
-      fallbackData.freight_mode = 'to_pay';
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: fallbackData,
-      source: 'fallback-ready',
-      message: 'Document uploaded. Review and confirm extracted details.',
-    });
+    return NextResponse.json(
+      {
+        error:
+          'AI Vision could not extract structured data from this document. Please check GEMINI_API_KEY / document clarity and retry, or enter details manually.',
+      },
+      { status: 503 }
+    );
   } catch (err: any) {
     console.error('[Admin OCR Extraction Error]:', err);
     return NextResponse.json({ error: err?.message || 'Failed to extract document data' }, { status: 500 });

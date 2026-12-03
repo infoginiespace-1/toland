@@ -113,19 +113,14 @@ If any field cannot be found, use null or reasonable best guess. Ensure amount i
       }
     }
 
-    // Fallback if AI was unavailable or returned empty
     if (!extractedData) {
-      extractedData = {
-        title: 'Scanned Document (Manual Review)',
-        amount: null,
-        date: new Date().toISOString().split('T')[0],
-        vendor: null,
-        bill_no: null,
-        payment_mode: 'cash',
-        category_suggestion: 'General Factory Overhead',
-        notes: 'OCR processed via fallback rule engine. Please verify amount and details.',
-        confidence: 60,
-      };
+      return NextResponse.json(
+        {
+          error:
+            'AI Vision could not extract structured fields from this document. Please retry with a clearer photo or enter details manually.',
+        },
+        { status: 503 }
+      );
     }
 
     return NextResponse.json({
