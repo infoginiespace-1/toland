@@ -22,6 +22,7 @@ interface ProductsPageProps {
   searchParams: {
     category?: string;
     size?: string;
+    color?: string;
     fit?: string;
     wash?: string;
     sort?: string;
@@ -37,6 +38,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   const selectedCategory = searchParams.category || '';
   const selectedSize = searchParams.size || '';
+  const selectedColor = searchParams.color || '';
   const selectedFit = searchParams.fit || '';
   const selectedWash = searchParams.wash || '';
   const selectedSort = searchParams.sort || 'featured';
@@ -93,10 +95,13 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     return true;
   });
 
-  // Filter in-memory for variant attributes (size, fit, wash)
+  // Filter in-memory for variant attributes (size, color, fit, wash)
   const filteredProducts = (allProducts || []).filter((product: any) => {
     const variants = product.variants || [];
     if (selectedSize && !variants.some((v: any) => v.size === selectedSize)) {
+      return false;
+    }
+    if (selectedColor && !variants.some((v: any) => String(v.color || '').toLowerCase() === selectedColor.toLowerCase())) {
       return false;
     }
     if (selectedFit && !variants.some((v: any) => v.fit?.toLowerCase() === selectedFit.toLowerCase())) {
@@ -139,10 +144,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const dynamicWashes = Array.from(
     new Set(['Raw', 'Medium', 'Dark', ...allVariants.map((v: any) => String(v.wash || '').trim()).filter(Boolean)])
   );
+  const dynamicColors = Array.from(
+    new Set(allVariants.map((v: any) => String(v.color || '').trim()).filter(Boolean))
+  );
 
   const SIZES = dynamicSizes;
   const FITS = dynamicFits;
   const WASHES = dynamicWashes;
+  const COLORS = dynamicColors;
   const PRICE_RANGES = [
     { label: 'Under ₹1,499', val: 'under_1499' },
     { label: '₹1,500 – ₹1,999', val: '1500_1999' },
@@ -154,6 +163,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     const params = new URLSearchParams();
     if (selectedCategory) params.set('category', selectedCategory);
     if (selectedSize) params.set('size', selectedSize);
+    if (selectedColor) params.set('color', selectedColor);
     if (selectedFit) params.set('fit', selectedFit);
     if (selectedWash) params.set('wash', selectedWash);
     if (inStockOnly) params.set('in_stock', 'true');
@@ -278,7 +288,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       </div>
 
       {/* Active Filter Chips (Removable with 1 tap) */}
-      {(selectedCategory || selectedSize || selectedFit || selectedWash || inStockOnly || selectedPriceRange) && (
+      {(selectedCategory || selectedSize || selectedColor || selectedFit || selectedWash || inStockOnly || selectedPriceRange) && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
           <span className="text-3xs font-bold text-muted uppercase tracking-wider shrink-0 mr-1">
             Active:
@@ -316,6 +326,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-3xs font-bold whitespace-nowrap"
             >
               <span>Waist: {selectedSize}&quot;</span>
+              <X className="w-3 h-3" />
+            </Link>
+          )}
+          {selectedColor && (
+            <Link
+              href={createFilterUrl('color', '')}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-3xs font-bold whitespace-nowrap"
+            >
+              <span>Color: {selectedColor}</span>
               <X className="w-3 h-3" />
             </Link>
           )}
@@ -573,6 +592,31 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               })}
             </div>
           </div>
+
+          {/* Color Filter */}
+          {COLORS.length > 0 && (
+            <div className="space-y-2 pt-4 border-t border-border">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">Color</h3>
+              <div className="flex flex-wrap gap-2">
+                {COLORS.map((color) => {
+                  const isSelected = selectedColor.toLowerCase() === color.toLowerCase();
+                  return (
+                    <Link
+                      key={color}
+                      href={createFilterUrl('color', color.toLowerCase())}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
+                        isSelected
+                          ? 'bg-primary text-white border-primary shadow-sm'
+                          : 'bg-surface border-border text-muted hover:border-primary/50'
+                      }`}
+                    >
+                      {color}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* Products Grid */}

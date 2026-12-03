@@ -76,7 +76,7 @@ export default async function AdminFieldSalesPage() {
       .order('name', { ascending: true }),
     supabase
       .from('product_variants')
-      .select('id, product_id, size, sku, price, stock_qty')
+      .select('id, product_id, size, color, sku, price, stock_qty')
       .order('size', { ascending: true }),
     supabase.from('b2b_price_tiers').select('*').order('min_qty', { ascending: true }),
     isManager

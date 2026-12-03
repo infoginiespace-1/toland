@@ -164,6 +164,35 @@ export function ProductDetailView({
   };
 
   const selectedVariant = variants.find((v) => v.id === selectedVariantId) || variants[0];
+  const uniqueColors = Array.from(
+    new Set(variants.map((v) => String(v.color || '').trim()).filter(Boolean))
+  );
+  const selectedColor = String(selectedVariant?.color || uniqueColors[0] || '').trim();
+  const variantsForSelectedColor =
+    uniqueColors.length > 0 && selectedColor
+      ? variants.filter(
+          (v) => String(v.color || '').trim().toLowerCase() === selectedColor.toLowerCase()
+        )
+      : variants;
+
+  const handleSelectColor = (colorName: string) => {
+    const matching = variants.filter(
+      (v) => String(v.color || '').trim().toLowerCase() === colorName.toLowerCase()
+    );
+    if (matching.length === 0) return;
+    const sameSizeInStock = matching.find(
+      (v) => v.size === selectedVariant?.size && (v.stock_qty || 0) > 0
+    );
+    const sameSize = matching.find((v) => v.size === selectedVariant?.size);
+    const firstInStock = matching.find((v) => (v.stock_qty || 0) > 0);
+    const nextVariant = sameSizeInStock || firstInStock || sameSize || matching[0];
+    setSelectedVariantId(nextVariant.id);
+
+    const imgIdx = images.findIndex((img: any) => img?.variant_id === nextVariant.id);
+    if (imgIdx >= 0) {
+      setActiveImageIndex(imgIdx);
+    }
+  };
   const discountPercent = product.mrp
     ? Math.round(((product.mrp - (selectedVariant?.price || product.base_price)) / product.mrp) * 100)
     : 0;
@@ -359,6 +388,7 @@ export function ProductDetailView({
         slug: product.slug,
         sku: selectedVariant.sku,
         size: selectedVariant.size,
+        color: selectedVariant.color || selectedColor || undefined,
         fit: selectedVariant.fit || 'Regular',
         wash: selectedVariant.wash || 'Standard',
         price: currentPrice,
@@ -384,7 +414,7 @@ export function ProductDetailView({
     : `https://toland-web.vercel.app/products/${product.slug}`;
 
   const waInquiryUrl = `https://wa.me/918797186001?text=${encodeURIComponent(
-    `Namaste TOLAND Team! 🙏\n\nMai aapki factory denim dekh raha hu:\n👖 *${product.name}*\n▫️ Fit: ${selectedVariant?.fit || 'Regular'}\n▫️ Wash: ${selectedVariant?.wash || 'Raw'}\n▫️ Waist Size: ${selectedVariant?.size || 'Free Size'}\n▫️ Price: ₹${currentPrice} (MRP: ₹${product.mrp})\n\n🔗 View Product: ${productShareUrl}\n\nKya ye piece Nalanda unit me ready stock me dispatch ke liye available hai?`
+    `Namaste TOLAND Team! 🙏\n\nMai aapki factory denim dekh raha hu:\n👖 *${product.name}*${selectedVariant?.color ? `\n▫️ Color: ${selectedVariant.color}` : ''}\n▫️ Fit: ${selectedVariant?.fit || 'Regular'}\n▫️ Wash: ${selectedVariant?.wash || 'Raw'}\n▫️ Waist Size: ${selectedVariant?.size || 'Free Size'}\n▫️ Price: ₹${currentPrice} (MRP: ₹${product.mrp})\n\n🔗 View Product: ${productShareUrl}\n\nKya ye piece Nalanda unit me ready stock me dispatch ke liye available hai?`
   )}`;
 
   // Submit Review Handler
@@ -783,6 +813,47 @@ export function ProductDetailView({
             </div>
           </div>
 
+          {/* Color Selector */}
+          {uniqueColors.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-text">
+                  Color: <span className="text-primary">{selectedColor}</span>
+                </span>
+                <span className="text-[11px] text-muted">
+                  {uniqueColors.length} {uniqueColors.length === 1 ? 'shade' : 'shades'} available
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {uniqueColors.map((colorName) => {
+                  const isColorSelected =
+                    colorName.toLowerCase() === selectedColor.toLowerCase();
+                  const colorHasStock = variants.some(
+                    (v) =>
+                      String(v.color || '').trim().toLowerCase() === colorName.toLowerCase() &&
+                      (v.stock_qty || 0) > 0
+                  );
+                  return (
+                    <button
+                      key={colorName}
+                      type="button"
+                      onClick={() => handleSelectColor(colorName)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        isColorSelected
+                          ? 'border-primary bg-primary text-white shadow-sm'
+                          : !colorHasStock
+                          ? 'border-border bg-surface-alt text-muted/60 hover:border-primary/30'
+                          : 'border-border bg-white text-text hover:border-primary/50'
+                      }`}
+                    >
+                      {colorName}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Size Selector & Size Chart Trigger */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -810,7 +881,7 @@ export function ProductDetailView({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {variants.map((v) => {
+              {variantsForSelectedColor.map((v) => {
                 const isSelected = v.id === selectedVariantId;
                 const isVariantOos = (v.stock_qty || 0) <= 0;
 

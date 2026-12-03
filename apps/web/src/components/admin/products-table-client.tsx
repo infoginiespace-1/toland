@@ -359,7 +359,38 @@ export function ProductsTableClient({
 
                     {/* Variant Count */}
                     <td className="py-3 px-3 font-mono text-muted">
-                      {product.variants?.length || 0} sizes
+                      {(() => {
+                        const colors: string[] = Array.from(
+                          new Set<string>(
+                            (product.variants || [])
+                              .map((v: any) => String(v.color || '').trim())
+                              .filter(Boolean)
+                          )
+                        );
+                        return (
+                          <div className="space-y-1">
+                            <div>
+                              {colors.length > 0 ? `${colors.length} colors · ` : ''}
+                              {product.variants?.length || 0} sizes
+                            </div>
+                            {colors.length > 0 && (
+                              <div className="flex flex-wrap gap-1 font-sans">
+                                {colors.slice(0, 3).map((c) => (
+                                  <span
+                                    key={c}
+                                    className="px-1.5 py-0.5 rounded bg-[#F0F7F2] text-[#14532D] text-[10px] font-semibold border border-[#CFE0D5]"
+                                  >
+                                    {c}
+                                  </span>
+                                ))}
+                                {colors.length > 3 && (
+                                  <span className="text-[10px] text-muted">+{colors.length - 3}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Stock */}

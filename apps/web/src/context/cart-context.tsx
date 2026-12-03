@@ -9,6 +9,7 @@ export interface CartItem {
   slug: string;
   sku: string;
   size: string;
+  color?: string;
   fit: string;
   wash: string;
   price: number;
