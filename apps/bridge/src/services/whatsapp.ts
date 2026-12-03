@@ -385,7 +385,18 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
             keyAny.participantPn ||
             keyAny.remoteJidAlt ||
             '';
-          const preferredJid = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
+          let preferredJid = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
+          if (!pnJid.includes('@s.whatsapp.net') && remoteJid.endsWith('@lid')) {
+            try {
+              const lidMap = (this.sock as any)?.signalRepository?.lidMapping;
+              if (lidMap && typeof lidMap.getPNForLID === 'function') {
+                const mappedPn = await lidMap.getPNForLID(remoteJid);
+                if (mappedPn) preferredJid = String(mappedPn);
+              }
+            } catch {
+              // Non-fatal fallback
+            }
+          }
           const cleanDigits = preferredJid.replace(/[^0-9]/g, '');
           const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
           const replyTarget = remoteJid;
