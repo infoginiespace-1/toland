@@ -19,6 +19,7 @@ import {
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { AccountingMigrationBanner } from '@/components/admin/erp/accounting-migration-banner';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
+import { PartyListImportModal } from '@/components/admin/erp/party-list-import-modal';
 import type { TruePnlSummary } from '@/lib/accounting';
 import { askAppConfirm } from '@/components/ui/toast-confirm-provider';
 import { sortByLatest } from '@/lib/admin-sort';
@@ -50,6 +51,7 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
 
   // Manual Voucher Modal
   const [modalOpen, setModalOpen] = useState(false);
+  const [partyImportOpen, setPartyImportOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [form, setForm] = useState({
@@ -217,6 +219,14 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
               { label: 'True Net Profit', value: `₹${pnl.netProfit.toLocaleString('en-IN')} (${pnl.netMarginPct}%)` },
             ]}
           />
+
+          <button
+            onClick={() => setPartyImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#14532D] bg-white text-[#14532D] text-xs font-bold hover:bg-[#F0F7F2] transition shadow-sm"
+          >
+            <BookOpen className="w-4 h-4" />
+            Import Parties PDF
+          </button>
 
           <button
             onClick={() => setModalOpen(true)}
@@ -684,6 +694,11 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
           </div>
         </div>
       )}
+
+      <PartyListImportModal
+        open={partyImportOpen}
+        onClose={() => setPartyImportOpen(false)}
+      />
     </div>
   );
 }

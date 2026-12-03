@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
       'erp_warehouse_bins',
       'erp_production',
       'products',
+      'crm_customers',
     ]);
     if (!auth.allowed) {
       return NextResponse.json(
@@ -337,6 +338,32 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
   "total_amount": 0.00
 }
 Ensure numbers are pure numeric values.`;
+        } else if (documentType === 'party_list') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian wholesale/retail garment party lists, customer ledgers, and outstanding balance statements.
+Extract EVERY single party row across ALL pages of this uploaded image or multi-page PDF. Do not skip or summarize rows.
+Respond strictly with a valid JSON object matching this TypeScript structure without any Markdown fences, backticks, or other text:
+{
+  "report_date": "YYYY-MM-DD",
+  "total_parties": 0,
+  "total_outstanding": 0,
+  "parties": [
+    {
+      "party_id": "PTY-000001",
+      "name": "Party or shop name",
+      "party_class": "Retailer | Wholesaler | Outlet | Direct | Other",
+      "mobile": "10-digit mobile number if present, else empty string",
+      "district": "District/city name if present, else empty string",
+      "outstanding": 0,
+      "credit_limit": 0,
+      "status": "Active | Inactive"
+    }
+  ]
+}
+Rules:
+- Parse Indian currency amounts like "₹1,52,306" into pure numbers (152306). Treat "—" or blank as 0.
+- Keep mobile as clean digits (e.g. "9234284020") or empty string if blank.
+- Ignore the final "Total Outstanding" summary row inside the "parties" array; put that total in "total_outstanding".`;
         } else {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian textile mills, garment manufacturing, fabric roll slips, and raw material vendor invoices.
@@ -399,7 +426,9 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                 generationConfig: {
                   temperature: 0.1,
                   responseMimeType: 'application/json',
-                  ...(documentType === 'stock_register_matrix' ? { maxOutputTokens: 8192 } : {}),
+                  ...(documentType === 'stock_register_matrix' || documentType === 'party_list'
+                    ? { maxOutputTokens: 8192 }
+                    : {}),
                 },
               }),
             });

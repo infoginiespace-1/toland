@@ -23,6 +23,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { PartyListImportModal } from '@/components/admin/erp/party-list-import-modal';
 import { sortByPriorityAndLatest, CUSTOMER_STAGE_PRIORITY } from '@/lib/admin-sort';
 
 interface CustomerRecord {
@@ -70,6 +71,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
   const [waSending, setWaSending] = useState(false);
   const [waSuccess, setWaSuccess] = useState(false);
   const [waError, setWaError] = useState<string | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   // KPIs
   const totalCustomers = customers.length;
@@ -249,6 +251,13 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
               { label: 'VIP', value: vipCount },
             ]}
           />
+          <button
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[#14532D] text-[#14532D] bg-white rounded-lg hover:bg-[#F0F7F2] text-sm font-medium transition shadow-sm w-fit"
+          >
+            <FileText className="w-4 h-4" />
+            Import PDF / Image
+          </button>
           <button
             onClick={openCreateModal}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#14532D] text-white rounded-lg hover:bg-[#14532D]/90 text-sm font-medium transition shadow-sm w-fit"
@@ -679,6 +688,11 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
           </div>
         </div>
       )}
+
+      <PartyListImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+      />
     </div>
   );
 }
