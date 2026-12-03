@@ -13,6 +13,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
   SELF_URL: z.string().default('https://toland-whatsapp-bridge.onrender.com'),
+  WEB_APP_URL: z.string().default('https://toland-web.vercel.app'),
+  SUPER_ADMIN_LAST10: z.string().default('8797186001'),
 });
 
 export const config = envSchema.parse(process.env);

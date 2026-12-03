@@ -100,6 +100,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
   private msgRetryCounterCache = new MemoryCacheStore(60 * 60 * 1000, 2000);
   private userDevicesCache = new MemoryCacheStore(5 * 60 * 1000, 1000);
   private lastAutoReplyMap = new Map<string, number>();
+  private sentBotMessageIds = new MemoryCacheStore(10 * 60 * 1000, 1000);
 
   constructor() {}
 
@@ -362,7 +363,10 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
         if (type !== 'notify' && type !== 'append') return;
 
         for (const msg of messages) {
-          if (!msg.message || msg.key.fromMe) continue;
+          if (!msg.message) continue;
+
+          // Anti-loop guard: never process messages sent by this bridge itself
+          if (msg.key?.id && this.sentBotMessageIds.get(msg.key.id)) continue;
 
           // If 'append', only process newly arrived fresh messages, skip old history
           if (type === 'append') {
@@ -386,9 +390,41 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
           const replyTarget = remoteJid;
 
+          const ownJidRaw = this.sock?.user?.id || '';
+          const ownDigitsRaw = ownJidRaw.split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
+          const ownLast10 = ownDigitsRaw.length >= 10 ? ownDigitsRaw.slice(-10) : ownDigitsRaw;
+          const ownLidRaw = String((this.sock?.user as any)?.lid || '').split(':')[0].split('@')[0];
+          const remoteBase = remoteJid.split('@')[0].split(':')[0];
+
+          const isSelfChat =
+            Boolean(msg.key.fromMe) &&
+            ((Boolean(ownLast10) && (senderPhone === ownLast10 || remoteBase === ownLast10)) ||
+              (Boolean(ownLidRaw) && remoteBase === ownLidRaw));
+
+          const isSuperAdmin =
+            senderPhone === config.SUPER_ADMIN_LAST10 ||
+            (isSelfChat && ownLast10 === config.SUPER_ADMIN_LAST10);
+
+          // Skip all other outbound (fromMe) messages unless it is Super Admin's own self-chat
+          if (msg.key.fromMe && !(isSelfChat && isSuperAdmin)) continue;
+
           // Extract text using deep recursive unwrapper (handles ephemeral, viewOnce, interactive buttons)
           const text = extractMessageContent(msg.message);
           if (!text) continue;
+
+          // Extra anti-loop guard for bot replies
+          if (text.trim().startsWith('🤖 *TOLAND Admin Copilot*')) continue;
+
+          if (isSuperAdmin) {
+            console.log(`[Baileys] Super Admin Copilot query (${isSelfChat ? 'Self-Chat' : senderPhone}): "${text}"`);
+            await this.processSuperAdminCopilot(
+              replyTarget,
+              senderPhone || config.SUPER_ADMIN_LAST10,
+              text,
+              msg
+            );
+            continue;
+          }
 
           const pushName = msg.pushName || undefined;
           console.log(`[Baileys] Inbound message from ${senderPhone} (${replyTarget}): "${text}"`);
@@ -438,6 +474,45 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
       this.isConnecting = false;
       await this.updateSession({ status: 'disconnected' });
       setTimeout(() => this.start(), 10000);
+    }
+  }
+
+  // Super Admin WhatsApp Copilot (Self-Chat & Owner Direct Queries -> Live App Snapshot)
+  private async processSuperAdminCopilot(
+    replyTarget: string,
+    senderPhone: string,
+    text: string,
+    incomingMsg?: proto.IWebMessageInfo
+  ): Promise<void> {
+    try {
+      await this.sendPresence(replyTarget, 'composing');
+      const apiUrl = `${config.WEB_APP_URL.replace(/\/$/, '')}/api/admin/whatsapp/super-admin-copilot`;
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-bridge-secret': config.WHATSAPP_BRIDGE_SECRET,
+        },
+        body: JSON.stringify({
+          sender_phone: senderPhone,
+          message: text,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as any;
+      const replyBody =
+        res.ok && data?.reply
+          ? String(data.reply)
+          : `🤖 *TOLAND Admin Copilot*\n\nLive data fetch error: ${data?.error || `HTTP ${res.status}`}`;
+
+      await this.sendMessage(replyTarget, replyBody, incomingMsg);
+    } catch (err: any) {
+      console.error('[Baileys Super Admin Copilot Error]:', err);
+      await this.sendMessage(
+        replyTarget,
+        `🤖 *TOLAND Admin Copilot*\n\nCould not reach live API right now (${err?.message || 'network error'}).`,
+        incomingMsg
+      );
     }
   }
 
@@ -745,6 +820,9 @@ Instructions:
       const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
       const res = await this.sock.sendMessage(jid, { text }, safeQuoted);
 
+      if (res?.key?.id) {
+        this.sentBotMessageIds.set(res.key.id, true);
+      }
       if (res?.key?.id && res.message) {
         this.messageStore.set(res.key.id, res.message);
         if (this.messageStore.size > 1000) {
@@ -792,6 +870,9 @@ Instructions:
         caption: caption || undefined,
       });
 
+      if (res?.key?.id) {
+        this.sentBotMessageIds.set(res.key.id, true);
+      }
       if (res?.key?.id && res.message) {
         this.messageStore.set(res.key.id, res.message);
         if (this.messageStore.size > 1000) {
