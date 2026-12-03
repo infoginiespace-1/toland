@@ -143,6 +143,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+    const clientBatchId = String(body.client_batch_id || '').trim();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const importBatchId = uuidRegex.test(clientBatchId) ? clientBatchId : crypto.randomUUID();
     const mode: 'set' | 'add' = body.mode === 'add' ? 'add' : 'set';
     const locationName = String(body.location_name || 'Room 1').trim() || 'Room 1';
     const stockDate = String(body.stock_date || new Date().toISOString().split('T')[0]).trim();
@@ -159,6 +162,35 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createClient() as any;
+
+    // Idempotency guard: prevent duplicate commits if the same batch_id is submitted twice
+    if (uuidRegex.test(clientBatchId)) {
+      const { data: existingBatch } = await supabase
+        .from('stock_ledger')
+        .select('id')
+        .eq('ref_id', importBatchId)
+        .limit(1);
+      if (existingBatch && existingBatch.length > 0) {
+        return NextResponse.json({
+          success: true,
+          duplicate_prevented: true,
+          batch_id: importBatchId,
+          mode,
+          location_name: locationName,
+          summary: {
+            products_created: 0,
+            variants_created: 0,
+            variants_updated: 0,
+            ledger_entries_created: 0,
+            bins_synced: 0,
+            total_pieces_synced: 0,
+            alerts_queued: 0,
+          },
+          sample_skus: [],
+          message: 'Yeh stock sheet batch pehle hi sync ho chuka hai (duplicate entry prevented).',
+        });
+      }
+    }
 
     const [
       { data: existingProducts, error: pErr },
@@ -346,7 +378,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No positive size quantities found to import' }, { status: 400 });
     }
 
-    const importBatchId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
 
     let variantsCreated = 0;

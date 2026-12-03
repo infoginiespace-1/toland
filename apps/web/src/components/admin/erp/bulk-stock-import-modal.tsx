@@ -76,6 +76,9 @@ export function BulkStockImportModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [commitResult, setCommitResult] = useState<any | null>(null);
+  const [clientBatchId, setClientBatchId] = useState<string>(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : ''
+  );
 
   // Catalog metadata
   const [products, setProducts] = useState<CatalogProduct[]>([]);
@@ -208,6 +211,9 @@ export function BulkStockImportModal({
     setLotMappings({});
     setHasExtracted(true);
     setReviewTab('matrix');
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      setClientBatchId(crypto.randomUUID());
+    }
   };
 
   const updateRowField = (rowIdx: number, field: 'lot_raw' | 'color', value: string) => {
@@ -335,6 +341,7 @@ export function BulkStockImportModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          client_batch_id: clientBatchId || undefined,
           mode,
           location_name: locationName.trim() || 'Room 1',
           stock_date: stockDate,
@@ -977,7 +984,7 @@ export function BulkStockImportModal({
 
             <button
               type="button"
-              disabled={submitting || !hasExtracted || stats.calcGrand <= 0}
+              disabled={submitting || !hasExtracted || stats.calcGrand <= 0 || Boolean(commitResult)}
               onClick={handleCommit}
               className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#14532D] hover:bg-[#0F3E22] text-white text-xs font-black uppercase tracking-wider shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
@@ -985,6 +992,11 @@ export function BulkStockImportModal({
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Syncing {stats.totalSkus} SKUs...
+                </>
+              ) : commitResult ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  Already Synced ✓
                 </>
               ) : (
                 <>
