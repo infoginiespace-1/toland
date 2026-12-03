@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { ProductsTableClient } from '@/components/admin/products-table-client';
+import { ProductLotImportButton } from '@/components/admin/product-lot-import-modal';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,13 +98,16 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
           </p>
         </div>
 
-        <Link
-          href="/admin/products/new"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <ProductLotImportButton />
+          <Link
+            href="/admin/products/new"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Product</span>
+          </Link>
+        </div>
       </div>
 
       {/* KPI Cards */}

@@ -391,6 +391,35 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
 Rules:
 - Parse Indian currency amounts like "₹0.00" or "₹12,500" into pure numbers.
 - Preserve exact Employee ID (emp_code), Name, Department, Unit, Type, and Status for each row.`;
+        } else if (documentType === 'product_lot_master') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian garment manufacturing product & lot master sheets.
+Extract EVERY single product/lot row across ALL pages of this uploaded image or multi-page PDF. Do not skip or summarize rows.
+Respond strictly with a valid JSON object matching this TypeScript structure without any Markdown fences, backticks, or other text:
+{
+  "report_date": "YYYY-MM-DD",
+  "total_skus": 0,
+  "lots": [
+    {
+      "sku_code": "SKU001",
+      "lot_no": "DM001",
+      "product_name": "Denim Jeans",
+      "category": "Denim Jeans",
+      "fit": "Regular",
+      "colours": ["Mid Blue", "Dark Blue", "Sky Blue"],
+      "sizes": ["30", "32", "34", "36", "38"],
+      "fabric": "Instagram-55 / Slub",
+      "mrp": 1349,
+      "std_cost": 230.84,
+      "flow": "purana",
+      "status": "Active"
+    }
+  ]
+}
+Rules:
+- Split comma-separated Colours into string array "colours". If Colours is "—" or empty, return [].
+- Split space-separated Sizes into string array "sizes" (e.g. ["28","30","32","34","36"] or ["28","30","32","34","36","MIX"]).
+- Parse MRP and Std cost (e.g. "₹1,349", "₹230.84", "—") into pure numbers (treat "—" or blank as 0).`;
         } else {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian textile mills, garment manufacturing, fabric roll slips, and raw material vendor invoices.
@@ -455,7 +484,8 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                   responseMimeType: 'application/json',
                   ...(documentType === 'stock_register_matrix' ||
                   documentType === 'party_list' ||
-                  documentType === 'employee_list'
+                  documentType === 'employee_list' ||
+                  documentType === 'product_lot_master'
                     ? { maxOutputTokens: 8192 }
                     : {}),
                 },
