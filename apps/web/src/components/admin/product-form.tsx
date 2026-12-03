@@ -837,6 +837,70 @@ export function ProductForm({
               onChange={setImages}
               maxImages={6}
             />
+
+            {images.length > 0 && (() => {
+              const uniqueColors = Array.from(
+                new Set(variants.map((v) => String(v.color || '').trim()).filter(Boolean))
+              );
+              if (uniqueColors.length === 0) return null;
+
+              const colorByVariantId = new Map<string, string>();
+              for (const v of variants) {
+                if (v.id && v.color) colorByVariantId.set(v.id, String(v.color).trim());
+              }
+
+              return (
+                <div className="pt-3 border-t border-[#CFE0D5] space-y-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                    Tag Images to Color Variants (Optional)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {images.map((img, idx) => {
+                      const currentTag =
+                        img.color_tag !== undefined && img.color_tag !== null
+                          ? img.color_tag
+                          : (img.variant_id && colorByVariantId.get(img.variant_id)) || '';
+
+                      return (
+                        <div
+                          key={`${img.path}-${idx}`}
+                          className="p-2 rounded-lg border border-[#CFE0D5] bg-[#F4F7F5] space-y-1.5"
+                        >
+                          <div className="text-[10px] font-semibold text-muted truncate">
+                            Media #{idx + 1}
+                          </div>
+                          <select
+                            value={currentTag}
+                            onChange={(e) => {
+                              const nextColor = e.target.value;
+                              setImages((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        color_tag: nextColor,
+                                        variant_id: nextColor ? item.variant_id : null,
+                                      }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="w-full px-2 py-1 rounded-md border border-[#CFE0D5] bg-white text-[11px] font-medium text-text focus:outline-none focus:border-primary"
+                          >
+                            <option value="">All Colors (General)</option>
+                            {uniqueColors.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Search Engine Optimization */}

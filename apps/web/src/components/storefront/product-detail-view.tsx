@@ -188,7 +188,11 @@ export function ProductDetailView({
     const nextVariant = sameSizeInStock || firstInStock || sameSize || matching[0];
     setSelectedVariantId(nextVariant.id);
 
-    const imgIdx = images.findIndex((img: any) => img?.variant_id === nextVariant.id);
+    const matchingIds = new Set(matching.map((v) => v.id));
+    const imgIdx =
+      images.findIndex((img: any) => img?.variant_id === nextVariant.id) !== -1
+        ? images.findIndex((img: any) => img?.variant_id === nextVariant.id)
+        : images.findIndex((img: any) => img?.variant_id && matchingIds.has(img.variant_id));
     if (imgIdx >= 0) {
       setActiveImageIndex(imgIdx);
     }

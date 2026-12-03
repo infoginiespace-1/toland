@@ -497,6 +497,8 @@ export interface UploadedProductMediaItem {
   path: string;
   sort?: number;
   media_type?: string;
+  variant_id?: string | null;
+  color_tag?: string | null;
 }
 
 export async function uploadProductMediaFiles(

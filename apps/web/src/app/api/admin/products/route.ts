@@ -144,6 +144,7 @@ export async function POST(request: NextRequest) {
     const productId = product.id;
 
     // 2. Insert variants
+    const variantIdByColor = new Map<string, string>();
     if (variants && variants.length > 0) {
       const inferredLot = inferLotFromText(`${name || ''} ${slug || ''}`);
       const seenSkus = new Set<string>();
@@ -174,16 +175,29 @@ export async function POST(request: NextRequest) {
         };
       });
 
-      await supabase.from('product_variants').insert(variantRows as any);
+      const { data: insertedVariants } = await (supabase.from('product_variants') as any)
+        .insert(variantRows as any)
+        .select('id, color');
+      for (const iv of insertedVariants || []) {
+        const cKey = String(iv.color || '').trim().toLowerCase();
+        if (cKey && !variantIdByColor.has(cKey)) {
+          variantIdByColor.set(cKey, iv.id);
+        }
+      }
     }
 
     // 3. Insert images
     if (images && images.length > 0) {
-      const imageRows = images.map((img: any, index: number) => ({
-        product_id: productId,
-        path: typeof img === 'string' ? img : img.path,
-        sort: typeof img.sort === 'number' ? img.sort : index,
-      }));
+      const imageRows = images.map((img: any, index: number) => {
+        const colorTag = typeof img === 'object' && img?.color_tag ? String(img.color_tag).trim().toLowerCase() : '';
+        const resolvedVariantId = colorTag ? variantIdByColor.get(colorTag) || null : null;
+        return {
+          product_id: productId,
+          variant_id: resolvedVariantId,
+          path: typeof img === 'string' ? img : img.path,
+          sort: typeof img.sort === 'number' ? img.sort : index,
+        };
+      });
 
       await supabase.from('product_images').insert(imageRows as any);
     }
@@ -484,15 +498,40 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    // 3. Refresh images
+    // 3. Refresh images (preserving/updating variant_id color tag links)
     if (images) {
+      const { data: currentVariants } = await (supabase.from('product_variants') as any)
+        .select('id, color')
+        .eq('product_id', id);
+
+      const variantIdByColor = new Map<string, string>();
+      const validVariantIds = new Set<string>();
+      for (const cv of currentVariants || []) {
+        if (cv.id) validVariantIds.add(cv.id);
+        const cKey = String(cv.color || '').trim().toLowerCase();
+        if (cKey && !variantIdByColor.has(cKey)) {
+          variantIdByColor.set(cKey, cv.id);
+        }
+      }
+
       await supabase.from('product_images').delete().eq('product_id', id);
       if (images.length > 0) {
-        const imageRows = images.map((img: any, index: number) => ({
-          product_id: id,
-          path: typeof img === 'string' ? img : img.path,
-          sort: typeof img.sort === 'number' ? img.sort : index,
-        }));
+        const imageRows = images.map((img: any, index: number) => {
+          const hasExplicitTag = typeof img === 'object' && img !== null && 'color_tag' in img;
+          const colorTag = hasExplicitTag ? String(img.color_tag || '').trim().toLowerCase() : '';
+          let resolvedVariantId: string | null = null;
+          if (hasExplicitTag) {
+            resolvedVariantId = colorTag ? variantIdByColor.get(colorTag) || null : null;
+          } else if (img?.variant_id && validVariantIds.has(img.variant_id)) {
+            resolvedVariantId = img.variant_id;
+          }
+          return {
+            product_id: id,
+            variant_id: resolvedVariantId,
+            path: typeof img === 'string' ? img : img.path,
+            sort: typeof img.sort === 'number' ? img.sort : index,
+          };
+        });
         await supabase.from('product_images').insert(imageRows as any);
       }
     }
