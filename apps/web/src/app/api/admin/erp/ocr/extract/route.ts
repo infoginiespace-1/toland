@@ -337,31 +337,35 @@ Respond strictly with a valid JSON object without Markdown fences:
 Ensure numeric fields are pure numbers.`;
         } else if (documentType === 'stock_register_matrix') {
           promptText = `
-You are an expert garment-factory inventory OCR vision parser reading a Denim / Half-Pant Stock Register Sheet or Stock Chart (PDF with 1 or more pages, or a photo of handwritten/printed paper register).
+You are an expert garment-factory inventory OCR vision parser reading a Denim / Half-Pant Stock Register Sheet or Lot Size Matrix (PDF with 1 or more pages, or a photo of handwritten/printed paper register).
 CRITICAL RULES FOR ACCURATE MATRIX EXTRACTION:
 1. Extract EVERY single data row across ALL pages (do NOT stop after page 1 and do NOT summarize). Skip header rows and the final "Total" summary row inside "rows", but extract the final Total row numbers into "reported_grand_total" and "reported_size_totals".
-2. Carefully align EVERY quantity to its EXACT vertical Size column header (for example Size 28, Size 30, Size 32, Size 34, Size 36, Size 38, or S/M/L/XL if present). Blank cells mean 0 — NEVER shift a number left or right into the wrong size column!
-3. Preserve leading zeros in lot/design numbers (e.g. "03", "04", "05").
-4. Preserve garment qualifiers such as "(Half Pant)" inside "lot_raw" (e.g. "30 (Half Pant)", "31 (Half Pant)") AND set "garment_type": "half_pant" (otherwise "jeans").
-5. Cross-check each row's numbers against the rightmost "Total Pcs" column if printed, and include "reported_row_total".
+2. Carefully align EVERY quantity to its EXACT vertical Size column header using the visual table grid borders (for example Size 26, Size 28, Size 30, Size 32, Size 34, Size 36, Size 38, or S/M/L/XL if present).
+3. BLANK CELLS MUST NEVER SHIFT NUMBERS LEFT OR RIGHT:
+   - Look at the vertical grid lines! The leftmost size column (e.g. Size 26) is immediately to the right of Color, and the rightmost size column (e.g. Size 38) is immediately to the left of the Total / Sizes Avail. column.
+   - If Size 26 and Size 28 are visually blank and Size 30, 32, 34, 36, 38 each have "1", you MUST output {"30": 1, "32": 1, "34": 1, "36": 1, "38": 1} (NOT 28..36!).
+   - Always double-check whether the rightmost cell before Total/Sizes Avail. (Size 38) is filled or blank!
+4. Preserve leading zeros in lot/design numbers (e.g. "03", "04", "05", "DM001").
+5. Preserve garment qualifiers such as "(Half Pant)" inside "lot_raw" (e.g. "30 (Half Pant)", "31 (Half Pant)") AND set "garment_type": "half_pant" (otherwise "jeans").
+6. Cross-check each row's numbers against the rightmost "Total Pcs" / "Sizes Avail." column if printed, and include "reported_row_total".
 
 Respond strictly with a valid JSON object without Markdown fences:
 {
   "location_name": "Godown or room name from title, e.g. Room 1",
   "stock_date": "YYYY-MM-DD",
   "source_note": "Title or source note printed on sheet",
-  "size_columns": ["28", "30", "32", "34", "36", "38"],
+  "size_columns": ["26", "28", "30", "32", "34", "36", "38"],
   "rows": [
     {
-      "lot_raw": "03",
+      "lot_raw": "DM001",
       "garment_type": "jeans",
-      "color": "B Grey",
-      "sizes": { "28": 4, "30": 1 },
+      "color": "Mid Blue",
+      "sizes": { "30": 1, "32": 1, "34": 1, "36": 1, "38": 1 },
       "reported_row_total": 5
     }
   ],
-  "reported_size_totals": { "28": 278, "30": 258, "32": 357, "34": 261, "36": 124, "38": 26 },
-  "reported_grand_total": 1304
+  "reported_size_totals": { "26": 0, "28": 0, "30": 1, "32": 1, "34": 1, "36": 1, "38": 1 },
+  "reported_grand_total": 5
 }
 Ensure all quantity values inside "sizes", "reported_row_total", and "reported_grand_total" are pure integers >= 0 (omit or set 0 for blank cells).`;
         } else if (documentType === 'marketplace_settlement') {
@@ -501,12 +505,20 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
 `;
         }
 
-        const modelsToTry = [
-          'gemini-3.5-flash-lite',
-          'gemini-flash-latest',
-          'gemini-flash-lite-latest',
-          'gemini-3.1-flash-lite',
-        ];
+        const modelsToTry =
+          documentType === 'stock_register_matrix'
+            ? [
+                'gemini-flash-latest',
+                'gemini-3.5-flash-lite',
+                'gemini-flash-lite-latest',
+                'gemini-3.1-flash-lite',
+              ]
+            : [
+                'gemini-3.5-flash-lite',
+                'gemini-flash-latest',
+                'gemini-flash-lite-latest',
+                'gemini-3.1-flash-lite',
+              ];
 
         const isLargeMatrix =
           documentType === 'stock_register_matrix' ||
