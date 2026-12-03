@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   ClipboardList,
   Activity,
+  Database,
   Percent,
   Contact,
   CalendarClock,
@@ -266,14 +267,23 @@ export function AdminSidebar({
         href: '/admin/users',
         icon: ShieldCheck,
       };
-      if (!q || usersItem.label.toLowerCase().includes(q) || 'access control'.includes(q)) {
+      const masterDataItem: SidebarLinkItem = {
+        key: 'master_data',
+        label: 'Master Data Studio',
+        href: '/admin/master-data',
+        icon: Database,
+      };
+      const accessLinks = [usersItem, masterDataItem].filter(
+        (item) => !q || item.label.toLowerCase().includes(q) || 'access control'.includes(q)
+      );
+      if (accessLinks.length > 0) {
         sections.push({
           id: 'access',
           group: 'Access Control',
           icon: ShieldCheck,
-          directLinks: [usersItem],
+          directLinks: accessLinks,
           subGroups: [],
-          totalCount: 1,
+          totalCount: accessLinks.length,
         });
       }
     }

@@ -214,3 +214,29 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_production', 'erp_job_work']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const target = searchParams.get('target') || 'machine';
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Record ID required' }, { status: 400 });
+
+    const table = target === 'downtime' ? 'erp_machine_downtime' : 'erp_machines';
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Record deleted' });
+  } catch (err: any) {
+    console.error('[Admin ERP Machines DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

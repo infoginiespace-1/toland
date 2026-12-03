@@ -231,3 +231,27 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_fabric_rolls', 'erp_raw_materials']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Roll ID required' }, { status: 400 });
+
+    const { error } = await supabase.from('erp_fabric_rolls').delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Fabric roll deleted' });
+  } catch (err: any) {
+    console.error('[Admin ERP Fabric Rolls DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

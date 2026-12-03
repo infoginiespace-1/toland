@@ -392,3 +392,40 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('erp_payables');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const target = searchParams.get('target') || 'supplier_ledger';
+    const id = searchParams.get('id');
+    if (!id) {
+      return NextResponse.json({ error: 'Record ID is required' }, { status: 400 });
+    }
+
+    const tableMap: Record<string, string> = {
+      supplier_ledger: 'erp_supplier_ledger',
+      karigar_advance: 'erp_karigar_advances',
+      note: 'erp_credit_debit_notes',
+    };
+    const table = tableMap[target];
+    if (!table) {
+      return NextResponse.json({ error: 'Invalid target type' }, { status: 400 });
+    }
+
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Payable record deleted' });
+  } catch (err: any) {
+    console.error('[Admin ERP Payables DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

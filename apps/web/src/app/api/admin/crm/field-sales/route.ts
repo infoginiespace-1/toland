@@ -760,3 +760,37 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('crm_field_sales');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const target = searchParams.get('target') || 'visit';
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Record ID required' }, { status: 400 });
+
+    const tableMap: Record<string, string> = {
+      visit: 'field_visits',
+      collection: 'field_collections',
+      kit: 'field_sample_kits',
+      expense: 'field_expenses',
+    };
+    const table = tableMap[target];
+    if (!table) return NextResponse.json({ error: 'Invalid target' }, { status: 400 });
+
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Field sales record deleted' });
+  } catch (err: any) {
+    console.error('[Admin Field Sales DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

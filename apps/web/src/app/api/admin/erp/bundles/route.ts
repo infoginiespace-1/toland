@@ -459,3 +459,58 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('erp_bundles');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+    const { id, ...updates } = body;
+    if (!id) return NextResponse.json({ error: 'Bundle ID required' }, { status: 400 });
+
+    delete updates.created_at;
+    updates.updated_at = new Date().toISOString();
+
+    const { data, error } = await supabase
+      .from('erp_production_bundles')
+      .update(updates)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ success: true, bundle: data });
+  } catch (err: any) {
+    console.error('[Admin Bundles PUT Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('erp_bundles');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Bundle ID required' }, { status: 400 });
+
+    const { error } = await supabase.from('erp_production_bundles').delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Bundle deleted' });
+  } catch (err: any) {
+    console.error('[Admin Bundles DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

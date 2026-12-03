@@ -65,3 +65,61 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('crm_activities');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const body = await request.json();
+    const { id, activity_type, description, metadata } = body;
+    if (!id) return NextResponse.json({ error: 'Activity ID required' }, { status: 400 });
+
+    const updates: Record<string, any> = {};
+    if (activity_type !== undefined) updates.activity_type = activity_type;
+    if (description !== undefined) updates.description = description;
+    if (metadata !== undefined) updates.metadata = metadata;
+
+    const { data, error } = await supabase
+      .from('activities')
+      .update(updates)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ success: true, activity: data });
+  } catch (err: any) {
+    console.error('[Admin Activities PUT Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('crm_activities');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Activity ID required' }, { status: 400 });
+
+    const { error } = await supabase.from('activities').delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Activity deleted' });
+  } catch (err: any) {
+    console.error('[Admin Activities DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

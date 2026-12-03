@@ -373,3 +373,104 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_marketplaces', 'erp_overview']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
+    const supabase = createClient() as any;
+    const body = await request.json();
+    const { target = 'order', id, updates = {} } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: 'Record ID is required' }, { status: 400 });
+    }
+
+    const tableMap: Record<string, string> = {
+      order: 'erp_marketplace_orders',
+      settlement: 'erp_marketplace_settlements',
+      discrepancy: 'erp_marketplace_discrepancies',
+    };
+    const table = tableMap[target];
+    if (!table) {
+      return NextResponse.json({ error: 'Invalid target type' }, { status: 400 });
+    }
+
+    const cleanUpdates = { ...updates };
+    delete cleanUpdates.id;
+    delete cleanUpdates.created_at;
+
+    const { data, error } = await supabase
+      .from(table)
+      .update(cleanUpdates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return NextResponse.json({ success: true, record: data });
+  } catch (error: any) {
+    console.error('Error updating marketplace record:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to update marketplace record' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_marketplaces', 'erp_overview']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const target = searchParams.get('target') || 'order';
+    const id = searchParams.get('id');
+
+    const tableMap: Record<string, string> = {
+      order: 'erp_marketplace_orders',
+      settlement: 'erp_marketplace_settlements',
+      discrepancy: 'erp_marketplace_discrepancies',
+    };
+
+    if (searchParams.get('clear_demo') === 'true') {
+      await Promise.all([
+        supabase.from('erp_marketplace_orders').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+        supabase.from('erp_marketplace_settlements').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+        supabase.from('erp_marketplace_discrepancies').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+      ]);
+      return NextResponse.json({ success: true, message: 'All marketplace records cleared' });
+    }
+
+    if (!id) {
+      return NextResponse.json({ error: 'Record ID is required' }, { status: 400 });
+    }
+
+    const table = tableMap[target];
+    if (!table) {
+      return NextResponse.json({ error: 'Invalid target type' }, { status: 400 });
+    }
+
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Record deleted' });
+  } catch (error: any) {
+    console.error('Error deleting marketplace record:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to delete marketplace record' },
+      { status: 500 }
+    );
+  }
+}

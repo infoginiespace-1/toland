@@ -444,3 +444,29 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_invoices', 'erp_wholesale']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+    const supabase = createClient() as any;
+    const { searchParams } = new URL(request.url);
+    const target = searchParams.get('target') || 'invoice';
+    const id = searchParams.get('id');
+    if (!id) return NextResponse.json({ error: 'Record ID required' }, { status: 400 });
+
+    const table = target === 'ledger' ? 'erp_party_ledger' : 'erp_b2b_invoices';
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: 'Record deleted' });
+  } catch (err: any) {
+    console.error('[Admin ERP Invoices DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

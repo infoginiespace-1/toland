@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { ErpOcrScanner } from './erp-ocr-scanner';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
-import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 export interface MarketplaceOrder {
   id: string;
@@ -464,6 +464,68 @@ Seller: Toland Denim Unit`;
     );
   }, [orders, selectedChannel, search]);
 
+  const handleDeleteMarketplaceItem = async (
+    target: 'order' | 'settlement' | 'discrepancy',
+    id: string,
+    label: string
+  ) => {
+    const ok = await askAppConfirm({
+      title: 'Delete Record?',
+      message: `Remove ${label} permanently from Marketplace Radar?`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(
+        `/api/admin/erp/marketplaces?target=${target}&id=${encodeURIComponent(id)}`,
+        { method: 'DELETE' }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to delete record');
+      showAppToast(`${label} deleted`, 'success');
+      await fetchLatest();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Delete failed', 'error');
+    }
+  };
+
+  const handleUpdateOrderStatus = async (id: string, order_status: string) => {
+    try {
+      const res = await fetch('/api/admin/erp/marketplaces', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: 'order', id, updates: { order_status } }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to update status');
+      showAppToast('Order status updated', 'success');
+      await fetchLatest();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Update failed', 'error');
+    }
+  };
+
+  const handleClearMarketplaceAll = async () => {
+    const ok = await askAppConfirm({
+      title: 'Clear All Marketplace Records?',
+      message:
+        'This will delete all marketplace orders, settlements, and weight discrepancies in this module (including seeded demo rows).',
+      confirmLabel: 'Clear All Data',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch('/api/admin/erp/marketplaces?clear_demo=true', { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to clear');
+      showAppToast('Marketplace records cleared', 'success');
+      await fetchLatest();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Failed to clear marketplace records', 'error');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -511,6 +573,17 @@ Seller: Toland Denim Unit`;
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+
+          {(orders.length > 0 || settlements.length > 0 || discrepancies.length > 0) && (
+            <button
+              onClick={handleClearMarketplaceAll}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl border border-rose-200 transition"
+              title="Clear seeded demo or old marketplace entries"
+            >
+              <Trash2 className="w-4 h-4" />
+              Clear Data
+            </button>
+          )}
 
           <button
             onClick={() => setShowSettlementModal(true)}
@@ -800,12 +873,13 @@ Seller: Toland Denim Unit`;
                   <th className="px-4 py-3 text-right">Selling Price</th>
                   <th className="px-4 py-3 text-center">Fulfillment</th>
                   <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                    <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                       No marketplace orders found.
                     </td>
                   </tr>
@@ -843,8 +917,10 @@ Seller: Toland Denim Unit`;
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        <select
+                          value={ord.order_status}
+                          onChange={(e) => handleUpdateOrderStatus(ord.id, e.target.value)}
+                          className={`text-[11px] font-semibold px-2 py-1 rounded-lg border border-gray-200 cursor-pointer ${
                             ord.order_status === 'delivered'
                               ? 'bg-emerald-50 text-emerald-700'
                               : ord.order_status === 'shipped'
@@ -854,8 +930,21 @@ Seller: Toland Denim Unit`;
                               : 'bg-rose-50 text-rose-700'
                           }`}
                         >
-                          {ord.order_status.toUpperCase()}
-                        </span>
+                          <option value="shipped">SHIPPED</option>
+                          <option value="delivered">DELIVERED</option>
+                          <option value="rto">RTO</option>
+                          <option value="returned">RETURNED</option>
+                          <option value="cancelled">CANCELLED</option>
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <button
+                          onClick={() => handleDeleteMarketplaceItem('order', ord.id, `Order ${ord.marketplace_order_id}`)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition"
+                          title="Delete Order"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -885,6 +974,7 @@ Seller: Toland Denim Unit`;
                   <th className="px-4 py-3 text-right font-bold text-gray-900">Net Bank Payout</th>
                   <th className="px-4 py-3">Bank UTR Reference</th>
                   <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -921,6 +1011,15 @@ Seller: Toland Denim Unit`;
                       <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {s.payout_status.toUpperCase()}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleDeleteMarketplaceItem('settlement', s.id, `Settlement ${s.settlement_id}`)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition"
+                        title="Delete Settlement"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -995,6 +1094,13 @@ Seller: Toland Denim Unit`;
                   <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
                     {d.claim_status.replace('_', ' ').toUpperCase()}
                   </span>
+                  <button
+                    onClick={() => handleDeleteMarketplaceItem('discrepancy', d.id, `Dispute ${d.marketplace_order_id}`)}
+                    className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 transition"
+                    title="Delete Discrepancy"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             ))}
