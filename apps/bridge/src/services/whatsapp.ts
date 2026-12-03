@@ -498,6 +498,14 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           : `🤖 *TOLAND Admin Copilot*\n\nLive data fetch error: ${data?.error || `HTTP ${res.status}`}`;
 
       await this.sendMessage(replyTarget, replyBody, incomingMsg);
+
+      if (res.ok && Array.isArray(data?.media_images)) {
+        for (const img of data.media_images.slice(0, 3)) {
+          if (img?.url) {
+            await this.sendImage(replyTarget, String(img.url), img.caption ? String(img.caption) : undefined, incomingMsg);
+          }
+        }
+      }
     } catch (err: any) {
       console.error('[Baileys Super Admin Copilot Error]:', err);
       await this.sendMessage(
@@ -837,6 +845,42 @@ Instructions:
       return {
         success: false,
         error: err?.message || 'Unknown send error',
+      };
+    }
+  }
+
+  // Send image attachment via URL with optional caption
+  public async sendImage(
+    phone: string,
+    imageUrl: string,
+    caption?: string,
+    quoted?: proto.IWebMessageInfo
+  ): Promise<SendResult> {
+    if (!this.sock) {
+      return { success: false, error: 'WhatsApp service not connected' };
+    }
+
+    try {
+      const jid = this.formatJid(phone);
+      const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
+      const res = await this.sock.sendMessage(
+        jid,
+        { image: { url: imageUrl }, caption },
+        safeQuoted
+      );
+
+      if (res?.key?.id) {
+        this.sentBotMessageIds.set(res.key.id, true);
+      }
+      return {
+        success: true,
+        messageId: res?.key?.id ?? undefined,
+      };
+    } catch (err: any) {
+      console.error(`[Baileys] Error sending image to ${phone}:`, err);
+      return {
+        success: false,
+        error: err?.message || 'Unknown sendImage error',
       };
     }
   }
