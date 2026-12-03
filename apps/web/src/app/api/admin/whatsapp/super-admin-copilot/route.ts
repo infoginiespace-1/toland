@@ -342,7 +342,12 @@ export async function POST(request: NextRequest) {
     const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|fse|field|attendance|hajri|present|absent/.test(qLower);
     const wantsCrmFieldOps = /followup|follow|activity|field|fse|sample|kit|ta|da|crm|lead|customer|directory/.test(qLower);
     const wantsMktWaOps = /discrepancy|claim|marketplace|amazon|flipkart|meesho|whatsapp|campaign|template|autoreply/.test(qLower);
-    const wantsImages = /image|photo|pic|dikhao|banner|catalog/.test(qLower);
+    const wantsImages =
+      /\b(image|images|photo|photos|pic|pics|tasveer)\b/.test(qLower) ||
+      (/\bdikhao\b/.test(qLower) &&
+        !/\b(catalog|list|directory|invoice|invoices|bill|bills|order|orders|coupon|coupons|karigar|employee)\b/.test(
+          qLower
+        ));
 
     if (wantsKarigarOps) {
       dynamicPromises.push(
@@ -461,22 +466,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let productImages: any[] = [];
-    if (wantsImages) {
-      dynamicPromises.push(
-        safeQuery(
-          'product_images',
-          adminDb
-            .from('product_images')
-            .select('id, product_id, path, sort')
-            .order('sort', { ascending: true })
-            .limit(120)
-        ).then((imgs) => {
-          productImages = imgs;
-        })
-      );
-    }
-
     if (dynamicPromises.length > 0) {
       await Promise.all(dynamicPromises);
     }
@@ -526,35 +515,57 @@ export async function POST(request: NextRequest) {
       if (invoiceHits.length) entitySearchMatches.b2b_invoices = invoiceHits.slice(0, 10);
     }
 
-    // Resolve media images if user asked for product images
+    // Resolve media images strictly for the requested product(s) — never send random fallback images
     const mediaImages: Array<{ url: string; caption: string }> = [];
-    if (wantsImages && productImages.length > 0) {
-      const targetProducts =
-        entitySearchMatches.products?.length
-          ? entitySearchMatches.products
-          : primaryTerm
-          ? products.filter((p: any) =>
-              String(p.name || '').toLowerCase().includes(primaryTerm.toLowerCase())
-            )
-          : products.filter((p: any) => p.is_active).slice(0, 3);
-
-      const seenProductIds = new Set<string>();
-      for (const p of targetProducts) {
-        if (mediaImages.length >= 3 || seenProductIds.has(p.id)) continue;
-        const img = productImages.find((pi: any) => pi.product_id === p.id && pi.path);
-        if (img) {
-          const url = getMediaUrl(img.path, 'product-images');
-          if (url) {
-            seenProductIds.add(p.id);
-            mediaImages.push({ url, caption: `📸 ${p.name}` });
+    if (wantsImages) {
+      const targetProductMap = new Map<string, any>();
+      for (const p of entitySearchMatches.products || []) {
+        if (p?.id) targetProductMap.set(p.id, p);
+      }
+      for (const v of matchedVariants) {
+        const prod = productById.get(v.product_id);
+        if (prod?.id) targetProductMap.set(prod.id, prod);
+      }
+      if (targetProductMap.size === 0 && primaryTerm) {
+        for (const p of products) {
+          if (String(p.name || '').toLowerCase().includes(primaryTerm.toLowerCase())) {
+            targetProductMap.set(p.id, p);
           }
         }
       }
-      if (mediaImages.length === 0) {
-        for (const img of productImages.slice(0, 3)) {
-          const url = getMediaUrl(img.path, 'product-images');
-          const pName = productById.get(img.product_id)?.name || 'TOLAND Denim';
-          if (url) mediaImages.push({ url, caption: `📸 ${pName}` });
+
+      // Only if the user didn't name any specific product/lot/SKU, show up to 3 active products
+      const hasSpecificProductQuery = Boolean(explicitSearch || searchTerms.length > 0);
+      const targetProducts =
+        targetProductMap.size > 0
+          ? Array.from(targetProductMap.values()).slice(0, 3)
+          : hasSpecificProductQuery
+          ? []
+          : products.filter((p: any) => p.is_active).slice(0, 3);
+
+      if (targetProducts.length > 0) {
+        const targetIds = targetProducts.map((p: any) => p.id);
+        const matchedVariantIds = new Set(matchedVariants.map((v: any) => v.id));
+        const productImages = await safeQuery(
+          'product_images',
+          adminDb
+            .from('product_images')
+            .select('id, product_id, variant_id, path, sort')
+            .in('product_id', targetIds)
+            .order('sort', { ascending: true })
+        );
+
+        for (const p of targetProducts) {
+          if (mediaImages.length >= 3) break;
+          const pImgs = productImages.filter((pi: any) => pi.product_id === p.id && pi.path);
+          const preferredImg =
+            pImgs.find((pi: any) => pi.variant_id && matchedVariantIds.has(pi.variant_id)) || pImgs[0];
+          if (preferredImg) {
+            const url = getMediaUrl(preferredImg.path, 'product-images');
+            if (url) {
+              mediaImages.push({ url, caption: `📸 ${p.name}` });
+            }
+          }
         }
       }
     }
