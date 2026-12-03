@@ -7,6 +7,57 @@ export const dynamic = 'force-dynamic';
 // Uses GEMINI_API_KEY / OCR_API_KEY / GOOGLE_API_KEY from server environment
 const DEFAULT_OCR_KEY = '';
 
+function parsePossiblyTruncatedJson(rawText: string): { parsed: any; partial: boolean } {
+  const clean = rawText
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  try {
+    return { parsed: JSON.parse(clean), partial: false };
+  } catch {
+    // Attempt safe recovery if Gemini truncated a large JSON array mid-stream
+    let inString = false;
+    let escaped = false;
+    const stack: string[] = [];
+    let lastCompleteElementEnd = -1;
+
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\' && inString) {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = !inString;
+        continue;
+      }
+      if (inString) continue;
+
+      if (ch === '{' || ch === '[') {
+        stack.push(ch);
+      } else if (ch === '}' || ch === ']') {
+        stack.pop();
+        // When closing an object inside an array (e.g. stack is ['{', '[']), remember this safe cut point
+        if (ch === '}' && stack.length === 2 && stack[0] === '{' && stack[1] === '[') {
+          lastCompleteElementEnd = i;
+        }
+      }
+    }
+
+    if (lastCompleteElementEnd > 0) {
+      const candidate = `${clean.slice(0, lastCompleteElementEnd + 1)}]}`;
+      return { parsed: JSON.parse(candidate), partial: true };
+    }
+    throw new Error('Unexpected end of JSON input');
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyApiPermission([
@@ -451,46 +502,56 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
         }
 
         const modelsToTry = [
-          'gemini-flash-lite-latest',
-          'gemini-2.5-flash-lite',
-          'gemini-3.1-flash-lite',
+          'gemini-3.5-flash-lite',
           'gemini-flash-latest',
-          'gemini-2.5-flash',
+          'gemini-flash-lite-latest',
+          'gemini-3.1-flash-lite',
         ];
+
+        const isLargeMatrix =
+          documentType === 'stock_register_matrix' ||
+          documentType === 'party_list' ||
+          documentType === 'employee_list' ||
+          documentType === 'product_lot_master';
+
+        let lastFailureStatus = 0;
+        let lastFailureMsg = '';
+
+        const callGemini = async (modelName: string) => {
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+          return fetch(geminiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: promptText },
+                    {
+                      inline_data: {
+                        mime_type: mimeType === 'application/pdf' ? 'application/pdf' : mimeType,
+                        data: base64Data,
+                      },
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json',
+                ...(isLargeMatrix ? { maxOutputTokens: 32768 } : {}),
+              },
+            }),
+          });
+        };
 
         for (const modelName of modelsToTry) {
           try {
-            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
-
-            const geminiRes = await fetch(geminiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      { text: promptText },
-                      {
-                        inline_data: {
-                          mime_type: mimeType === 'application/pdf' ? 'application/pdf' : mimeType,
-                          data: base64Data,
-                        },
-                      },
-                    ],
-                  },
-                ],
-                generationConfig: {
-                  temperature: 0.1,
-                  responseMimeType: 'application/json',
-                  ...(documentType === 'stock_register_matrix' ||
-                  documentType === 'party_list' ||
-                  documentType === 'employee_list' ||
-                  documentType === 'product_lot_master'
-                    ? { maxOutputTokens: 8192 }
-                    : {}),
-                },
-              }),
-            });
+            let geminiRes = await callGemini(modelName);
+            if (geminiRes.status === 503) {
+              await new Promise((r) => setTimeout(r, 1500));
+              geminiRes = await callGemini(modelName);
+            }
 
             if (geminiRes.ok) {
               const geminiData = await geminiRes.json();
@@ -498,14 +559,11 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                 geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
               if (candidateText) {
-                const cleanJsonText = candidateText
-                  .replace(/^```json\s*/i, '')
-                  .replace(/^```\s*/i, '')
-                  .replace(/```\s*$/i, '')
-                  .trim();
-
-                const parsed = JSON.parse(cleanJsonText);
+                const { parsed, partial } = parsePossiblyTruncatedJson(candidateText);
                 parsed.is_simulated = false;
+                if (partial) {
+                  parsed.is_partial_recovery = true;
+                }
 
                 if (documentType === 'stock_register_matrix') {
                   const defaultCols = ['28', '30', '32', '34', '36', '38'];
@@ -610,12 +668,25 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
                 });
               }
             } else {
+              lastFailureStatus = geminiRes.status;
               const errDetail = await geminiRes.text();
+              lastFailureMsg = errDetail.slice(0, 160);
               console.warn(`[Gemini Model ${modelName} Warning]:`, errDetail);
             }
           } catch (modelErr: any) {
+            lastFailureMsg = modelErr?.message || 'parse_error';
             console.warn(`[Gemini Model ${modelName} Error]:`, modelErr?.message);
           }
+        }
+
+        if (lastFailureStatus === 503) {
+          return NextResponse.json(
+            {
+              error:
+                'Google Gemini AI is temporarily experiencing high demand (503). Please wait 5-10 seconds and click Retry.',
+            },
+            { status: 503 }
+          );
         }
       } catch (geminiError: any) {
         console.error('[Gemini OCR Execution Error]:', geminiError);
@@ -624,8 +695,9 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
 
     return NextResponse.json(
       {
-        error:
-          'AI Vision could not extract structured data from this document. Please check GEMINI_API_KEY / document clarity and retry, or enter details manually.',
+        error: geminiKey
+          ? 'AI Vision could not parse this document completely. Please check document clarity and retry, or enter details manually.'
+          : 'GEMINI_API_KEY is not configured on the server.',
       },
       { status: 503 }
     );
