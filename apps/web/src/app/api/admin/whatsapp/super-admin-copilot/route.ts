@@ -15,12 +15,19 @@ function formatInr(amount: number): string {
   return `₹${Math.round(amount || 0).toLocaleString('en-IN')}`;
 }
 
-async function safeQuery<T = any>(promise: Promise<{ data: T[] | null; error: any }>): Promise<T[]> {
+async function safeQuery<T = any>(
+  label: string,
+  promise: Promise<{ data: T[] | null; error: any }>
+): Promise<T[]> {
   try {
     const { data, error } = await promise;
-    if (error) return [];
+    if (error) {
+      console.warn(`[Super Admin Copilot DB Warning] ${label}: ${error.message || JSON.stringify(error)}`);
+      return [];
+    }
     return Array.isArray(data) ? data : [];
-  } catch {
+  } catch (err: any) {
+    console.warn(`[Super Admin Copilot DB Exception] ${label}: ${err?.message || err}`);
     return [];
   }
 }
@@ -33,6 +40,7 @@ const STOP_WORDS = new Set([
   'or', 'is', 'are', 'who', 'what', 'how', 'many', 'much', 'image', 'photo', 'pic',
   'pics', 'size', 'lot', 'design', 'employee', 'karigar', 'product', 'stock', 'order',
   'orders', 'invoice', 'invoices', 'bill', 'bills', 'coupon', 'coupons', 'fir', 'phir',
+  'naam', 'name', 'directory', 'customer', 'customers', 'attendance', 'fse',
 ]);
 
 function extractSearchTokens(message: string): { terms: string[]; sizeFilter: string | null } {
@@ -90,7 +98,7 @@ export async function POST(request: NextRequest) {
     const { terms: searchTerms, sizeFilter } = extractSearchTokens(messageText);
     const primaryTerm = explicitSearch || searchTerms[0] || '';
 
-    // 1. Core 26-table realtime snapshot
+    // 1. Core realtime snapshot with verified column names
     const [
       d2cOrders,
       b2bOrders,
@@ -106,7 +114,7 @@ export async function POST(request: NextRequest) {
       qcInspections,
       karigars,
       employees,
-      todayAtt,
+      recentAtt,
       salarySlips,
       fieldVisits,
       collections,
@@ -118,8 +126,11 @@ export async function POST(request: NextRequest) {
       shipments,
       customersCrm,
       leads,
+      profiles,
+      adminUsers,
     ] = await Promise.all([
       safeQuery(
+        'orders',
         adminDb
           .from('orders')
           .select('id, order_no, total, status, payment_method, payment_status, created_at')
@@ -127,6 +138,7 @@ export async function POST(request: NextRequest) {
           .limit(200)
       ),
       safeQuery(
+        'erp_wholesale_orders',
         adminDb
           .from('erp_wholesale_orders')
           .select('id, order_no, buyer_name, total_amount, payment_status, status, created_at')
@@ -134,6 +146,7 @@ export async function POST(request: NextRequest) {
           .limit(100)
       ),
       safeQuery(
+        'erp_b2b_invoices',
         adminDb
           .from('erp_b2b_invoices')
           .select('id, invoice_no, party_name, invoice_date, grand_total, paid_amount, total_qty, status')
@@ -141,6 +154,7 @@ export async function POST(request: NextRequest) {
           .limit(50)
       ),
       safeQuery(
+        'erp_party_ledger',
         adminDb
           .from('erp_party_ledger')
           .select('id, party_name, entry_date, doc_type, doc_no, debit_amount, credit_amount, balance')
@@ -148,34 +162,40 @@ export async function POST(request: NextRequest) {
           .limit(30)
       ),
       safeQuery(
+        'erp_marketplace_orders',
         adminDb
           .from('erp_marketplace_orders')
           .select('id, channel, total_order_value, order_status, order_date')
           .limit(200)
       ),
       safeQuery(
+        'erp_marketplace_settlements',
         adminDb
           .from('erp_marketplace_settlements')
           .select('id, channel, gross_sales, net_bank_payout')
           .limit(100)
       ),
-      safeQuery(adminDb.from('products').select('id, name, slug, is_active').limit(300)),
+      safeQuery('products', adminDb.from('products').select('id, name, slug, is_active').limit(300)),
       safeQuery(
+        'product_variants',
         adminDb
           .from('product_variants')
           .select('id, product_id, sku, size, color, stock_qty, price')
           .limit(1000)
       ),
       safeQuery(
+        'raw_materials',
         adminDb
           .from('raw_materials')
           .select('id, name, unit, stock_qty, reorder_level')
           .limit(200)
       ),
       safeQuery(
-        adminDb.from('erp_fabric_rolls').select('id, roll_no, fabric_name, remaining_meters, status').limit(100)
+        'erp_fabric_rolls',
+        adminDb.from('erp_fabric_rolls').select('*').limit(100)
       ),
       safeQuery(
+        'production_orders',
         adminDb
           .from('production_orders')
           .select('id, batch_no, status, planned_qty, completed_qty')
@@ -183,6 +203,7 @@ export async function POST(request: NextRequest) {
           .limit(100)
       ),
       safeQuery(
+        'erp_qc_inspections',
         adminDb
           .from('erp_qc_inspections')
           .select('id, qc_no, inspection_type, status, created_at')
@@ -190,26 +211,31 @@ export async function POST(request: NextRequest) {
           .limit(30)
       ),
       safeQuery(
+        'erp_karigars',
         adminDb
           .from('erp_karigars')
-          .select('id, name, phone, skill_level, active')
+          .select('id, name, phone, department, rate_per_piece, is_active')
           .order('name', { ascending: true })
+          .limit(150)
+      ),
+      safeQuery(
+        'erp_employees',
+        adminDb
+          .from('erp_employees')
+          .select('id, emp_code, name, phone, designation, department, employment_type, is_active')
+          .order('name', { ascending: true })
+          .limit(150)
+      ),
+      safeQuery(
+        'erp_employee_attendance',
+        adminDb
+          .from('erp_employee_attendance')
+          .select('id, employee_id, date, status, overtime_hours, check_in_at, check_out_at, source')
+          .order('date', { ascending: false })
           .limit(100)
       ),
       safeQuery(
-        adminDb
-          .from('erp_employees')
-          .select('id, full_name, role_title, department, phone, is_active')
-          .eq('is_active', true)
-          .order('full_name', { ascending: true })
-      ),
-      safeQuery(
-        adminDb
-          .from('erp_employee_attendance')
-          .select('id, employee_id, status, geofence_status, att_date')
-          .eq('att_date', todayIso)
-      ),
-      safeQuery(
+        'erp_salary_slips',
         adminDb
           .from('erp_salary_slips')
           .select('id, slip_no, salary_month, net_payable, status')
@@ -217,25 +243,30 @@ export async function POST(request: NextRequest) {
           .limit(30)
       ),
       safeQuery(
+        'field_visits',
         adminDb
           .from('field_visits')
-          .select('id, shop_name, city, rep_name, outcome, visited_at')
-          .gte('visited_at', `${todayIso}T00:00:00`)
+          .select('id, visit_no, rep_name, rep_phone, beat_city, shop_name, owner_name, outcome, created_at')
+          .order('created_at', { ascending: false })
+          .limit(50)
       ),
       safeQuery(
+        'field_collections',
         adminDb
           .from('field_collections')
-          .select('id, party_name, amount, status, collected_at')
-          .order('collected_at', { ascending: false })
-          .limit(200)
+          .select('id, receipt_no, rep_name, shop_name, amount, payment_mode, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100)
       ),
       safeQuery(
+        'erp_financial_accounts',
         adminDb
           .from('erp_financial_accounts')
           .select('id, account_name, account_type, current_balance, is_active')
           .eq('is_active', true)
       ),
       safeQuery(
+        'erp_expenses',
         adminDb
           .from('erp_expenses')
           .select('id, title, amount, expense_date')
@@ -243,14 +274,16 @@ export async function POST(request: NextRequest) {
           .limit(200)
       ),
       safeQuery(
+        'purchase_orders',
         adminDb
           .from('purchase_orders')
           .select('id, po_no, status, total_amount, paid_amount, created_at')
           .order('created_at', { ascending: false })
           .limit(50)
       ),
-      safeQuery(adminDb.from('suppliers').select('id, name, phone').limit(100)),
+      safeQuery('suppliers', adminDb.from('suppliers').select('id, name, phone').limit(100)),
       safeQuery(
+        'coupons',
         adminDb
           .from('coupons')
           .select('id, code, type, value, min_amount, usage_limit, used_count, valid_to, is_active')
@@ -258,6 +291,7 @@ export async function POST(request: NextRequest) {
           .limit(50)
       ),
       safeQuery(
+        'shipments',
         adminDb
           .from('shipments')
           .select('id, order_id, courier, awb, status, created_at')
@@ -265,42 +299,58 @@ export async function POST(request: NextRequest) {
           .limit(30)
       ),
       safeQuery(
+        'customers_crm',
         adminDb
           .from('customers_crm')
-          .select('id, name, phone, stage')
+          .select('id, name, phone, stage, source')
           .order('created_at', { ascending: false })
           .limit(200)
       ),
       safeQuery(
+        'leads',
         adminDb
           .from('leads')
           .select('id, name, phone, stage, source')
           .order('created_at', { ascending: false })
           .limit(200)
       ),
+      safeQuery(
+        'profiles',
+        adminDb
+          .from('profiles')
+          .select('id, full_name, phone, role')
+          .limit(200)
+      ),
+      safeQuery(
+        'admin_allowlist',
+        adminDb
+          .from('admin_allowlist')
+          .select('email, role, is_active')
+          .limit(50)
+      ),
     ]);
 
-    // 2. Intent-Based Dynamic Module Queries (covers remaining 50 tables on demand)
+    // 2. Intent-Based Dynamic Module Queries
     const dynamicModules: Record<string, any> = {};
     const dynamicPromises: Promise<void>[] = [];
 
-    const wantsKarigarOps = /karigar|majdoor|wage|hisab|piece|rate|stitch|tailor|attendance/.test(qLower);
-    const wantsAccountingOps = /voucher|accounting|payable|supplier|credit|debit|note|gst|tax|khata|expense/.test(qLower);
+    const wantsKarigarOps = /karigar|majdoor|wage|hisab|piece|rate|stitch|cutting|washing|finishing|packing|embroidery|tailor|attendance/.test(qLower);
+    const wantsAccountingOps = /voucher|accounting|ledger|payable|supplier|credit|debit|note|gst|tax|khata|expense/.test(qLower);
     const wantsManufacturingOps = /machine|downtime|bundle|scan|job|challan|bom|costing|tech|wash|recipe|stage|operation/.test(qLower);
-    const wantsLogisticsOps = /bilty|transporter|bin|warehouse|rack|stock ledger|ledger|po item|delivery|dispatch/.test(qLower);
+    const wantsLogisticsOps = /bilty|transporter|bin|warehouse|rack|stock ledger|po item|delivery|dispatch/.test(qLower);
     const wantsOrderItemOps = /item|review|rating|history|tier|return|cancel/.test(qLower);
-    const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|field/.test(qLower);
-    const wantsCrmFieldOps = /followup|follow|activity|field|sample|kit|ta|da|crm|lead|customer/.test(qLower);
+    const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|fse|field|attendance|hajri|present|absent/.test(qLower);
+    const wantsCrmFieldOps = /followup|follow|activity|field|fse|sample|kit|ta|da|crm|lead|customer|directory/.test(qLower);
     const wantsMktWaOps = /discrepancy|claim|marketplace|amazon|flipkart|meesho|whatsapp|campaign|template|autoreply/.test(qLower);
     const wantsImages = /image|photo|pic|dikhao|banner|catalog/.test(qLower);
 
     if (wantsKarigarOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_karigar_wages').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_karigar_advances').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_karigar_attendance').select('*').order('created_at', { ascending: false }).limit(30)),
-          safeQuery(adminDb.from('erp_karigar_rates').select('*').limit(20)),
+          safeQuery('erp_karigar_wages', adminDb.from('erp_karigar_wages').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_karigar_advances', adminDb.from('erp_karigar_advances').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_karigar_attendance', adminDb.from('erp_karigar_attendance').select('*').order('created_at', { ascending: false }).limit(30)),
+          safeQuery('erp_karigar_rates', adminDb.from('erp_karigar_rates').select('*').limit(20)),
         ]).then(([wages, advances, attendance, rates]) => {
           dynamicModules.karigar_ops = { wages, advances, attendance, rates };
         })
@@ -310,10 +360,10 @@ export async function POST(request: NextRequest) {
     if (wantsAccountingOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_accounting_vouchers').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_credit_debit_notes').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_supplier_ledger').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_expense_categories').select('*').limit(30)),
+          safeQuery('erp_accounting_vouchers', adminDb.from('erp_accounting_vouchers').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_credit_debit_notes', adminDb.from('erp_credit_debit_notes').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_supplier_ledger', adminDb.from('erp_supplier_ledger').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_expense_categories', adminDb.from('erp_expense_categories').select('*').limit(30)),
         ]).then(([vouchers, credit_debit_notes, supplier_ledger, expense_categories]) => {
           dynamicModules.accounting_ops = { vouchers, credit_debit_notes, supplier_ledger, expense_categories };
         })
@@ -323,14 +373,14 @@ export async function POST(request: NextRequest) {
     if (wantsManufacturingOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_machines').select('*').limit(30)),
-          safeQuery(adminDb.from('erp_machine_downtime').select('*').order('created_at', { ascending: false }).limit(15)),
-          safeQuery(adminDb.from('erp_production_bundles').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_job_work_challans').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('boms').select('*').limit(20)),
-          safeQuery(adminDb.from('erp_costings').select('*').order('created_at', { ascending: false }).limit(15)),
-          safeQuery(adminDb.from('erp_washing_recipes').select('*').limit(15)),
-          safeQuery(adminDb.from('erp_tech_packs').select('*').limit(15)),
+          safeQuery('erp_machines', adminDb.from('erp_machines').select('*').limit(30)),
+          safeQuery('erp_machine_downtime', adminDb.from('erp_machine_downtime').select('*').order('created_at', { ascending: false }).limit(15)),
+          safeQuery('erp_production_bundles', adminDb.from('erp_production_bundles').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_job_work_challans', adminDb.from('erp_job_work_challans').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('boms', adminDb.from('boms').select('*').limit(20)),
+          safeQuery('erp_costings', adminDb.from('erp_costings').select('*').order('created_at', { ascending: false }).limit(15)),
+          safeQuery('erp_washing_recipes', adminDb.from('erp_washing_recipes').select('*').limit(15)),
+          safeQuery('erp_tech_packs', adminDb.from('erp_tech_packs').select('*').limit(15)),
         ]).then(([machines, downtime, bundles, job_work_challans, boms, costings, washing_recipes, tech_packs]) => {
           dynamicModules.manufacturing_ops = {
             machines,
@@ -349,10 +399,10 @@ export async function POST(request: NextRequest) {
     if (wantsLogisticsOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_shipment_bilty').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_transporters').select('*').limit(30)),
-          safeQuery(adminDb.from('erp_warehouse_bins').select('*').limit(40)),
-          safeQuery(adminDb.from('stock_ledger').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_shipment_bilty', adminDb.from('erp_shipment_bilty').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_transporters', adminDb.from('erp_transporters').select('*').limit(30)),
+          safeQuery('erp_warehouse_bins', adminDb.from('erp_warehouse_bins').select('*').limit(40)),
+          safeQuery('stock_ledger', adminDb.from('stock_ledger').select('*').order('created_at', { ascending: false }).limit(20)),
         ]).then(([bilty, transporters, warehouse_bins, stock_ledger]) => {
           dynamicModules.logistics_ops = { bilty, transporters, warehouse_bins, stock_ledger };
         })
@@ -362,9 +412,9 @@ export async function POST(request: NextRequest) {
     if (wantsOrderItemOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('order_items').select('*').order('created_at', { ascending: false }).limit(25)),
-          safeQuery(adminDb.from('reviews').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('b2b_price_tiers').select('*').limit(20)),
+          safeQuery('order_items', adminDb.from('order_items').select('*').order('created_at', { ascending: false }).limit(25)),
+          safeQuery('reviews', adminDb.from('reviews').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('b2b_price_tiers', adminDb.from('b2b_price_tiers').select('*').limit(20)),
         ]).then(([order_items, reviews, b2b_price_tiers]) => {
           dynamicModules.order_and_catalog_ops = { order_items, reviews, b2b_price_tiers };
         })
@@ -374,8 +424,8 @@ export async function POST(request: NextRequest) {
     if (wantsHrOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_employee_advances').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('erp_leave_requests').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_employee_advances', adminDb.from('erp_employee_advances').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('erp_leave_requests', adminDb.from('erp_leave_requests').select('*').order('created_at', { ascending: false }).limit(20)),
         ]).then(([employee_advances, leave_requests]) => {
           dynamicModules.hr_ops = { employee_advances, leave_requests };
         })
@@ -385,10 +435,10 @@ export async function POST(request: NextRequest) {
     if (wantsCrmFieldOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('followups').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('activities').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('field_expenses').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('field_sample_kits').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('followups', adminDb.from('followups').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('activities', adminDb.from('activities').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('field_expenses', adminDb.from('field_expenses').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('field_sample_kits', adminDb.from('field_sample_kits').select('*').order('created_at', { ascending: false }).limit(20)),
         ]).then(([followups, activities, field_expenses, field_sample_kits]) => {
           dynamicModules.crm_and_field_ops = { followups, activities, field_expenses, field_sample_kits };
         })
@@ -398,9 +448,9 @@ export async function POST(request: NextRequest) {
     if (wantsMktWaOps) {
       dynamicPromises.push(
         Promise.all([
-          safeQuery(adminDb.from('erp_marketplace_discrepancies').select('*').order('created_at', { ascending: false }).limit(20)),
-          safeQuery(adminDb.from('wa_campaigns').select('id, name, status, sent_count, created_at').order('created_at', { ascending: false }).limit(15)),
-          safeQuery(adminDb.from('wa_autoreply_rules').select('id, keyword, is_active').limit(20)),
+          safeQuery('erp_marketplace_discrepancies', adminDb.from('erp_marketplace_discrepancies').select('*').order('created_at', { ascending: false }).limit(20)),
+          safeQuery('wa_campaigns', adminDb.from('wa_campaigns').select('id, name, status, sent_count, created_at').order('created_at', { ascending: false }).limit(15)),
+          safeQuery('wa_autoreply_rules', adminDb.from('wa_autoreply_rules').select('id, keyword, is_active').limit(20)),
         ]).then(([marketplace_discrepancies, wa_campaigns, wa_autoreply_rules]) => {
           dynamicModules.marketplace_and_whatsapp_ops = {
             marketplace_discrepancies,
@@ -415,6 +465,7 @@ export async function POST(request: NextRequest) {
     if (wantsImages) {
       dynamicPromises.push(
         safeQuery(
+          'product_images',
           adminDb
             .from('product_images')
             .select('id, product_id, path, sort')
@@ -434,6 +485,9 @@ export async function POST(request: NextRequest) {
     const productById = new Map<string, any>();
     for (const p of products) productById.set(p.id, p);
 
+    const empById = new Map<string, any>();
+    for (const e of employees) empById.set(e.id, e);
+
     const matchedVariants = variants.filter((v: any) => {
       const pName = String(productById.get(v.product_id)?.name || '').toLowerCase();
       const haystack = `${v.sku || ''} ${v.color || ''} ${pName}`.toLowerCase();
@@ -448,13 +502,15 @@ export async function POST(request: NextRequest) {
         searchTerms.some((t) => val.toLowerCase().includes(t.toLowerCase()));
 
       const empHits = employees.filter((e: any) =>
-        matchesAny(`${e.full_name || ''} ${e.role_title || ''} ${e.department || ''} ${e.phone || ''}`)
+        matchesAny(`${e.name || ''} ${e.designation || ''} ${e.department || ''} ${e.phone || ''}`)
       );
       const karigarHits = karigars.filter((k: any) =>
-        matchesAny(`${k.name || ''} ${k.skill_level || ''} ${k.phone || ''}`)
+        matchesAny(`${k.name || ''} ${k.department || ''} ${k.phone || ''}`)
       );
       const crmHits = customersCrm.filter((c: any) => matchesAny(`${c.name || ''} ${c.phone || ''}`));
       const leadHits = leads.filter((l: any) => matchesAny(`${l.name || ''} ${l.phone || ''}`));
+      const profileHits = profiles.filter((p: any) => matchesAny(`${p.full_name || ''} ${p.phone || ''} ${p.role || ''}`));
+      const adminHits = adminUsers.filter((a: any) => matchesAny(`${a.email || ''} ${a.role || ''}`));
       const supplierHits = suppliers.filter((s: any) => matchesAny(`${s.name || ''} ${s.phone || ''}`));
       const productHits = products.filter((p: any) => matchesAny(`${p.name || ''} ${p.slug || ''}`));
       const invoiceHits = b2bInvoices.filter((i: any) => matchesAny(`${i.party_name || ''} ${i.invoice_no || ''}`));
@@ -463,6 +519,8 @@ export async function POST(request: NextRequest) {
       if (karigarHits.length) entitySearchMatches.karigars = karigarHits.slice(0, 10);
       if (crmHits.length) entitySearchMatches.customers_crm = crmHits.slice(0, 10);
       if (leadHits.length) entitySearchMatches.leads = leadHits.slice(0, 10);
+      if (profileHits.length) entitySearchMatches.profiles = profileHits.slice(0, 10);
+      if (adminHits.length) entitySearchMatches.admin_allowlist = adminHits.slice(0, 10);
       if (supplierHits.length) entitySearchMatches.suppliers = supplierHits.slice(0, 10);
       if (productHits.length) entitySearchMatches.products = productHits.slice(0, 10);
       if (invoiceHits.length) entitySearchMatches.b2b_invoices = invoiceHits.slice(0, 10);
@@ -520,15 +578,21 @@ export async function POST(request: NextRequest) {
     const activeBatches = prodBatches.filter(
       (b: any) => b.status !== 'completed' && b.status !== 'cancelled'
     );
-    const activeKarigars = karigars.filter((k: any) => k.active !== false);
-    const activeEmpCount = employees.length;
+    const activeKarigars = karigars.filter((k: any) => k.is_active !== false);
+    const activeEmployees = employees.filter((e: any) => e.is_active !== false);
+    const fseEmployees = activeEmployees.filter(
+      (e: any) =>
+        e.department === 'sales_field' ||
+        String(e.designation || '').toLowerCase().includes('fse') ||
+        String(e.designation || '').toLowerCase().includes('field')
+    );
+
+    const todayAtt = recentAtt.filter((a: any) => String(a.date || '') === todayIso);
     const presentTodayCount = todayAtt.filter(
-      (a: any) => a.status === 'present' || a.status === 'half_day' || a.status === 'overtime'
-    ).length;
-    const outsideGeofenceCount = todayAtt.filter(
-      (a: any) => a.geofence_status === 'outside_factory'
+      (a: any) => a.status === 'present' || a.status === 'half_day'
     ).length;
 
+    const todayVisits = fieldVisits.filter((v: any) => String(v.created_at || '').startsWith(todayIso));
     const pendingVasooli = collections.filter((c: any) => c.status === 'pending_verification');
     const pendingVasooliAmt = pendingVasooli.reduce((s: number, c: any) => s + Number(c.amount || 0), 0);
     const totalBankCash = accounts.reduce((s: number, a: any) => s + Number(a.current_balance || 0), 0);
@@ -634,22 +698,45 @@ export async function POST(request: NextRequest) {
         active_karigars_count: activeKarigars.length,
         karigars_list: karigars.map((k: any) => ({
           name: k.name,
+          department: k.department,
+          rate_per_piece: k.rate_per_piece,
           phone: k.phone,
-          skill: k.skill_level,
-          active: k.active,
+          is_active: k.is_active,
         })),
-        active_employees_count: activeEmpCount,
-        employees_list: employees.slice(0, 30).map((e: any) => ({
-          name: e.full_name,
-          role: e.role_title,
+        active_employees_count: activeEmployees.length,
+        employees_list: activeEmployees.slice(0, 40).map((e: any) => ({
+          emp_code: e.emp_code,
+          name: e.name,
+          designation: e.designation,
           department: e.department,
+          phone: e.phone,
         })),
-        present_today: presentTodayCount,
-        outside_geofence_today: outsideGeofenceCount,
+        fse_field_sales_count: fseEmployees.length,
+        fse_field_sales_team: fseEmployees.map((e: any) => ({
+          emp_code: e.emp_code,
+          name: e.name,
+          designation: e.designation,
+          phone: e.phone,
+        })),
+        present_today_count: presentTodayCount,
+        today_attendance_records: todayAtt.slice(0, 30).map((a: any) => ({
+          employee_name: empById.get(a.employee_id)?.name || a.employee_id,
+          department: empById.get(a.employee_id)?.department || null,
+          status: a.status,
+          overtime_hours: a.overtime_hours,
+          source: a.source,
+        })),
+        latest_attendance_records: recentAtt.slice(0, 20).map((a: any) => ({
+          date: a.date,
+          employee_name: empById.get(a.employee_id)?.name || a.employee_id,
+          status: a.status,
+        })),
         recent_salary_slips_count: salarySlips.length,
-        field_visits_today: fieldVisits.length,
+        field_visits_today_count: todayVisits.length,
+        recent_field_visits: fieldVisits.slice(0, 15),
         pending_vasooli_count: pendingVasooli.length,
         pending_vasooli_amount: pendingVasooliAmt,
+        recent_collections: collections.slice(0, 10),
       },
       procurement_and_logistics: {
         suppliers_count: suppliers.length,
@@ -665,8 +752,15 @@ export async function POST(request: NextRequest) {
         month_expenses: monthExpensesAmt,
         recent_expenses: expenses.slice(0, 8),
         crm_customers_count: customersCrm.length,
+        crm_customers_directory: customersCrm.slice(0, 35).map((c: any) => ({
+          name: c.name,
+          phone: c.phone,
+          stage: c.stage,
+          source: c.source,
+        })),
         total_leads: leads.length,
         new_leads: leads.filter((l: any) => l.stage === 'new').length,
+        recent_leads: leads.slice(0, 15),
       },
       dynamic_modules: dynamicModules,
       media_images_found: mediaImages.length,
@@ -689,7 +783,7 @@ export async function POST(request: NextRequest) {
 You are "TOLAND Admin Copilot", the private realtime business AI assistant for TOLAND Denim's Sole Super Admin.
 Answer the owner's WhatsApp message accurately using ONLY the verified LIVE DATABASE SNAPSHOT below.
 NEVER invent or guess numbers, names, or invoice IDs not present in the snapshot. If a count or list is empty/0, clearly say 0 / none found.
-Check "entity_search_matches", "matched_variants", and "dynamic_modules" first if the owner asked about a specific person, lot, size, karigar, invoice, coupon, machine, bilty, or CRM record.
+Check "entity_search_matches", "matched_variants", "karigars_and_hr", "finance_and_crm.crm_customers_directory", and "dynamic_modules" carefully for names, roles, departments (like stitching, sales_field/FSE), attendance, and customer directories.
 If media_images_found > 0, mention that the product image(s) are attached below.
 Format cleanly for WhatsApp (short *bold* headings, bullet points, ₹ Indian currency format, Hinglish/English matching the owner's tone).
 Always start the message with: 🤖 *TOLAND Admin Copilot*
@@ -701,7 +795,7 @@ LIVE DATABASE SNAPSHOT (${todayIso}):
 ${JSON.stringify(liveSnapshot, null, 2)}
 `;
 
-      for (const model of ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-lite-latest']) {
+      for (const model of ['gemini-flash-lite-latest', 'gemini-flash-latest']) {
         try {
           const res = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
@@ -710,7 +804,7 @@ ${JSON.stringify(liveSnapshot, null, 2)}
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.15, maxOutputTokens: 900 },
+                generationConfig: { temperature: 0.15, maxOutputTokens: 1000 },
               }),
             }
           );
@@ -739,55 +833,15 @@ ${JSON.stringify(liveSnapshot, null, 2)}
     }
 
     if (!replyText) {
-      const extraBlocks: string[] = [];
-
-      if (Object.keys(entitySearchMatches).length > 0) {
-        const lines: string[] = [];
-        for (const [grp, rows] of Object.entries(entitySearchMatches)) {
-          lines.push(`*${grp}:* ` + rows.slice(0, 5).map((r: any) => r.full_name || r.name || r.party_name || r.invoice_no).join(', '));
-        }
-        extraBlocks.push(`🔎 *Search Matches:*\n${lines.join('\n')}`);
-      }
-
-      if (matchedVariants.length > 0) {
-        extraBlocks.push(
-          `📦 *Matched Stock:*\n` +
-            matchedVariants
-              .slice(0, 10)
-              .map((v: any) => `• ${v.sku} (${v.size || '-'}): *${v.stock_qty} pcs*`)
-              .join('\n')
-        );
-      }
-
-      if (qLower.includes('karigar') || qLower.includes('employee') || qLower.includes('staff')) {
-        const kNames = karigars.slice(0, 15).map((k: any) => `• ${k.name}${k.skill_level ? ` (${k.skill_level})` : ''}`).join('\n');
-        const eNames = employees.slice(0, 15).map((e: any) => `• ${e.full_name}${e.role_title ? ` — ${e.role_title}` : ''}`).join('\n');
-        if (kNames) extraBlocks.push(`👷 *Karigars (${karigars.length}):*\n${kNames}`);
-        if (eNames) extraBlocks.push(`👔 *Employees (${employees.length}):*\n${eNames}`);
-      }
-
-      if (qLower.includes('invoice') || qLower.includes('bill') || qLower.includes('b2b')) {
-        const invLines = activeB2bInvoices.slice(0, 10).map((i: any) => `• ${i.invoice_no} | ${i.party_name} | ${formatInr(Number(i.grand_total || 0))} (${i.status})`).join('\n');
-        extraBlocks.push(`🧾 *B2B Invoices (${activeB2bInvoices.length}):*\n${invLines || '• None'}`);
-      }
-
-      if (qLower.includes('coupon')) {
-        const cLines = coupons.slice(0, 15).map((c: any) => `• *${c.code}* (${c.is_active ? 'Active' : 'Inactive'})`).join('\n');
-        extraBlocks.push(`🎟️ *Coupons (${activeCoupons.length}/${coupons.length}):*\n${cLines || '• None'}`);
-      }
-
-      const detailsSection = extraBlocks.length > 0 ? `\n\n${extraBlocks.join('\n\n')}` : '';
-
       replyText =
         `🤖 *TOLAND Admin Copilot* (${todayIso})\n\n` +
         `🛒 *D2C Orders:* Today ${liveSnapshot.orders_d2c.today_count} (${formatInr(liveSnapshot.orders_d2c.today_revenue)}) | Month: ${liveSnapshot.orders_d2c.month_count} (${formatInr(liveSnapshot.orders_d2c.month_revenue)})\n` +
-        `⏳ *Pending Actions:* COD Confirm: ${pendingCod} | UPI Verify: ${pendingUpi}\n` +
         `🧾 *B2B Invoices:* ${activeB2bInvoices.length} | Unpaid: ${unpaidB2bInvoices.length}\n` +
         `📦 *Finished Stock:* ${totalFinishedPcs.toLocaleString('en-IN')} pcs across ${liveSnapshot.inventory.total_skus} SKUs\n` +
-        `👷 *Karigars & HR:* Karigars ${karigars.length} | Employees ${activeEmpCount} | Present ${presentTodayCount}\n` +
-        `💰 *Cash & Bank:* ${formatInr(totalBankCash)} | Month Expenses: ${formatInr(monthExpensesAmt)}` +
-        detailsSection +
-        `\n\n_⚠️ Fallback Mode (${geminiErrorReason || 'gemini_unavailable'})_`;
+        `👷 *Karigars & HR:* Karigars ${karigars.length} | Employees ${activeEmployees.length} | FSE ${fseEmployees.length} | Present ${presentTodayCount}\n` +
+        `👥 *CRM Customers:* ${customersCrm.length} | Leads: ${leads.length}\n` +
+        `💰 *Cash & Bank:* ${formatInr(totalBankCash)} | Month Expenses: ${formatInr(monthExpensesAmt)}\n\n` +
+        `_⚠️ Fallback Mode (${geminiErrorReason || 'gemini_unavailable'})_`;
     }
 
     return NextResponse.json({
