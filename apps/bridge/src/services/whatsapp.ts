@@ -363,7 +363,7 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
         if (type !== 'notify' && type !== 'append') return;
 
         for (const msg of messages) {
-          if (!msg.message) continue;
+          if (!msg.message || msg.key.fromMe) continue;
 
           // Anti-loop guard: never process messages sent by this bridge itself
           if (msg.key?.id && this.sentBotMessageIds.get(msg.key.id)) continue;
@@ -390,24 +390,6 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const senderPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
           const replyTarget = remoteJid;
 
-          const ownJidRaw = this.sock?.user?.id || '';
-          const ownDigitsRaw = ownJidRaw.split(':')[0].split('@')[0].replace(/[^0-9]/g, '');
-          const ownLast10 = ownDigitsRaw.length >= 10 ? ownDigitsRaw.slice(-10) : ownDigitsRaw;
-          const ownLidRaw = String((this.sock?.user as any)?.lid || '').split(':')[0].split('@')[0];
-          const remoteBase = remoteJid.split('@')[0].split(':')[0];
-
-          const isSelfChat =
-            Boolean(msg.key.fromMe) &&
-            ((Boolean(ownLast10) && (senderPhone === ownLast10 || remoteBase === ownLast10)) ||
-              (Boolean(ownLidRaw) && remoteBase === ownLidRaw));
-
-          const isSuperAdmin =
-            senderPhone === config.SUPER_ADMIN_LAST10 ||
-            (isSelfChat && ownLast10 === config.SUPER_ADMIN_LAST10);
-
-          // Skip all other outbound (fromMe) messages unless it is Super Admin's own self-chat
-          if (msg.key.fromMe && !(isSelfChat && isSuperAdmin)) continue;
-
           // Extract text using deep recursive unwrapper (handles ephemeral, viewOnce, interactive buttons)
           const text = extractMessageContent(msg.message);
           if (!text) continue;
@@ -415,14 +397,10 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           // Extra anti-loop guard for bot replies
           if (text.trim().startsWith('🤖 *TOLAND Admin Copilot*')) continue;
 
-          if (isSuperAdmin) {
-            console.log(`[Baileys] Super Admin Copilot query (${isSelfChat ? 'Self-Chat' : senderPhone}): "${text}"`);
-            await this.processSuperAdminCopilot(
-              replyTarget,
-              senderPhone || config.SUPER_ADMIN_LAST10,
-              text,
-              msg
-            );
+          // Strictly route inbound messages from Sole Super Admin (8797186001) to Realtime Business Copilot
+          if (senderPhone === config.SUPER_ADMIN_LAST10) {
+            console.log(`[Baileys] Super Admin Copilot query from ${senderPhone} (${replyTarget}): "${text}"`);
+            await this.processSuperAdminCopilot(replyTarget, senderPhone, text, msg);
             continue;
           }
 

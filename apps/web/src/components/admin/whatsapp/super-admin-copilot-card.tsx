@@ -49,7 +49,7 @@ export function SuperAdminCopilotCard() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-black text-gray-900">
-                WhatsApp Super Admin AI Copilot (Self-Chat Live Query)
+                WhatsApp Super Admin AI Copilot (Live Query)
               </h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
                 <ShieldCheck className="w-3 h-3" />
@@ -57,7 +57,7 @@ export function SuperAdminCopilotCard() {
               </span>
             </div>
             <p className="text-xs text-gray-600 mt-1">
-              Apne WhatsApp par <strong>&ldquo;Message Yourself&rdquo;</strong> ({SOLE_SUPER_ADMIN_PHONE}) ya bridge number par koi bhi sawal bhejein — aapko poore app ka live realtime data WhatsApp reply mein milega.
+              Apne Super Admin WhatsApp (<strong>{SOLE_SUPER_ADMIN_PHONE}</strong>) se connected Bridge number (<strong>+916206046861</strong>) par koi bhi sawal bhejein — sirf <strong>8797186001</strong> ko hi poore app ka live realtime business data reply mein milega.
             </p>
           </div>
         </div>
