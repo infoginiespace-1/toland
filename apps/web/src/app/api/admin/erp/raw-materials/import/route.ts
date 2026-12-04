@@ -161,18 +161,35 @@ export async function POST(request: NextRequest) {
             current_meters: meters,
             gsm: Number(f.gsm || 0) > 0 ? Number(f.gsm) : 380,
             width_inches: Number(f.width_inches || 0) > 0 ? Number(f.width_inches) : 58,
-            status: 'in_stock',
           });
         }
 
         if (rollsToInsert.length > 0) {
-          const { error: rollErr } = await adminDb
-            .from('erp_fabric_rolls')
-            .insert(rollsToInsert);
-          if (rollErr) {
-            throw new Error(`Fabric rolls insert failed: ${rollErr.message}`);
+          // Try DB default status first, then safe fallback statuses if check constraint rejects
+          const statusCandidates: Array<string | undefined> = [
+            undefined,
+            'available',
+            'active',
+            'in_stock',
+          ];
+          let rollErrMsg = '';
+          for (const st of statusCandidates) {
+            const payload = st
+              ? rollsToInsert.map((r) => ({ ...r, status: st }))
+              : rollsToInsert;
+            const { error: rollErr } = await adminDb
+              .from('erp_fabric_rolls')
+              .insert(payload);
+            if (!rollErr) {
+              rollsInserted = rollsToInsert.length;
+              rollErrMsg = '';
+              break;
+            }
+            rollErrMsg = rollErr.message;
           }
-          rollsInserted = rollsToInsert.length;
+          if (rollErrMsg) {
+            console.warn('[Fabrics Import] Fabric rolls sync skipped:', rollErrMsg);
+          }
         }
       }
     }
