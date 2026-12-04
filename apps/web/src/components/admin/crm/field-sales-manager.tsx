@@ -24,12 +24,14 @@ import {
   Award,
   Radio,
   Trash2,
+  Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { DvrImportModal } from '@/components/admin/crm/dvr-import-modal';
 import {
   sortByLatest,
   sortByPriorityAndLatest,
@@ -85,6 +87,7 @@ export function FieldSalesManager({
   const [wholesaleOrders, setWholesaleOrders] = useState<any[]>(initialWholesale);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [dvrImportOpen, setDvrImportOpen] = useState(false);
 
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('all');
@@ -472,6 +475,14 @@ export function FieldSalesManager({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDvrImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 text-[#14532D] text-xs font-bold hover:bg-primary/15 transition"
+          >
+            <Sparkles className="w-4 h-4 text-primary" />
+            <span>Import Visit Report</span>
           </button>
           <button
             type="button"
@@ -2002,6 +2013,12 @@ export function FieldSalesManager({
           />
         )}
       </ModalDialog>
+
+      <DvrImportModal
+        open={dvrImportOpen}
+        onClose={() => setDvrImportOpen(false)}
+        onImported={() => refreshLive()}
+      />
     </div>
   );
 }
