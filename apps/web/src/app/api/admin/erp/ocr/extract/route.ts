@@ -76,6 +76,8 @@ export async function POST(request: NextRequest) {
       'erp_production',
       'products',
       'crm_customers',
+      'erp_raw_materials',
+      'erp_fabric_rolls',
     ]);
     if (!auth.allowed) {
       return NextResponse.json(
@@ -510,6 +512,32 @@ Rules:
 - For EXP-* set voucher_kind="expense", bank_cash_account=Bank/Cash name, expense_category=Expense category, total_amount=amount, payment_mode="cash" if Cash in account name else "bank_transfer".
 - For SALE-* set voucher_kind="sale", party_name=Debtor name, taxable_amount=Sales Cr, gst_amount=GST output Cr, total_amount=Debtor Dr.
 - Parse Indian numbers like "1,506,554.15" into pure numbers.`;
+        } else if (documentType === 'fabric_list') {
+          promptText = `
+You are an expert textile mill & garment factory OCR parser reading a Fabrics Master & Stock List (PDF or image).
+Extract EVERY single fabric row across ALL pages. Do not skip or summarize rows, and ignore the final "Total stock" summary row inside "fabrics".
+Respond strictly with a valid JSON object matching this TypeScript structure without any Markdown fences, backticks, or other text:
+{
+  "as_of_date": "YYYY-MM-DD",
+  "total_fabrics": 0,
+  "total_stock_meters": 0,
+  "fabrics": [
+    {
+      "code": "FAB-001",
+      "name": "Instagram-55 / Slub",
+      "composition": "Denim",
+      "fabric_type": "RFD",
+      "gsm": 0,
+      "width_inches": 0,
+      "in_stock_meters": 0,
+      "status": "Active"
+    }
+  ]
+}
+Rules:
+- Parse "471 m", "0 m", "1,189 m" into pure numbers (471, 0, 1189).
+- Parse "72 inch", "198 inch" into pure numbers for width_inches (72, 198). Treat "—" or blank as 0 or empty string.
+- Parse GSM like "81.8" into a number (81.8), or 0 if "—".`;
         } else {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian textile mills, garment manufacturing, fabric roll slips, and raw material vendor invoices.
@@ -560,7 +588,8 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
           documentType === 'party_list' ||
           documentType === 'employee_list' ||
           documentType === 'product_lot_master' ||
-          documentType === 'day_book';
+          documentType === 'day_book' ||
+          documentType === 'fabric_list';
 
         let lastFailureStatus = 0;
         let lastFailureMsg = '';

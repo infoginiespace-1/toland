@@ -16,6 +16,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { FabricListImportModal } from '@/components/admin/erp/fabric-list-import-modal';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest } from '@/lib/admin-sort';
 
@@ -40,6 +41,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
   const [selectedType, setSelectedType] = useState('all');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [fabricImportOpen, setFabricImportOpen] = useState(false);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<RawMaterial | null>(null);
   const [adjustingMaterial, setAdjustingMaterial] = useState<RawMaterial | null>(null);
@@ -266,6 +268,14 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
             <History className="w-4 h-4" />
             <span>Stock Ledger</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setFabricImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-primary text-xs font-bold text-primary hover:bg-[#F0F7F2] transition-colors shrink-0"
+          >
+            <Boxes className="w-4 h-4" />
+            <span>Import Fabrics PDF</span>
+          </button>
           <button
             type="button"
             onClick={openCreateModal}
@@ -735,6 +745,11 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
           </div>
         </div>
       )}
+
+      <FabricListImportModal
+        open={fabricImportOpen}
+        onClose={() => setFabricImportOpen(false)}
+      />
     </div>
   );
 }
