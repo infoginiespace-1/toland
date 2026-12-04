@@ -323,7 +323,7 @@ Return JSON with this exact schema:
   ]
 }`;
 
-    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
     let parsed: any = null;
     let lastErr = '';
 
