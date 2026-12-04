@@ -475,6 +475,41 @@ Rules:
 - Split comma-separated Colours into string array "colours". If Colours is "—" or empty, return [].
 - Split space-separated Sizes into string array "sizes" (e.g. ["28","30","32","34","36"] or ["28","30","32","34","36","MIX"]).
 - Parse MRP and Std cost (e.g. "₹1,349", "₹230.84", "—") into pure numbers (treat "—" or blank as 0).`;
+        } else if (documentType === 'day_book') {
+          promptText = `
+You are an expert Indian CA Accounting Day Book OCR parser reading a multi-page double-entry Day Book report (PDF or image).
+Group the Dr/Cr lines by Voucher number across ALL pages and extract EVERY unique voucher. Do not skip or summarize vouchers.
+Respond strictly with a valid JSON object matching this TypeScript structure without any Markdown fences, backticks, or other text:
+{
+  "period_from": "YYYY-MM-DD",
+  "period_to": "YYYY-MM-DD",
+  "total_dr": 0.00,
+  "total_cr": 0.00,
+  "vouchers": [
+    {
+      "voucher_no": "EXP-2026-000001",
+      "voucher_date": "YYYY-MM-DD",
+      "voucher_kind": "opening_fund | opening_party | payment | purchase | expense | sale | journal",
+      "description": "Concise voucher description",
+      "party_name": "Debtor, Creditor, or Fund/Staff name if applicable, else empty string",
+      "bank_cash_account": "Exact Bank/Cash account name after 'Bank/Cash:' if present, else empty string",
+      "expense_category": "Category after 'Expense:' if expense voucher, else empty string",
+      "taxable_amount": 0.00,
+      "gst_amount": 0.00,
+      "total_amount": 0.00,
+      "payment_mode": "cash | bank_transfer | upi | credit"
+    }
+  ]
+}
+Rules:
+- One entry per unique voucher_no (combine its Dr and Cr rows into one voucher object).
+- For OPEN-FUND-* set voucher_kind="opening_fund", bank_cash_account=fund name, total_amount=Dr/Cr amount.
+- For OPEN-PTY-* set voucher_kind="opening_party", party_name=Debtor name (without 'Debtor: '), total_amount=amount.
+- For PAY-* set voucher_kind="payment", party_name=Creditor/party name, bank_cash_account=Bank/Cash name, total_amount=amount.
+- For PUR-* set voucher_kind="purchase", party_name=Creditor name, taxable_amount=Purchases Dr, gst_amount=GST input Dr, total_amount=Creditor Cr.
+- For EXP-* set voucher_kind="expense", bank_cash_account=Bank/Cash name, expense_category=Expense category, total_amount=amount, payment_mode="cash" if Cash in account name else "bank_transfer".
+- For SALE-* set voucher_kind="sale", party_name=Debtor name, taxable_amount=Sales Cr, gst_amount=GST output Cr, total_amount=Debtor Dr.
+- Parse Indian numbers like "1,506,554.15" into pure numbers.`;
         } else {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian textile mills, garment manufacturing, fabric roll slips, and raw material vendor invoices.
@@ -524,7 +559,8 @@ Respond strictly with a valid JSON object matching this TypeScript structure wit
           documentType === 'stock_register_matrix' ||
           documentType === 'party_list' ||
           documentType === 'employee_list' ||
-          documentType === 'product_lot_master';
+          documentType === 'product_lot_master' ||
+          documentType === 'day_book';
 
         let lastFailureStatus = 0;
         let lastFailureMsg = '';
