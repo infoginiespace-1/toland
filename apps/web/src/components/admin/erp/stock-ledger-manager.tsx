@@ -19,10 +19,12 @@ import {
   Download,
   FileSpreadsheet,
   PackageCheck,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-modal';
 import { PressPackChallanModal } from '@/components/admin/erp/press-pack-challan-modal';
+import { LotTransferModal } from '@/components/admin/erp/lot-transfer-modal';
 
 interface LedgerItem {
   id: string;
@@ -45,6 +47,7 @@ interface VariantItem {
   id: string;
   product_id: string;
   size: string;
+  color?: string | null;
   fit?: string | null;
   wash?: string | null;
   sku?: string | null;
@@ -74,6 +77,7 @@ export function StockLedgerManager({
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [challanImportOpen, setChallanImportOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [adjItemType, setAdjItemType] = useState<'raw_material' | 'finished_variant'>('raw_material');
   const [adjItemId, setAdjItemId] = useState('');
   const [adjChange, setAdjChange] = useState('');
@@ -191,6 +195,14 @@ export function StockLedgerManager({
               { label: 'Outward', value: outFlowCount },
             ]}
           />
+
+          <button
+            onClick={() => setTransferModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-900 border border-amber-200 rounded-lg hover:bg-amber-100 text-sm font-bold transition shadow-sm w-fit cursor-pointer"
+          >
+            <ArrowRightLeft className="w-4 h-4" />
+            Transfer Lot
+          </button>
 
           <button
             onClick={() => setChallanImportOpen(true)}
@@ -546,6 +558,13 @@ export function StockLedgerManager({
         isOpen={challanImportOpen}
         onClose={() => setChallanImportOpen(false)}
         onImported={() => router.refresh()}
+      />
+
+      <LotTransferModal
+        isOpen={transferModalOpen}
+        onClose={() => setTransferModalOpen(false)}
+        variants={variants}
+        onTransferred={() => router.refresh()}
       />
     </div>
   );
