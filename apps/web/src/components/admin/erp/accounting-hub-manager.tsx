@@ -21,6 +21,7 @@ import { AccountingMigrationBanner } from '@/components/admin/erp/accounting-mig
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { PartyListImportModal } from '@/components/admin/erp/party-list-import-modal';
 import { DayBookImportModal } from '@/components/admin/erp/daybook-import-modal';
+import { OldAccountsImportModal } from '@/components/admin/erp/old-accounts-import-modal';
 import type { TruePnlSummary } from '@/lib/accounting';
 import { askAppConfirm } from '@/components/ui/toast-confirm-provider';
 import { sortByLatest } from '@/lib/admin-sort';
@@ -54,6 +55,7 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [partyImportOpen, setPartyImportOpen] = useState(false);
   const [dayBookImportOpen, setDayBookImportOpen] = useState(false);
+  const [oldAccountsOpen, setOldAccountsOpen] = useState(false);
   const [importMenuOpen, setImportMenuOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -253,6 +255,16 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
                   className="w-full text-left px-3.5 py-2 text-xs font-semibold text-gray-800 hover:bg-[#F0F7F2]"
                 >
                   Import Parties PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportMenuOpen(false);
+                    setOldAccountsOpen(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-primary hover:bg-[#F0F7F2] border-t border-[#E3ECE6]"
+                >
+                  Import Old Accounts (406)
                 </button>
               </div>
             )}
@@ -733,6 +745,12 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
       <DayBookImportModal
         open={dayBookImportOpen}
         onClose={() => setDayBookImportOpen(false)}
+        onImported={() => fetchRange(range)}
+      />
+
+      <OldAccountsImportModal
+        open={oldAccountsOpen}
+        onClose={() => setOldAccountsOpen(false)}
         onImported={() => fetchRange(range)}
       />
     </div>
