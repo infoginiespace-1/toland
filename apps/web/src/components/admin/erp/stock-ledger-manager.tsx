@@ -18,9 +18,11 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  PackageCheck,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-modal';
+import { PressPackChallanModal } from '@/components/admin/erp/press-pack-challan-modal';
 
 interface LedgerItem {
   id: string;
@@ -71,6 +73,7 @@ export function StockLedgerManager({
   // Adjustment Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [challanImportOpen, setChallanImportOpen] = useState(false);
   const [adjItemType, setAdjItemType] = useState<'raw_material' | 'finished_variant'>('raw_material');
   const [adjItemId, setAdjItemId] = useState('');
   const [adjChange, setAdjChange] = useState('');
@@ -188,6 +191,14 @@ export function StockLedgerManager({
               { label: 'Outward', value: outFlowCount },
             ]}
           />
+
+          <button
+            onClick={() => setChallanImportOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-[#14532D] border border-primary/30 rounded-lg hover:bg-primary/15 text-sm font-bold transition shadow-sm w-fit cursor-pointer"
+          >
+            <PackageCheck className="w-4 h-4" />
+            Import Challan (Photo/PDF)
+          </button>
 
           <button
             onClick={() => setBulkImportOpen(true)}
@@ -528,6 +539,12 @@ export function StockLedgerManager({
       <BulkStockImportModal
         isOpen={bulkImportOpen}
         onClose={() => setBulkImportOpen(false)}
+        onImported={() => router.refresh()}
+      />
+
+      <PressPackChallanModal
+        isOpen={challanImportOpen}
+        onClose={() => setChallanImportOpen(false)}
         onImported={() => router.refresh()}
       />
     </div>
