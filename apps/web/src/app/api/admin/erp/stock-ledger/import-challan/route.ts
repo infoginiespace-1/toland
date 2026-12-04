@@ -502,6 +502,9 @@ Return JSON with this exact schema:
       : [];
 
     candidateProds.sort((a, b) => {
+      const aDmg = String(a.name || '').toUpperCase().includes('DAMAGE') ? 1 : 0;
+      const bDmg = String(b.name || '').toUpperCase().includes('DAMAGE') ? 1 : 0;
+      if (aDmg !== bDmg) return aDmg - bDmg;
       const aVars = (varsByProd.get(a.id) || []).length;
       const bVars = (varsByProd.get(b.id) || []).length;
       return bVars - aVars;
