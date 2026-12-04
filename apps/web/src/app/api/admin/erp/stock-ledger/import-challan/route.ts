@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
         product_id,
         auto_create_variants = true,
         allow_duplicate = false,
+        is_damage = false,
         karigar_id = '',
         rate_per_piece = 0,
         process_stage = 'packing',
@@ -127,16 +128,17 @@ export async function POST(request: NextRequest) {
         const slugBase = norm(meta.defaultSlug || `toland-denim-lot-${cleanLot}`) || `lot-${norm(cleanLot)}`;
         const uniqueSlug = `${slugBase}-${Date.now().toString(36).slice(-4)}`;
 
+        const baseName = meta.defaultProductName || `TOLAND Denim — Lot ${cleanLot}`;
         const { data: newProd, error: createProdErr } = await supabase
           .from('products')
           .insert({
-            name: meta.defaultProductName || `TOLAND Denim — Lot ${cleanLot}`,
+            name: is_damage && !baseName.toUpperCase().includes('DAMAGE') ? `${baseName} / DAMAGE` : baseName,
             slug: uniqueSlug,
             category_id: defaultCatId,
             base_price: 999,
             mrp: 1599,
             gst_percent: 5,
-            is_active: true,
+            is_active: !is_damage,
           })
           .select('id, name, base_price')
           .single();
@@ -191,7 +193,8 @@ export async function POST(request: NextRequest) {
 
       const prodVars: any[] = existingVars || [];
       const lotMeta = parseLotMetadata(product.name);
-      const lotToken = normalizeSkuToken(lot_no || lotMeta.lotCode, 'LOT');
+      const rawLotToken = normalizeSkuToken(lot_no || lotMeta.lotCode, 'LOT');
+      const lotToken = is_damage && !rawLotToken.endsWith('DAMAGE') ? `${rawLotToken}DAMAGE` : rawLotToken;
 
       let totalPiecesAdded = 0;
       let variantsUpdated = 0;
@@ -321,8 +324,29 @@ export async function POST(request: NextRequest) {
         if (!jwErr) karigarAssigned = true;
       }
 
+      // Log QC Rejection if marked as Damage Lot
+      let qcLogged = false;
+      if (is_damage && totalPiecesAdded > 0) {
+        const { data: seqQc } = await supabase.rpc('next_erp_doc_no', { doc_type: 'QC' });
+        const qcNo = seqQc ? String(seqQc) : `TLD-QC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const { error: qcErr } = await supabase.from('erp_qc_inspections').insert({
+          qc_no: qcNo,
+          inspection_type: 'stage',
+          stage_name: 'packing',
+          inspected_qty: totalPiecesAdded,
+          pass_qty: 0,
+          rework_qty: 0,
+          reject_qty: totalPiecesAdded,
+          defect_reason: `${department} Challan #${challan_no || '-'} — Lot ${lot_no || ''} Damage`,
+          status: 'failed',
+          notes: `Imported as Damage Lot via Press & Pack Challan (${totalPiecesAdded} pcs)`,
+        });
+        if (!qcErr) qcLogged = true;
+      }
+
       revalidatePath('/admin/erp/stock-ledger');
       revalidatePath('/admin/erp/job-work');
+      revalidatePath('/admin/erp/qc');
       revalidatePath('/admin/products');
       revalidatePath('/shop');
 
@@ -338,6 +362,7 @@ export async function POST(request: NextRequest) {
           skipped_cells: skippedCells,
           production_updated: productionUpdated,
           karigar_assigned: karigarAssigned,
+          qc_logged: qcLogged,
         },
       });
     }

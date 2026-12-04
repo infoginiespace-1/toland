@@ -47,6 +47,7 @@ export function PressPackChallanModal({
   const [duplicateSynced, setDuplicateSynced] = useState(false);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [autoCreateVariants, setAutoCreateVariants] = useState(true);
+  const [isDamageLot, setIsDamageLot] = useState(false);
   const [printedGrandTotal, setPrintedGrandTotal] = useState(0);
   const [karigars, setKarigars] = useState<
     Array<{ id: string; name: string; department: string; rate_per_piece: number }>
@@ -83,6 +84,7 @@ export function PressPackChallanModal({
       setCandidateProducts(ex.candidate_products || []);
       setDuplicateSynced(Boolean(ex.duplicate_synced));
       setAllowDuplicate(false);
+      setIsDamageLot(false);
       setPrintedGrandTotal(Number(ex.printed_grand_total || 0));
       setKarigars(Array.isArray(ex.karigars) ? ex.karigars : []);
       setKarigarId('');
@@ -138,6 +140,7 @@ export function PressPackChallanModal({
           product_id: productId,
           auto_create_variants: autoCreateVariants,
           allow_duplicate: allowDuplicate,
+          is_damage: isDamageLot,
           karigar_id: karigarId || null,
           rate_per_piece: Number(ratePerPiece || 0),
           process_stage: processStage,
@@ -296,7 +299,7 @@ export function PressPackChallanModal({
                     <option value="">-- Select Lot --</option>
                     {lotNo && (
                       <option value="__CREATE_NEW__">
-                        + Create New: TOLAND Denim — Lot {lotNo}
+                        + Create New: TOLAND Denim — Lot {lotNo}{isDamageLot ? ' / DAMAGE' : ''}
                       </option>
                     )}
                     {candidateProducts.map((p) => (
@@ -435,14 +438,24 @@ export function PressPackChallanModal({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[#CFE0D5] bg-[#FAFCFB] text-xs">
-                <label className="inline-flex items-center gap-2 font-semibold text-text cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoCreateVariants}
-                    onChange={(e) => setAutoCreateVariants(e.target.checked)}
-                  />
-                  <span>Auto-create missing color/size variants (e.g. Sky) under matched Lot</span>
-                </label>
+                <div className="flex flex-col gap-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-text cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoCreateVariants}
+                      onChange={(e) => setAutoCreateVariants(e.target.checked)}
+                    />
+                    <span>Auto-create missing color/size variants under matched Lot</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 font-bold text-amber-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isDamageLot}
+                      onChange={(e) => setIsDamageLot(e.target.checked)}
+                    />
+                    <span>Mark as Damage / Reject Lot (Hides from Storefront &amp; Logs Quality Check)</span>
+                  </label>
+                </div>
                 <div className="font-black text-sm">
                   Total Inward:{' '}
                   <span
