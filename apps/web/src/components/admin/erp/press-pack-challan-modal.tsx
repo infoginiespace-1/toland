@@ -73,7 +73,7 @@ export function PressPackChallanModal({
       setDepartment(ex.department || 'Press & Pack');
       setChallanDate(ex.challan_date || new Date().toISOString().split('T')[0]);
       setLotNo(ex.lot_no || '');
-      setProductId(ex.matched_product_id || '');
+      setProductId(ex.matched_product_id || (ex.lot_no ? '__CREATE_NEW__' : ''));
       setCandidateProducts(ex.candidate_products || []);
       setDuplicateSynced(Boolean(ex.duplicate_synced));
       setAllowDuplicate(false);
@@ -281,6 +281,11 @@ export function PressPackChallanModal({
                     className="mt-1 w-full px-2 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
                   >
                     <option value="">-- Select Lot --</option>
+                    {lotNo && (
+                      <option value="__CREATE_NEW__">
+                        + Create New: TOLAND Denim — Lot {lotNo}
+                      </option>
+                    )}
                     {candidateProducts.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}

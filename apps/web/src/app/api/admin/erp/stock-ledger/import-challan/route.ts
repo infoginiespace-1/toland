@@ -103,15 +103,53 @@ export async function POST(request: NextRequest) {
         rows = [],
       } = body;
 
-      if (!product_id || !Array.isArray(rows) || rows.length === 0) {
+      if ((!product_id && !lot_no) || !Array.isArray(rows) || rows.length === 0) {
         return NextResponse.json(
-          { error: 'Matched Lot Product and at least one color row are required' },
+          { error: 'Matched Lot Product (or Lot No) and at least one color row are required' },
           { status: 400 }
         );
       }
 
+      let resolvedProductId = String(product_id || '').trim();
+      let product: any = null;
+
+      if (!resolvedProductId || resolvedProductId === '__CREATE_NEW__') {
+        const cleanLot = String(lot_no || '').trim();
+        if (!cleanLot) {
+          return NextResponse.json({ error: 'Lot No. is required to create a new product' }, { status: 400 });
+        }
+        const meta = parseLotMetadata(cleanLot);
+        const { data: cats } = await supabase.from('categories').select('id').limit(1);
+        const defaultCatId = cats?.[0]?.id || null;
+        const slugBase = norm(meta.defaultSlug || `toland-denim-lot-${cleanLot}`) || `lot-${norm(cleanLot)}`;
+        const uniqueSlug = `${slugBase}-${Date.now().toString(36).slice(-4)}`;
+
+        const { data: newProd, error: createProdErr } = await supabase
+          .from('products')
+          .insert({
+            name: meta.defaultProductName || `TOLAND Denim — Lot ${cleanLot}`,
+            slug: uniqueSlug,
+            category_id: defaultCatId,
+            base_price: 999,
+            mrp: 1599,
+            gst_percent: 5,
+            is_active: true,
+          })
+          .select('id, name, base_price')
+          .single();
+
+        if (createProdErr || !newProd) {
+          return NextResponse.json(
+            { error: createProdErr?.message || 'Failed to auto-create Lot product' },
+            { status: 500 }
+          );
+        }
+        product = newProd;
+        resolvedProductId = newProd.id;
+      }
+
       const refUuid = challan_no
-        ? deterministicChallanUuid(String(challan_no), String(lot_no || product_id))
+        ? deterministicChallanUuid(String(challan_no), String(lot_no || resolvedProductId))
         : crypto.randomUUID();
 
       if (challan_no && !allow_duplicate) {
@@ -131,19 +169,22 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const { data: product, error: prodErr } = await supabase
-        .from('products')
-        .select('id, name, base_price')
-        .eq('id', product_id)
-        .single();
-      if (prodErr || !product) {
-        return NextResponse.json({ error: 'Selected Lot product not found' }, { status: 404 });
+      if (!product) {
+        const { data: fetchedProd, error: prodErr } = await supabase
+          .from('products')
+          .select('id, name, base_price')
+          .eq('id', resolvedProductId)
+          .single();
+        if (prodErr || !fetchedProd) {
+          return NextResponse.json({ error: 'Selected Lot product not found' }, { status: 404 });
+        }
+        product = fetchedProd;
       }
 
       const { data: existingVars } = await supabase
         .from('product_variants')
         .select('id, product_id, sku, size, color, price, stock_qty')
-        .eq('product_id', product_id);
+        .eq('product_id', resolvedProductId);
 
       const prodVars: any[] = existingVars || [];
       const lotMeta = parseLotMetadata(product.name);
@@ -177,7 +218,7 @@ export async function POST(request: NextRequest) {
             const { data: createdVar, error: varErr } = await supabase
               .from('product_variants')
               .insert({
-                product_id,
+                product_id: resolvedProductId,
                 sku,
                 size: sizeLabel,
                 color: colorLabel || null,
@@ -230,7 +271,7 @@ export async function POST(request: NextRequest) {
         const { data: prodOrders } = await supabase
           .from('production_orders')
           .select('id')
-          .eq('product_id', product_id)
+          .eq('product_id', resolvedProductId)
           .neq('status', 'completed')
           .limit(5);
 
