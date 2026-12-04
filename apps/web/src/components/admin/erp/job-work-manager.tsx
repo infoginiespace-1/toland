@@ -12,8 +12,10 @@ import {
   Printer,
   CheckCircle2,
   Trash2,
+  Sparkles,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { WorkSlipImporterModal } from './work-slip-importer-modal';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, JOBWORK_STATUS_PRIORITY } from '@/lib/admin-sort';
 
@@ -62,6 +64,7 @@ export function JobWorkManager({
 
   // Create Challan Modal
   const [challanModal, setChallanModal] = useState(false);
+  const [workSlipOpen, setWorkSlipOpen] = useState(false);
   const [karigarId, setKarigarId] = useState(karigars[0]?.id || '');
   const [productionOrderId, setProductionOrderId] = useState(productionOrders[0]?.id || '');
   const [processStage, setProcessStage] = useState(karigars[0]?.department || 'stitching');
@@ -251,6 +254,14 @@ export function JobWorkManager({
               { label: 'Wage Paid', value: `₹${totalWagePaid.toLocaleString('en-IN')}` },
             ]}
           />
+          <button
+            type="button"
+            onClick={() => setWorkSlipOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-black uppercase tracking-wider hover:bg-primary/15"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Import Work Slip</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -829,6 +840,12 @@ export function JobWorkManager({
           </div>
         </div>
       )}
+
+      <WorkSlipImporterModal
+        isOpen={workSlipOpen}
+        onClose={() => setWorkSlipOpen(false)}
+        onImported={() => router.refresh()}
+      />
     </div>
   );
 }
