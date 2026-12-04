@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { callGeminiVisionJson } from '@/lib/gemini-vision';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -295,55 +296,14 @@ Schema:
   }
 }`;
 
-    const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-    let parsed: any = null;
-    let lastErr = '';
-
-    for (const model of models) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64Data } },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 4096,
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
-
-      if (!res.ok) {
-        lastErr = await res.text();
-        continue;
-      }
-
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (rawText) {
-        try {
-          parsed = parseJsonSafe(rawText);
-          break;
-        } catch (e: any) {
-          lastErr = e?.message || 'JSON parse failed';
-        }
-      }
-    }
-
-    if (!parsed) {
-      return NextResponse.json(
-        { error: `AI extraction failed: ${lastErr || 'No response from Gemini'}` },
-        { status: 500 }
-      );
-    }
+    const { rawText } = await callGeminiVisionJson({
+      apiKey,
+      prompt,
+      mimeType,
+      base64Data,
+      maxOutputTokens: 4096,
+    });
+    const parsed = parseJsonSafe(rawText);
 
     const reportDate = normalizeDateIso(parsed.report_date);
     const { data: existingVisits } = await supabase
