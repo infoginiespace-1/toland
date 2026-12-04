@@ -48,6 +48,12 @@ export function PressPackChallanModal({
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [autoCreateVariants, setAutoCreateVariants] = useState(true);
   const [printedGrandTotal, setPrintedGrandTotal] = useState(0);
+  const [karigars, setKarigars] = useState<
+    Array<{ id: string; name: string; department: string; rate_per_piece: number }>
+  >([]);
+  const [karigarId, setKarigarId] = useState('');
+  const [processStage, setProcessStage] = useState('packing');
+  const [ratePerPiece, setRatePerPiece] = useState('0');
   const [rows, setRows] = useState<ChallanRow[]>([]);
 
   if (!isOpen) return null;
@@ -78,6 +84,10 @@ export function PressPackChallanModal({
       setDuplicateSynced(Boolean(ex.duplicate_synced));
       setAllowDuplicate(false);
       setPrintedGrandTotal(Number(ex.printed_grand_total || 0));
+      setKarigars(Array.isArray(ex.karigars) ? ex.karigars : []);
+      setKarigarId('');
+      setProcessStage('packing');
+      setRatePerPiece('0');
       setRows(Array.isArray(ex.rows) ? ex.rows : []);
       showAppToast(`Extracted ${ex.computed_grand_total || 0} pcs from Challan`, 'success');
     } catch (err: any) {
@@ -128,6 +138,9 @@ export function PressPackChallanModal({
           product_id: productId,
           auto_create_variants: autoCreateVariants,
           allow_duplicate: allowDuplicate,
+          karigar_id: karigarId || null,
+          rate_per_piece: Number(ratePerPiece || 0),
+          process_stage: processStage,
           rows,
         }),
       });
@@ -362,6 +375,63 @@ export function PressPackChallanModal({
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Karigar Work Auto-Assign */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl border border-[#CFE0D5] bg-[#FAFCFB] text-xs">
+                <div>
+                  <label className="block text-[10px] font-bold text-muted uppercase">
+                    Assign Work to Karigar (Optional)
+                  </label>
+                  <select
+                    value={karigarId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setKarigarId(id);
+                      const k = karigars.find((x) => x.id === id);
+                      if (k) {
+                        setRatePerPiece(String(k.rate_per_piece || 0));
+                      }
+                    }}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] bg-white"
+                  >
+                    <option value="">-- Do Not Assign --</option>
+                    {karigars.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.department})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-muted uppercase">
+                    Work Stage
+                  </label>
+                  <select
+                    value={processStage}
+                    onChange={(e) => setProcessStage(e.target.value)}
+                    disabled={!karigarId}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] bg-white disabled:opacity-50"
+                  >
+                    <option value="packing">Press &amp; Pack</option>
+                    <option value="washing">Washing</option>
+                    <option value="finishing">Finishing</option>
+                    <option value="stitching">Stitching</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-muted uppercase">
+                    Rate / Piece (₹) — Optional
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={ratePerPiece}
+                    onChange={(e) => setRatePerPiece(e.target.value)}
+                    disabled={!karigarId}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] disabled:opacity-50"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[#CFE0D5] bg-[#FAFCFB] text-xs">

@@ -100,6 +100,9 @@ export async function POST(request: NextRequest) {
         product_id,
         auto_create_variants = true,
         allow_duplicate = false,
+        karigar_id = '',
+        rate_per_piece = 0,
+        process_stage = 'packing',
         rows = [],
       } = body;
 
@@ -291,7 +294,35 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      // Assign to Karigar Work (erp_job_work_challans) if requested
+      let karigarAssigned = false;
+      if (karigar_id && totalPiecesAdded > 0) {
+        const rateNum = Math.max(0, Number(rate_per_piece || 0));
+        const totalWage = Math.round(totalPiecesAdded * rateNum * 100) / 100;
+        const jwNo = challan_no
+          ? `TLD-JW-${String(challan_no).trim()}-LOT${lotToken}`
+          : `TLD-JW-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        const { error: jwErr } = await supabase.from('erp_job_work_challans').insert({
+          challan_no: jwNo,
+          karigar_id,
+          production_order_id: null,
+          process_stage: String(process_stage || 'packing'),
+          qty_issued: totalPiecesAdded,
+          qty_returned: totalPiecesAdded,
+          qty_rejected: 0,
+          rate_per_piece: rateNum,
+          total_wage: totalWage,
+          paid_amount: 0,
+          payment_status: 'unpaid',
+          status: 'completed',
+          notes: `${department} Challan #${challan_no || '-'} — Lot ${lot_no || ''} (${totalPiecesAdded} pcs, ${challan_date || ''})`,
+        });
+        if (!jwErr) karigarAssigned = true;
+      }
+
       revalidatePath('/admin/erp/stock-ledger');
+      revalidatePath('/admin/erp/job-work');
       revalidatePath('/admin/products');
       revalidatePath('/shop');
 
@@ -306,6 +337,7 @@ export async function POST(request: NextRequest) {
           ledger_entries: ledgerEntries.length,
           skipped_cells: skippedCells,
           production_updated: productionUpdated,
+          karigar_assigned: karigarAssigned,
         },
       });
     }
@@ -418,9 +450,13 @@ Return JSON with this exact schema:
     const lotDigits = lotNoRaw.replace(/\D/g, '');
     const challanNo = String(parsed.challan_no || '').trim();
 
-    const [{ data: products }, { data: variants }] = await Promise.all([
+    const [{ data: products }, { data: variants }, { data: karigars }] = await Promise.all([
       supabase.from('products').select('id, name, base_price'),
       supabase.from('product_variants').select('id, product_id, sku, size, color, stock_qty'),
+      supabase
+        .from('erp_karigars')
+        .select('id, name, department, rate_per_piece')
+        .order('name', { ascending: true }),
     ]);
 
     const prodList: any[] = products || [];
@@ -508,6 +544,12 @@ Return JSON with this exact schema:
         matched_product_id: matchedProduct?.id || '',
         matched_product_name: matchedProduct?.name || '',
         candidate_products: prodList.map((p) => ({ id: p.id, name: p.name })),
+        karigars: (karigars || []).map((k: any) => ({
+          id: k.id,
+          name: k.name,
+          department: k.department || 'packing',
+          rate_per_piece: Number(k.rate_per_piece || 0),
+        })),
         duplicate_synced: duplicateSynced,
         printed_grand_total: printedGrandTotal,
         computed_grand_total: computedGrandTotal,
