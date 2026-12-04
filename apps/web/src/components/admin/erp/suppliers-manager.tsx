@@ -16,8 +16,10 @@ import {
   AlertTriangle,
   Loader2,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { SupplierImportModal } from './supplier-import-modal';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByLatest } from '@/lib/admin-sort';
 
@@ -39,6 +41,7 @@ interface SuppliersManagerProps {
 export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -176,6 +179,14 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
             rows={filtered}
             summaryPairs={[{ label: 'Total Vendors', value: filtered.length }]}
           />
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-black uppercase tracking-wider hover:bg-primary/15 shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Import Supplier</span>
+          </button>
           <button
             type="button"
             onClick={openCreateModal}
@@ -426,6 +437,12 @@ export function SuppliersManager({ suppliers }: SuppliersManagerProps) {
           </div>
         </div>
       )}
+
+      <SupplierImportModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImported={() => router.refresh()}
+      />
     </div>
   );
 }
