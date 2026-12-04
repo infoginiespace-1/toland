@@ -111,120 +111,70 @@ export function ErpWorkflowStepper({
   );
 
   return (
-    <div className="bg-white rounded-2xl border border-[#CFE0D5] px-4 py-3 shadow-sm space-y-2.5">
-      {/* Row 1: Stage Selector + Prev / Next Module Stepper */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <Link
-            href="/admin/erp"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 transition"
-            title="Back to ERP Command Overview"
-          >
-            <LayoutDashboard className="w-3 h-3" />
-            <span>ERP Map</span>
-          </Link>
+    <div className="bg-white rounded-xl border border-[#CFE0D5] px-3.5 py-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      {/* Compact Breadcrumb + Active Stage Steps */}
+      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 min-w-0">
+        <Link
+          href="/admin/erp"
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0 transition"
+          title="ERP Overview"
+        >
+          <LayoutDashboard className="w-3 h-3" />
+          <span>ERP</span>
+        </Link>
 
-          <ArrowRight className="w-3 h-3 text-slate-300 shrink-0" />
+        <span className="text-slate-300 text-xs shrink-0">/</span>
 
-          {stages.map((st) => {
-            const isCurrentStage = st.stageNumber === activeStep.stageNumber;
-            const isPriorStage = st.stageNumber < activeStep.stageNumber;
-            return (
-              <Link
-                key={st.stageTitle}
-                href={st.entryHref}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition border ${
-                  isCurrentStage
-                    ? 'bg-[#14532D] text-white border-[#14532D] shadow-sm'
-                    : isPriorStage
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-[#F0F7F2]/60 text-slate-600 border-[#CFE0D5] hover:bg-[#E3EFE7]'
-                }`}
-              >
-                {isPriorStage && (
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                )}
-                <span className="font-mono text-[10px]">{st.stageNumber}.</span>
-                <span>{st.shortName}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Sequential Prev / Next Step Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-mono font-bold text-slate-500 px-2 py-1 rounded bg-slate-100">
-            Step {activeIdx + 1}/{visibleSteps.length}
-          </span>
-
-          {prevStep && (
-            <Link
-              href={prevStep.href}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] hover:bg-[#E3EFE7] text-[#14532D] text-[11px] font-bold transition whitespace-nowrap"
-              title={`Previous Step (${prevStep.stepCode}: ${prevStep.label})`}
-            >
-              <ArrowLeft className="w-3 h-3" />
-              <span className="hidden sm:inline">Prev:</span>
-              <span>{prevStep.label}</span>
-            </Link>
-          )}
-
-          {nextStep && (
-            <Link
-              href={nextStep.href}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#14532D] hover:bg-[#14532D]/90 text-white text-[11px] font-bold transition whitespace-nowrap shadow-sm"
-              title={`Next Step (${nextStep.stepCode}: ${nextStep.label})`}
-            >
-              <span className="hidden sm:inline">Next:</span>
-              <span>{nextStep.label}</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Row 2: All Sequential Steps Inside the Active Stage */}
-      {activeStage && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 pr-1 shrink-0">
-            {activeStage.stageTitle}:
-          </span>
-          {activeStage.steps.map((step, sIdx) => {
-            const isCurrent = step.key === activeStep.key;
-            const isPrior = step.stepNumberInStage < activeStep.stepNumberInStage;
-            return (
-              <React.Fragment key={step.key}>
+        {activeStage && (
+          <>
+            <span className="text-[11px] font-bold text-[#14532D] bg-[#F0F7F2] border border-[#CFE0D5] px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
+              {activeStage.stageNumber}. {activeStage.shortName}
+            </span>
+            <span className="text-slate-300 text-xs shrink-0">/</span>
+            {activeStage.steps.map((step) => {
+              const isCurrent = step.key === activeStep.key;
+              return (
                 <Link
+                  key={step.key}
                   href={step.href}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${
+                  className={`px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap transition shrink-0 ${
                     isCurrent
-                      ? 'bg-[#E3EFE7] text-[#14532D] border border-[#14532D]/40 font-extrabold'
-                      : isPrior
-                      ? 'text-emerald-700 hover:bg-emerald-50'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-[#14532D] text-white font-bold shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 font-medium'
                   }`}
                 >
-                  <span
-                    className={`font-mono text-[10px] px-1 rounded ${
-                      isCurrent
-                        ? 'bg-[#14532D] text-white'
-                        : isPrior
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {step.stepCode}
-                  </span>
-                  <span>{step.label}</span>
+                  {step.label}
                 </Link>
-                {sIdx < activeStage.steps.length - 1 && (
-                  <span className="text-slate-300 text-[10px] shrink-0">&rsaquo;</span>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      {/* Compact Prev / Next Step Buttons */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {prevStep && (
+          <Link
+            href={prevStep.href}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CFE0D5] bg-white hover:bg-[#F0F7F2] text-[#14532D] text-[11px] font-bold transition whitespace-nowrap"
+            title={`Previous: ${prevStep.label}`}
+          >
+            <ArrowLeft className="w-3 h-3" />
+            <span className="hidden sm:inline">{prevStep.label}</span>
+          </Link>
+        )}
+
+        {nextStep && (
+          <Link
+            href={nextStep.href}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#14532D] hover:bg-[#14532D]/90 text-white text-[11px] font-bold transition whitespace-nowrap shadow-sm"
+            title={`Next: ${nextStep.label}`}
+          >
+            <span className="hidden sm:inline">{nextStep.label}</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

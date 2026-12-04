@@ -129,32 +129,32 @@ export const ERP_SEQUENTIAL_STEPS: ErpSequentialStep[] = getSequentialErpSteps()
 export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
   {
     id: 'command',
-    label: 'Command & Analytics',
-    description: 'Executive overview & omnichannel sales intelligence',
+    label: 'Overview',
+    description: 'Executive overview & sales reports',
     items: COMMAND_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'storefront',
-    label: 'D2C Storefront & Orders',
-    description: 'Catalog SKUs, categories, banners, promos, reviews, orders & returns',
+    label: 'Storefront',
+    description: 'Products, categories, banners, coupons, orders & returns',
     items: STOREFRONT_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'erp',
-    label: 'ERP & Manufacturing',
-    description: 'Step-by-step factory flow: 1. Procurement → 2. R&D → 3. Production & QC → 4. B2B & Dispatch → 5. Finance & GST',
+    label: 'Factory & ERP',
+    description: '1. Materials → 2. Design → 3. Production → 4. B2B → 5. Accounts & Staff',
     items: ERP_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'crm',
-    label: 'CRM & B2B Pipeline',
-    description: 'CRM overview, wholesale leads, follow-ups, buyers & activity feed',
+    label: 'Sales & CRM',
+    description: 'Leads, field sales, follow-ups & customers',
     items: CRM_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'whatsapp',
-    label: 'WhatsApp & Engagement',
-    description: 'Two-way WhatsApp inbox, message templates, broadcasts, bot & settings',
+    label: 'WhatsApp',
+    description: 'Inbox, templates, campaigns & auto-reply',
     items: WHATSAPP_PERMISSION_ITEMS as PermissionTabMeta[],
   },
 ];

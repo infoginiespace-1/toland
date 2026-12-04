@@ -112,7 +112,7 @@ export function FabricRollsManager({
   // Top Metrics
   const metrics = useMemo(() => {
     const totalRolls = rolls.length;
-    const inStockRolls = rolls.filter((r) => r.status === 'in_stock');
+    const inStockRolls = rolls.filter((r) => r.status === 'in_stock' || (r.status as string) === 'available');
     const onCutting = rolls.filter((r) => r.status === 'on_cutting_table');
     const availableMeters = inStockRolls.reduce((sum, r) => sum + (Number(r.current_meters) || 0), 0);
 
@@ -161,7 +161,7 @@ export function FabricRollsManager({
       const item = map.get(key)!;
       item.rolls.push(r);
       item.totalMeters += Number(r.initial_meters) || 0;
-      if (r.status === 'in_stock' || r.status === 'on_cutting_table') {
+      if (r.status === 'in_stock' || (r.status as string) === 'available' || r.status === 'on_cutting_table') {
         item.availableMeters += Number(r.current_meters) || 0;
       }
     });

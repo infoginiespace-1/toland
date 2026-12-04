@@ -54,6 +54,7 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [partyImportOpen, setPartyImportOpen] = useState(false);
   const [dayBookImportOpen, setDayBookImportOpen] = useState(false);
+  const [importMenuOpen, setImportMenuOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [form, setForm] = useState({
@@ -222,21 +223,40 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
             ]}
           />
 
-          <button
-            onClick={() => setDayBookImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#14532D] bg-white text-[#14532D] text-xs font-bold hover:bg-[#F0F7F2] transition shadow-sm"
-          >
-            <BookOpen className="w-4 h-4" />
-            Import Day Book PDF
-          </button>
-
-          <button
-            onClick={() => setPartyImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#14532D] bg-white text-[#14532D] text-xs font-bold hover:bg-[#F0F7F2] transition shadow-sm"
-          >
-            <BookOpen className="w-4 h-4" />
-            Import Parties PDF
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setImportMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#CFE0D5] bg-white text-[#14532D] text-xs font-bold hover:bg-[#F0F7F2] transition shadow-sm"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Import PDF ▾</span>
+            </button>
+            {importMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white border border-[#CFE0D5] shadow-lg py-1 z-30">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportMenuOpen(false);
+                    setDayBookImportOpen(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-gray-800 hover:bg-[#F0F7F2]"
+                >
+                  Import Day Book PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportMenuOpen(false);
+                    setPartyImportOpen(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-gray-800 hover:bg-[#F0F7F2]"
+                >
+                  Import Parties PDF
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             onClick={() => setModalOpen(true)}
