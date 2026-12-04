@@ -12,8 +12,10 @@ import {
   X,
   Loader2,
   Trash2,
+  Sparkles,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { OrderSlipImporterModal } from './order-slip-importer-modal';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, WHOLESALE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
@@ -88,6 +90,7 @@ export function WholesaleManager({
   const [statusFilter, setStatusFilter] = useState('all');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [buyerName, setBuyerName] = useState('');
   const [buyerCompany, setBuyerCompany] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -314,6 +317,14 @@ export function WholesaleManager({
               { label: 'Collected', value: `₹${totalCollected.toLocaleString('en-IN')}` },
             ]}
           />
+          <button
+            type="button"
+            onClick={() => setSlipModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-black uppercase tracking-wider hover:bg-primary/15"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Import Order Slip</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -789,6 +800,14 @@ export function WholesaleManager({
           </div>
         </div>
       )}
+
+      <OrderSlipImporterModal
+        open={slipModalOpen}
+        onClose={() => setSlipModalOpen(false)}
+        products={products}
+        variants={variants}
+        onSynced={() => router.refresh()}
+      />
     </div>
   );
 }
