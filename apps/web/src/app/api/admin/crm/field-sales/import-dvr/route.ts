@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
         existingShopSet.add(shopName.toLowerCase());
 
         const digits = String(v.mobile || '').replace(/\D/g, '').slice(-10);
-        const cleanPhone = digits.length === 10 ? `+91${digits}` : null;
+        const cleanPhone = digits.length === 10 ? `+91${digits}` : 'N/A';
         const outcome = String(v.outcome || mapOutcome(v.status_label));
         const notes = [v.status_label ? `[${v.status_label}]` : null, v.notes].filter(Boolean).join(' ');
 
@@ -152,10 +152,9 @@ export async function POST(request: NextRequest) {
               .insert({
                 name: shopName,
                 phone: `+91${digits}`,
-                city: cleanCity,
                 source: 'field_visit_report',
                 stage: 'contacted',
-                notes: `[DVR ${dateIso} · ${assignedRepName}] ${notes}`.slice(0, 400),
+                value: 0,
               })
               .select('id')
               .single();
@@ -272,9 +271,10 @@ export async function POST(request: NextRequest) {
       file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
 
     const prompt = `Extract all details from this Field Sales Daily Visit Report (DVR) image or PDF into ONLY valid JSON (no markdown fences).
+IMPORTANT: Dates on Indian reports are DD/MM/YYYY (e.g. 04/12/2026 means 4 December 2026 -> output "2026-12-04", NOT 2026-04-12).
 Schema:
 {
-  "report_date": "YYYY-MM-DD",
+  "report_date": "YYYY-MM-DD (from DD/MM/YYYY)",
   "beat_city": "string",
   "rep_name": "string",
   "visits": [
