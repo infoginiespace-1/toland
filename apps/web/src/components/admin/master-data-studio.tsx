@@ -42,6 +42,7 @@ export function MasterDataStudio() {
   const [tablesToClear, setTablesToClear] = useState<Set<string>>(new Set());
   const [confirmWord, setConfirmWord] = useState('');
   const [clearing, setClearing] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
   const activeMeta: MasterDataTableMeta = useMemo(
     () =>
@@ -194,6 +195,29 @@ export function MasterDataStudio() {
     }
   };
 
+  const handleSeedDemoPipeline = async () => {
+    const ok = await askAppConfirm({
+      title: 'Seed Full End-to-End Demo Pipeline?',
+      message:
+        'This will create connected demo records from Suppliers & Production Batches all the way to Storefront Products, D2C Orders, B2B Invoices, HR, Accounts & CRM for Owner walkthrough.',
+      confirmLabel: 'Seed Full Pipeline',
+    });
+    if (!ok) return;
+
+    setSeeding(true);
+    try {
+      const res = await fetch('/api/admin/master-data/seed-demo', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to seed demo data');
+      showAppToast(data.message || 'Full demo pipeline seeded!', 'success');
+      await Promise.all([loadSummary(), loadTableRows(selectedTable)]);
+    } catch (err: any) {
+      showAppToast(err?.message || 'Seed failed', 'error');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   const openDemoCleanupModal = () => {
     const seededWithRows = MASTER_DATA_TABLES.filter(
       (t) => t.isSeededDemoCandidate && Number(counts[t.table] || 0) > 0
@@ -271,6 +295,16 @@ export function MasterDataStudio() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingCounts || loadingRows ? 'animate-spin' : ''}`} />
             Refresh Counts
+          </button>
+
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={handleSeedDemoPipeline}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black transition disabled:opacity-50"
+          >
+            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {seeding ? 'Seeding Pipeline...' : 'Seed Full Demo Pipeline'}
           </button>
 
           <button
