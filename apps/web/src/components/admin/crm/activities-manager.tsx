@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { sortByLatest } from '@/lib/admin-sort';
+import { ProofDocBadge } from '@/components/admin/proof-doc-widgets';
 
 interface ActivityItem {
   id: string;
@@ -284,6 +285,11 @@ export function ActivitiesManager({
                             {act.entity_type.replace(/_/g, ' ')}
                           </span>
                         )}
+                        <ProofDocBadge
+                          path={act.metadata?.proof_path}
+                          name={act.metadata?.proof_name}
+                          contentType={act.metadata?.proof_type}
+                        />
                         {contactName && (
                           <span className="text-xs font-bold text-gray-900 flex items-center gap-1">
                             {isLead ? <Building className="w-3.5 h-3.5 text-gray-500" /> : <User className="w-3.5 h-3.5 text-gray-500" />}

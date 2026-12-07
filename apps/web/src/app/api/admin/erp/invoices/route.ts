@@ -248,6 +248,13 @@ export async function POST(request: NextRequest) {
         entityId: inv.id,
         action: 'invoice_created',
         description: `Generated B2B Tax Invoice ${invoiceNo} for ${party_name} (₹${split.grandTotal}, ${totalQty} pcs)`,
+        metadata: body.proof_doc?.path
+          ? {
+              proof_path: body.proof_doc.path,
+              proof_name: body.proof_doc.fileName,
+              proof_type: body.proof_doc.contentType,
+            }
+          : undefined,
       });
 
       return NextResponse.json({ success: true, invoice: inv });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { ProofUploadField, ProofDocRef } from '@/components/admin/proof-doc-widgets';
 import {
   Truck,
   Plus,
@@ -73,16 +74,28 @@ interface InvoiceSummary {
   party_state: string;
 }
 
+interface WholesaleOrderRef {
+  id: string;
+  quote_no: string;
+  buyer_name: string;
+  buyer_company?: string | null;
+  buyer_phone?: string;
+  buyer_address?: string | null;
+  status: string;
+}
+
 interface TransportersManagerProps {
   initialTransporters: Transporter[];
   initialBilties: ShipmentBilty[];
   initialInvoices: InvoiceSummary[];
+  initialWholesaleOrders?: WholesaleOrderRef[];
 }
 
 export function TransportersManager({
   initialTransporters = [],
   initialBilties = [],
   initialInvoices = [],
+  initialWholesaleOrders = [],
 }: TransportersManagerProps) {
   const [activeTab, setActiveTab] = useState<'bilties' | 'transporters'>('bilties');
   const [transporters, setTransporters] = useState<Transporter[]>(initialTransporters);
@@ -111,6 +124,7 @@ export function TransportersManager({
     bilty_no: '',
     transporter_id: '',
     invoice_id: '',
+    wholesale_order_id: '',
     party_name: '',
     destination_city: '',
     booking_date: new Date().toISOString().split('T')[0],
@@ -136,6 +150,7 @@ export function TransportersManager({
   });
 
   const [loading, setLoading] = useState(false);
+  const [biltyProofDoc, setBiltyProofDoc] = useState<ProofDocRef | null>(null);
   const [isOcrScanning, setIsOcrScanning] = useState(false);
   const [ocrSuccessMsg, setOcrSuccessMsg] = useState('');
   const biltyFileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -325,6 +340,7 @@ export function TransportersManager({
           freight_amount: Number(biltyForm.freight_amount) || 0,
           bales_cartons_count: Number(biltyForm.bales_cartons_count) || 1,
           gross_weight_kg: Number(biltyForm.gross_weight_kg) || null,
+          proof_doc: biltyProofDoc,
         }),
       });
       const data = await res.json();
@@ -336,6 +352,7 @@ export function TransportersManager({
         bilty_no: '',
         transporter_id: '',
         invoice_id: '',
+        wholesale_order_id: '',
         party_name: '',
         destination_city: '',
         booking_date: new Date().toISOString().split('T')[0],
@@ -349,6 +366,7 @@ export function TransportersManager({
         notes: '',
         send_whatsapp: true,
       });
+      setBiltyProofDoc(null);
       showToast(`Bilty LR #${data.bilty.bilty_no} booked successfully!`);
     } catch (err: any) {
       showToast(err.message || 'Error booking bilty', 'error');
@@ -463,22 +481,39 @@ export function TransportersManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <ModuleExportBar
-            moduleTitle="Transporters & Bilty (LR) Register"
-            filePrefix="TOLAND-Bilty-LR"
-            columns={[
-              { header: 'Bilty / LR #', key: 'bilty_no' },
-              { header: 'Transporter', accessor: (b) => b.transporter?.name || '' },
-              { header: 'Party', key: 'party_name' },
-              { header: 'Destination', key: 'destination_city' },
-              { header: 'Date', key: 'booking_date' },
-              { header: 'Cartons', key: 'bales_cartons_count' },
-              { header: 'Freight (INR)', key: 'freight_amount' },
-              { header: 'Status', key: 'status' },
-            ]}
-            rows={filteredBilties}
-            summaryPairs={[{ label: 'Bilties', value: filteredBilties.length }]}
-          />
+          {activeTab === 'transporters' ? (
+            <ModuleExportBar
+              moduleTitle="Registered Road Transporters"
+              filePrefix="TOLAND-Transporters"
+              columns={[
+                { header: 'Transporter', key: 'name' },
+                { header: 'City', key: 'city' },
+                { header: 'Contact', key: 'contact_person' },
+                { header: 'Phone', key: 'phone' },
+                { header: 'GSTIN', key: 'gstin' },
+                { header: 'Booking Office', key: 'booking_office_address' },
+              ]}
+              rows={transporters}
+              summaryPairs={[{ label: 'Carriers', value: transporters.length }]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Transporters & Bilty (LR) Register"
+              filePrefix="TOLAND-Bilty-LR"
+              columns={[
+                { header: 'Bilty / LR #', key: 'bilty_no' },
+                { header: 'Transporter', accessor: (b) => b.transporter?.name || '' },
+                { header: 'Party', key: 'party_name' },
+                { header: 'Destination', key: 'destination_city' },
+                { header: 'Date', key: 'booking_date' },
+                { header: 'Cartons', key: 'bales_cartons_count' },
+                { header: 'Freight (INR)', key: 'freight_amount' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={filteredBilties}
+              summaryPairs={[{ label: 'Bilties', value: filteredBilties.length }]}
+            />
+          )}
           <input
             type="file"
             ref={biltyFileInputRef}
@@ -815,6 +850,46 @@ export function TransportersManager({
                 </select>
               </div>
 
+              {initialWholesaleOrders.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
+                    Link Delivery Challan / Wholesale Order (Optional)
+                  </label>
+                  <select
+                    value={biltyForm.wholesale_order_id}
+                    onChange={(e) => {
+                      const woId = e.target.value;
+                      const wo = initialWholesaleOrders.find((w) => w.id === woId);
+                      const dcNo = wo ? `DC-${wo.quote_no.replace(/^TLD-WQ-/i, '')}` : '';
+                      setBiltyForm((prev) => ({
+                        ...prev,
+                        wholesale_order_id: woId,
+                        party_name: wo ? (wo.buyer_company || wo.buyer_name) : prev.party_name,
+                        destination_city: wo?.buyer_address || prev.destination_city,
+                      }));
+                      if (dcNo) {
+                        setBiltyForm((prev) => ({
+                          ...prev,
+                          wholesale_order_id: woId,
+                          party_name: wo ? (wo.buyer_company || wo.buyer_name) : prev.party_name,
+                        }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
+                  >
+                    <option value="">-- Optional Delivery Challan --</option>
+                    {initialWholesaleOrders.map((wo) => {
+                      const dcNo = `DC-${wo.quote_no.replace(/^TLD-WQ-/i, '')}`;
+                      return (
+                        <option key={wo.id} value={wo.id}>
+                          {dcNo} ({wo.buyer_company || wo.buyer_name} · {wo.status})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
@@ -959,6 +1034,13 @@ export function TransportersManager({
                 </label>
               </div>
 
+              <ProofUploadField
+                module="bilty"
+                value={biltyProofDoc}
+                onChange={setBiltyProofDoc}
+                label="Bilty / LR Slip Proof (Image or PDF)"
+              />
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1070,6 +1152,13 @@ export function TransportersManager({
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs"
                 />
               </div>
+
+              <ProofUploadField
+                module="bilty"
+                value={biltyProofDoc}
+                onChange={setBiltyProofDoc}
+                label="Bilty / LR Slip Proof (Image or PDF)"
+              />
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

@@ -193,6 +193,13 @@ export async function POST(request: NextRequest) {
         entityId: bilty.id,
         action: 'bilty_created',
         description: `Created Bilty ${bilty_no} for ${party_name} (${destination_city}, ${bales_cartons_count} bales)`,
+        metadata: body.proof_doc?.path
+          ? {
+              proof_path: body.proof_doc.path,
+              proof_name: body.proof_doc.fileName,
+              proof_type: body.proof_doc.contentType,
+            }
+          : undefined,
       });
 
       return NextResponse.json({ success: true, bilty });

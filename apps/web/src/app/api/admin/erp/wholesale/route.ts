@@ -147,6 +147,13 @@ export async function POST(request: NextRequest) {
       entityId: order.id,
       action: 'wholesale_created',
       description: `Created wholesale order ${order.quote_no || order.order_no || order.id} for ${buyer_company || buyer_name} (₹${totalAmount})`,
+      metadata: body.proof_doc?.path
+        ? {
+            proof_path: body.proof_doc.path,
+            proof_name: body.proof_doc.fileName,
+            proof_type: body.proof_doc.contentType,
+          }
+        : undefined,
     });
 
     return NextResponse.json({ success: true, order });

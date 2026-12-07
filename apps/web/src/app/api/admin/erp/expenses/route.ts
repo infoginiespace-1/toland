@@ -260,6 +260,13 @@ export async function POST(request: NextRequest) {
       entityId: data.id,
       action: 'expense_recorded',
       description: `Recorded expense "${title.trim()}" (₹${totalAmt}) via ${payment_mode || 'cash'}`,
+      metadata: body.proof_doc?.path
+        ? {
+            proof_path: body.proof_doc.path,
+            proof_name: body.proof_doc.fileName,
+            proof_type: body.proof_doc.contentType,
+          }
+        : undefined,
     });
 
     return NextResponse.json({

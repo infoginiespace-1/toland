@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { sortByLatest } from '@/lib/admin-sort';
+import { ProofUploadField, ProofDocRef } from '@/components/admin/proof-doc-widgets';
 import {
   Receipt,
   Plus,
@@ -163,6 +164,7 @@ export default function ExpensesManager({
   // OCR Scanning State
   const [isOcrScanning, setIsOcrScanning] = useState(false);
   const [ocrSuccessMsg, setOcrSuccessMsg] = useState('');
+  const [proofDoc, setProofDoc] = useState<ProofDocRef | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleScanBill = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +180,23 @@ export default function ExpensesManager({
       reader.onload = async () => {
         try {
           const base64 = reader.result as string;
+          // Auto-save scanned bill image/PDF as reference proof
+          fetch('/api/admin/erp/proof-docs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              base64,
+              fileName: file.name || 'expense_bill.jpg',
+              contentType: file.type || 'image/jpeg',
+              module: 'expenses',
+            }),
+          })
+            .then((r) => r.json())
+            .then((p) => {
+              if (p?.success && p?.path) setProofDoc(p);
+            })
+            .catch(() => {});
+
           const res = await fetch('/api/admin/erp/ocr', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -279,6 +298,7 @@ export default function ExpensesManager({
           supplier_gstin: supplierGstin.trim() || null,
           is_itc_eligible: isItcEligible,
           tds_amount: Number(tdsAmount) || 0,
+          proof_doc: proofDoc,
         }),
       });
 
@@ -293,6 +313,7 @@ export default function ExpensesManager({
       setPayeeVendor('');
       setInvoiceBillNo('');
       setBatchReference('');
+      setProofDoc(null);
       setNotes('');
       setGstRate('0');
       setGstAmount('');
@@ -979,6 +1000,13 @@ export default function ExpensesManager({
                   className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
                 />
               </div>
+
+              <ProofUploadField
+                module="expenses"
+                value={proofDoc}
+                onChange={setProofDoc}
+                label="Bill / Voucher Proof Doc (Image or PDF)"
+              />
 
               <div className="pt-2 flex justify-end gap-3">
                 <button
