@@ -110,7 +110,7 @@ export async function POST() {
       });
       if (poRes.ok) summary.purchase_orders = 1;
 
-      const rollRes = await safeInsertMany(adminDb, 'erp_fabric_rolls', [
+      const demoRolls = [
         {
           roll_no: `DEMO-ROL-${tag}-1`,
           raw_material_id: denimMat.id,
@@ -139,7 +139,15 @@ export async function POST() {
           shrinkage_width_percent: 1.5,
           status: 'in_stock',
         },
-      ]);
+      ];
+      let rollRes = await safeInsertMany(adminDb, 'erp_fabric_rolls', demoRolls);
+      if (!rollRes.ok && String(rollRes.error || '').includes('erp_fabric_rolls_status_check')) {
+        rollRes = await safeInsertMany(
+          adminDb,
+          'erp_fabric_rolls',
+          demoRolls.map((r) => ({ ...r, status: 'available' }))
+        );
+      }
       summary.erp_fabric_rolls = rollRes.data.length;
     }
 

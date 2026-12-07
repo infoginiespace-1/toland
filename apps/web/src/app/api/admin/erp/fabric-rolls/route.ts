@@ -6,6 +6,26 @@ import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
+const LEGACY_STATUS_MAP: Record<string, string> = {
+  in_stock: 'available',
+  on_cutting_table: 'in_cutting',
+  rejected: 'damaged',
+};
+
+const NORMALIZE_STATUS_MAP: Record<string, string> = {
+  available: 'in_stock',
+  in_cutting: 'on_cutting_table',
+  damaged: 'rejected',
+};
+
+function normalizeRoll(row: any) {
+  if (!row) return row;
+  return {
+    ...row,
+    status: NORMALIZE_STATUS_MAP[row.status] || row.status,
+  };
+}
+
 export async function GET() {
   try {
     const auth = await verifyApiPermission(['erp_fabric_rolls', 'erp_raw_materials']);
@@ -38,7 +58,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      rolls: rolls || [],
+      rolls: (rolls || []).map(normalizeRoll),
       rawMaterials: rawMaterials || [],
     });
   } catch (err: any) {
@@ -86,27 +106,39 @@ export async function POST(request: NextRequest) {
         `ROL-${mill_name.slice(0, 3).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
       const meters = Number(initial_meters) || 0;
 
-      const { data, error } = await supabase
+      const singlePayload = {
+        roll_no: cleanRollNo,
+        raw_material_id: raw_material_id || null,
+        mill_name,
+        lot_no,
+        shade,
+        initial_meters: meters,
+        current_meters: meters,
+        shrinkage_length_percent: Number(shrinkage_length_percent) || 0,
+        shrinkage_width_percent: Number(shrinkage_width_percent) || 0,
+        gsm: Number(gsm) || 380,
+        width_inches: Number(width_inches) || 58,
+        status: 'in_stock',
+      };
+
+      let { data, error } = await supabase
         .from('erp_fabric_rolls')
-        .insert({
-          roll_no: cleanRollNo,
-          raw_material_id: raw_material_id || null,
-          mill_name,
-          lot_no,
-          shade,
-          initial_meters: meters,
-          current_meters: meters,
-          shrinkage_length_percent: Number(shrinkage_length_percent) || 0,
-          shrinkage_width_percent: Number(shrinkage_width_percent) || 0,
-          gsm: Number(gsm) || 380,
-          width_inches: Number(width_inches) || 58,
-          status: 'in_stock',
-        })
+        .insert(singlePayload)
         .select(`*, raw_material:raw_materials(id, name, type)`)
         .single();
 
+      if (error && String(error.message || '').includes('erp_fabric_rolls_status_check')) {
+        const retry = await supabase
+          .from('erp_fabric_rolls')
+          .insert({ ...singlePayload, status: 'available' })
+          .select(`*, raw_material:raw_materials(id, name, type)`)
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
       if (error) throw error;
-      return NextResponse.json({ success: true, roll: data });
+      return NextResponse.json({ success: true, roll: normalizeRoll(data) });
     }
 
     // 2. Bulk Add Rolls for a Mill Lot
@@ -152,10 +184,23 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('erp_fabric_rolls')
         .insert(newRolls)
         .select(`*, raw_material:raw_materials(id, name, type)`);
+
+      if (error && String(error.message || '').includes('erp_fabric_rolls_status_check')) {
+        const legacyRolls = newRolls.map((r) => ({
+          ...r,
+          status: LEGACY_STATUS_MAP[r.status] || 'available',
+        }));
+        const retry = await supabase
+          .from('erp_fabric_rolls')
+          .insert(legacyRolls)
+          .select(`*, raw_material:raw_materials(id, name, type)`);
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) throw error;
       await logUserActivity({
@@ -165,7 +210,7 @@ export async function POST(request: NextRequest) {
         action: 'fabric_rolls_added',
         description: `Added ${newRolls.length} fabric roll(s) from ${mill_name} (Lot: ${lot_no}, Shade: ${shade})`,
       });
-      return NextResponse.json({ success: true, rolls: data });
+      return NextResponse.json({ success: true, rolls: (data || []).map(normalizeRoll) });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
@@ -211,12 +256,26 @@ export async function PUT(request: NextRequest) {
         updates.shrinkage_width_percent = Number(shrinkage_width_percent);
       }
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('erp_fabric_rolls')
         .update(updates)
         .eq('id', id)
         .select(`*, raw_material:raw_materials(id, name, type)`)
         .single();
+
+      if (error && updates.status && String(error.message || '').includes('erp_fabric_rolls_status_check')) {
+        const retry = await supabase
+          .from('erp_fabric_rolls')
+          .update({
+            ...updates,
+            status: LEGACY_STATUS_MAP[updates.status] || updates.status,
+          })
+          .eq('id', id)
+          .select(`*, raw_material:raw_materials(id, name, type)`)
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) throw error;
 
@@ -234,7 +293,7 @@ export async function PUT(request: NextRequest) {
         }
       }
 
-      return NextResponse.json({ success: true, roll: data });
+      return NextResponse.json({ success: true, roll: normalizeRoll(data) });
     }
 
     // 2. Batch Update Shrinkage for an entire Lot
