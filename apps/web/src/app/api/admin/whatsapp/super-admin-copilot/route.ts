@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isPrimarySuperAdmin, isCopilotAuthorizedPhone } from '@/lib/rbac';
 import { getMediaUrl } from '@/lib/media';
+import { generateRequestedDocuments } from '@/lib/copilot-report-generator';
 
 export const dynamic = 'force-dynamic';
 
@@ -777,6 +778,29 @@ export async function POST(request: NextRequest) {
       media_images_found: mediaImages.length,
     };
 
+    const mediaDocuments = generateRequestedDocuments(
+      messageText,
+      {
+        orders: d2cOrders,
+        b2bInvoices,
+        wholesaleOrders: b2bOrders,
+        products,
+        variants,
+        rawMaterials,
+        productionOrders: prodBatches,
+        karigars,
+        karigarChallans: (dynamicModules as any)?.hr_jobwork?.job_work_challans || [],
+        employees,
+        todayAtt,
+        fieldVisits,
+        expenses,
+        accounts,
+        customersCrm,
+        leads,
+      },
+      todayIso
+    );
+
     const geminiKey = (
       process.env.GEMINI_API_KEY ||
       process.env.OCR_API_KEY ||
@@ -796,6 +820,7 @@ Answer the owner's WhatsApp message accurately using ONLY the verified LIVE DATA
 NEVER invent or guess numbers, names, or invoice IDs not present in the snapshot. If a count or list is empty/0, clearly say 0 / none found.
 Check "entity_search_matches", "matched_variants", "karigars_and_hr", "finance_and_crm.crm_customers_directory", and "dynamic_modules" carefully for names, roles, departments (like stitching, sales_field/FSE), attendance, and customer directories.
 If media_images_found > 0, mention that the product image(s) are attached below.
+${mediaDocuments.length > 0 ? `IMPORTANT: ${mediaDocuments.length} downloadable report file(s) (${mediaDocuments.map((d) => d.fileName).join(', ')}) have ALREADY been generated and attached below. Briefly summarize key highlights and confirm the file is attached.` : ''}
 Format cleanly for WhatsApp (short *bold* headings, bullet points, ₹ Indian currency format, Hinglish/English matching the owner's tone).
 Always start the message with: 🤖 *TOLAND Admin Copilot*
 
@@ -862,6 +887,7 @@ ${JSON.stringify(liveSnapshot, null, 2)}
       gemini_error: engine === 'fallback' ? geminiErrorReason : null,
       reply: replyText,
       media_images: mediaImages,
+      media_documents: mediaDocuments,
       snapshot: liveSnapshot,
     });
   } catch (err: any) {

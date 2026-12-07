@@ -512,6 +512,20 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           }
         }
       }
+
+      if (res.ok && Array.isArray(data?.media_documents)) {
+        for (const doc of data.media_documents.slice(0, 3)) {
+          if (!doc?.base64 || !doc?.fileName) continue;
+          const fileBuf = Buffer.from(String(doc.base64), 'base64');
+          const mime = String(doc.mimetype || 'application/octet-stream');
+          const caption = doc.caption ? String(doc.caption) : undefined;
+          if (mime.startsWith('image/')) {
+            await this.sendImageBuffer(replyTarget, fileBuf, caption, incomingMsg);
+          } else {
+            await this.sendDocument(replyTarget, fileBuf, String(doc.fileName), mime, caption);
+          }
+        }
+      }
     } catch (err: any) {
       console.error('[Baileys Super Admin Copilot Error]:', err);
       await this.sendMessage(
@@ -887,6 +901,42 @@ Instructions:
       return {
         success: false,
         error: err?.message || 'Unknown sendImage error',
+      };
+    }
+  }
+
+  // Send image attachment from Buffer with optional caption
+  public async sendImageBuffer(
+    phone: string,
+    imageBuffer: Buffer,
+    caption?: string,
+    quoted?: proto.IWebMessageInfo
+  ): Promise<SendResult> {
+    if (!this.sock) {
+      return { success: false, error: 'WhatsApp service not connected' };
+    }
+
+    try {
+      const jid = this.formatJid(phone);
+      const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
+      const res = await this.sock.sendMessage(
+        jid,
+        { image: imageBuffer, caption },
+        safeQuoted
+      );
+
+      if (res?.key?.id) {
+        this.sentBotMessageIds.set(res.key.id, true);
+      }
+      return {
+        success: true,
+        messageId: res?.key?.id ?? undefined,
+      };
+    } catch (err: any) {
+      console.error(`[Baileys] Error sending image buffer to ${phone}:`, err);
+      return {
+        success: false,
+        error: err?.message || 'Unknown sendImageBuffer error',
       };
     }
   }

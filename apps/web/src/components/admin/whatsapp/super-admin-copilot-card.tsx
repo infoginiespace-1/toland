@@ -1,21 +1,45 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, Send, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
-import { SOLE_SUPER_ADMIN_PHONE } from '@/lib/rbac';
+import { Bot, Send, Loader2, ShieldCheck, Sparkles, Download, FileSpreadsheet, FileText, Image as ImageIcon } from 'lucide-react';
+import { COPILOT_AUTHORIZED_LAST10 } from '@/lib/rbac';
 
 const QUICK_PROMPTS = [
   'Aaj ke orders, revenue aur cash/bank balance batao',
-  'Total finished stock kitna hai aur low stock SKUs kaunse hain?',
-  'Aaj kitne employees present hain aur field sales visits kitni hui?',
-  'Production batches aur pending vasooli ka status batao',
+  'Total finished stock ka Excel bhejo',
+  'Aaj ke orders aur revenue ka PDF report bhejo',
+  'Stock summary image bhejo',
 ];
+
+interface CopilotMediaDoc {
+  fileName: string;
+  mimetype: string;
+  base64: string;
+  caption?: string;
+  format?: string;
+}
 
 export function SuperAdminCopilotCard() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
+  const [docs, setDocs] = useState<CopilotMediaDoc[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const downloadDoc = (doc: CopilotMediaDoc) => {
+    const byteChars = atob(doc.base64);
+    const byteNums = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNums[i] = byteChars.charCodeAt(i);
+    }
+    const blob = new Blob([new Uint8Array(byteNums)], { type: doc.mimetype });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = doc.fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const runTest = async (promptText?: string) => {
     const msg = (promptText ?? query).trim();
@@ -23,6 +47,7 @@ export function SuperAdminCopilotCard() {
     if (promptText) setQuery(promptText);
     setLoading(true);
     setError(null);
+    setDocs([]);
     try {
       const res = await fetch('/api/admin/whatsapp/super-admin-copilot', {
         method: 'POST',
@@ -32,6 +57,9 @@ export function SuperAdminCopilotCard() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to query copilot');
       setReply(data.reply || '');
+      if (Array.isArray(data.media_documents)) {
+        setDocs(data.media_documents);
+      }
     } catch (err: any) {
       setError(err?.message || 'Error querying Super Admin Copilot');
     } finally {
@@ -53,11 +81,11 @@ export function SuperAdminCopilotCard() {
               </h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
                 <ShieldCheck className="w-3 h-3" />
-                Owner Only ({SOLE_SUPER_ADMIN_PHONE})
+                Authorized: {COPILOT_AUTHORIZED_LAST10.map((p) => `+91${p}`).join(', ')}
               </span>
             </div>
             <p className="text-xs text-gray-600 mt-1">
-              Apne Super Admin WhatsApp (<strong>{SOLE_SUPER_ADMIN_PHONE}</strong>) se connected Bridge number (<strong>+916206046861</strong>) par koi bhi sawal bhejein — sirf <strong>8797186001</strong> ko hi poore app ka live realtime business data reply mein milega.
+              Authorized WhatsApp numbers (<strong>{COPILOT_AUTHORIZED_LAST10.join(', ')}</strong>) se connected Bridge (<strong>+916206046861</strong>) par koi bhi sawal, PDF, Excel, ya Image report mangwa sakte hain.
             </p>
           </div>
         </div>
@@ -114,6 +142,42 @@ export function SuperAdminCopilotCard() {
       {reply && (
         <div className="p-4 rounded-xl bg-[#F0F7F2]/70 border border-[#CFE0D5] text-xs text-gray-900 whitespace-pre-wrap font-sans leading-relaxed">
           {reply}
+        </div>
+      )}
+
+      {docs.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {docs.map((doc) => (
+              <button
+                key={doc.fileName}
+                type="button"
+                onClick={() => downloadDoc(doc)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold transition shadow-sm"
+              >
+                {doc.format === 'xlsx' ? (
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+                ) : doc.format === 'pdf' ? (
+                  <FileText className="w-4 h-4 text-rose-300" />
+                ) : (
+                  <ImageIcon className="w-4 h-4 text-sky-300" />
+                )}
+                <span>{doc.fileName}</span>
+                <Download className="w-3.5 h-3.5 opacity-80" />
+              </button>
+            ))}
+          </div>
+          {docs
+            .filter((d) => d.mimetype?.startsWith('image/'))
+            .map((img) => (
+              <div key={img.fileName} className="rounded-xl overflow-hidden border border-[#CFE0D5] bg-white">
+                <img
+                  src={`data:${img.mimetype};base64,${img.base64}`}
+                  alt={img.fileName}
+                  className="w-full max-w-2xl h-auto"
+                />
+              </div>
+            ))}
         </div>
       )}
     </div>

@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ['@toland/shared'],
+  experimental: {
+    serverComponentsExternalPackages: ['@resvg/resvg-js'],
+  },
   images: {
     remotePatterns: [
       {
