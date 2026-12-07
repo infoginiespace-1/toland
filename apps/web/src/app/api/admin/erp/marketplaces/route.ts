@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { adjustVariantStock, findVariantBySku } from '@/lib/stock-helper';
 import { postAccountingVoucher } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
@@ -314,24 +315,21 @@ export async function POST(request: NextRequest) {
 
       if (error) throw error;
 
-      // Optional: Deduct matching SKU from finished product_variants stock
+      // Deduct matching SKU from finished product_variants stock & log in stock_ledger
       let stockDeductedCount = 0;
       if (deduct_stock && data?.length) {
         for (const savedOrder of data) {
           if (!savedOrder.sku) continue;
-          const { data: variant } = await supabase
-            .from('product_variants')
-            .select('id, stock_qty')
-            .eq('sku', savedOrder.sku)
-            .maybeSingle();
-
-          if (variant && typeof variant.stock_qty === 'number') {
-            const nextQty = Math.max(0, variant.stock_qty - (Number(savedOrder.qty) || 1));
-            await supabase
-              .from('product_variants')
-              .update({ stock_qty: nextQty })
-              .eq('id', variant.id);
-            stockDeductedCount++;
+          const variant = await findVariantBySku(supabase, savedOrder.sku);
+          if (variant) {
+            const qty = Math.max(1, Number(savedOrder.qty) || 1);
+            const adj = await adjustVariantStock(supabase, {
+              variantId: variant.id,
+              delta: -qty,
+              reason: 'marketplace_sale',
+              refId: savedOrder.id,
+            });
+            if (adj.ok) stockDeductedCount++;
           }
         }
       }
@@ -406,6 +404,16 @@ export async function PUT(request: NextRequest) {
     delete cleanUpdates.id;
     delete cleanUpdates.created_at;
 
+    let existingOrder: any = null;
+    if (target === 'order' && cleanUpdates.status !== undefined) {
+      const { data: prev } = await supabase
+        .from('erp_marketplace_orders')
+        .select('id, sku, qty, status')
+        .eq('id', id)
+        .maybeSingle();
+      existingOrder = prev;
+    }
+
     const { data, error } = await supabase
       .from(table)
       .update(cleanUpdates)
@@ -414,6 +422,41 @@ export async function PUT(request: NextRequest) {
       .single();
 
     if (error) throw error;
+
+    // Reverse stock if marketplace order transitions to returned/cancelled/rto after a recorded sale deduction
+    if (target === 'order' && existingOrder && cleanUpdates.status) {
+      const prevStatus = String(existingOrder.status || '').toLowerCase();
+      const nextStatus = String(cleanUpdates.status || '').toLowerCase();
+      const reversalStatuses = ['returned', 'cancelled', 'rto'];
+      if (!reversalStatuses.includes(prevStatus) && reversalStatuses.includes(nextStatus) && existingOrder.sku) {
+        const [{ data: saleEntry }, { data: revEntry }] = await Promise.all([
+          supabase
+            .from('stock_ledger')
+            .select('id, item_id')
+            .eq('ref_id', id)
+            .eq('reason', 'marketplace_sale')
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('stock_ledger')
+            .select('id')
+            .eq('ref_id', id)
+            .eq('reason', 'marketplace_return_reversal')
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        if (saleEntry?.item_id && !revEntry) {
+          await adjustVariantStock(supabase, {
+            variantId: saleEntry.item_id,
+            delta: Math.max(1, Number(existingOrder.qty) || 1),
+            reason: 'marketplace_return_reversal',
+            refId: id,
+          });
+        }
+      }
+    }
+
     return NextResponse.json({ success: true, record: data });
   } catch (error: any) {
     console.error('Error updating marketplace record:', error);

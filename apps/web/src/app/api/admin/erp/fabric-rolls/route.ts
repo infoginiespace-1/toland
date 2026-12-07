@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { adjustRawMaterialStock } from '@/lib/stock-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -183,6 +184,12 @@ export async function PUT(request: NextRequest) {
       const { id, status, current_meters, shrinkage_length_percent, shrinkage_width_percent } = body;
       if (!id) return NextResponse.json({ error: 'Roll ID is required' }, { status: 400 });
 
+      const { data: existingRoll } = await supabase
+        .from('erp_fabric_rolls')
+        .select('id, raw_material_id, current_meters')
+        .eq('id', id)
+        .maybeSingle();
+
       const updates: any = {};
       if (status) updates.status = status;
       if (current_meters !== undefined) {
@@ -204,6 +211,21 @@ export async function PUT(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      // Sync roll meter delta with linked raw_materials stock_qty & stock_ledger
+      if (current_meters !== undefined && existingRoll?.raw_material_id) {
+        const prevMeters = Number(existingRoll.current_meters || 0);
+        const deltaMeters = Math.round((updates.current_meters - prevMeters) * 1000) / 1000;
+        if (deltaMeters !== 0) {
+          await adjustRawMaterialStock(supabase, {
+            rawMaterialId: existingRoll.raw_material_id,
+            delta: deltaMeters,
+            reason: 'fabric_roll_adjust',
+            refId: id,
+          });
+        }
+      }
+
       return NextResponse.json({ success: true, roll: data });
     }
 

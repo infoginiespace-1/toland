@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { adjustVariantStock } from '@/lib/stock-helper';
 import {
   calculateGstSplit,
   generateAccountingDocNo,
@@ -201,6 +202,44 @@ export async function POST(request: NextRequest) {
         notes: `B2B Sales Invoice ${invoiceNo} (${totalQty} pcs)`,
         skipBalanceUpdate: true,
       });
+
+      // Sync stock deduction with linked wholesale order or explicit deduct_stock items
+      if (wholesale_order_id) {
+        const { data: wsOrder } = await supabase
+          .from('erp_wholesale_orders')
+          .select('id, items, stock_deducted')
+          .eq('id', wholesale_order_id)
+          .maybeSingle();
+
+        if (wsOrder && !wsOrder.stock_deducted) {
+          const wsItems = Array.isArray(wsOrder.items) ? wsOrder.items : [];
+          for (const wsItem of wsItems) {
+            if (wsItem.variant_id && Number(wsItem.qty || 0) > 0) {
+              await adjustVariantStock(supabase, {
+                variantId: wsItem.variant_id,
+                delta: -Number(wsItem.qty),
+                reason: 'b2b_invoice_sale',
+                refId: inv.id,
+              });
+            }
+          }
+          await supabase
+            .from('erp_wholesale_orders')
+            .update({ stock_deducted: true, updated_at: new Date().toISOString() })
+            .eq('id', wholesale_order_id);
+        }
+      } else if (body.deduct_stock === true) {
+        for (const item of items) {
+          if (item.variant_id && Number(item.qty || 0) > 0) {
+            await adjustVariantStock(supabase, {
+              variantId: item.variant_id,
+              delta: -Number(item.qty),
+              reason: 'b2b_invoice_sale',
+              refId: inv.id,
+            });
+          }
+        }
+      }
 
       return NextResponse.json({ success: true, invoice: inv });
     }
