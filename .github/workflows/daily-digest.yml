@@ -1,0 +1,23 @@
+name: Daily Morning Business Digest
+
+on:
+  schedule:
+    # 04:00 UTC = 09:30 AM IST daily
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+jobs:
+  send-daily-digest:
+    name: Trigger TOLAND Morning WhatsApp Digest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake Render Bridge
+        run: curl -sS -o /dev/null --max-time 45 "https://toland-whatsapp-bridge.onrender.com/health" || true
+
+      - name: Call Daily Digest API
+        env:
+          BRIDGE_SECRET: ${{ secrets.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev' }}
+        run: |
+          curl -fsS -X POST "https://toland-web.vercel.app/api/cron/daily-digest" \
+            -H "x-bridge-secret: $BRIDGE_SECRET" \
+            -H "Content-Type: application/json"

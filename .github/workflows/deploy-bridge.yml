@@ -29,3 +29,10 @@ jobs:
       - name: Test Docker Build
         run: |
           docker build -t toland-bridge:${{ github.sha }} -f apps/bridge/Dockerfile .
+
+      - name: Trigger Render Deploy Hook (if configured)
+        if: github.ref == 'refs/heads/main' && env.RENDER_HOOK != ''
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsS -X POST "$RENDER_HOOK"

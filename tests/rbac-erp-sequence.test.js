@@ -14,11 +14,11 @@ describe('ERP & Manufacturing Top-to-Bottom Workflow Sequence', () => {
   test('Organizes ERP modules into 5 sequential operational stages', () => {
     assert.equal(ERP_STAGE_ORDER.length, 5);
     assert.deepEqual(ERP_STAGE_ORDER, [
-      '1. Procurement & Inward Stock',
-      '2. R&D, Specs & Floor Setup',
-      '3. Production, Job Work & QC',
-      '4. B2B, Marketplaces & Dispatch',
-      '5. Payroll, Finance & GST Filing',
+      '1. Materials & Stock',
+      '2. Design & Specs',
+      '3. Production & QC',
+      '4. B2B & Dispatch',
+      '5. Accounts & Staff',
     ]);
   });
 
