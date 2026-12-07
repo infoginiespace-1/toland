@@ -227,7 +227,10 @@ export function MasterDataStudio() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to clear tables');
-      showAppToast(data.message || 'Selected tables cleared!', 'success');
+      showAppToast(
+        data.message || 'Selected tables cleared!',
+        data.failed_count > 0 ? 'error' : 'success'
+      );
       setClearModalOpen(false);
       await Promise.all([loadTableRows(selectedTable), loadSummary()]);
     } catch (err: any) {
