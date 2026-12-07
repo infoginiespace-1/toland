@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 import { postAccountingVoucher } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
@@ -257,15 +258,14 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const adminDb = createAdminClient() as any;
     const { searchParams } = new URL(request.url);
     const target = searchParams.get('target') || 'bilty';
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'Record ID required' }, { status: 400 });
 
     const table = target === 'transporter' ? 'erp_transporters' : 'erp_shipment_bilty';
-    const { error } = await supabase.from(table).delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, table, [id]);
     return NextResponse.json({ success: true, message: 'Record deleted' });
   } catch (err: any) {
     console.error('[Admin ERP Transporters DELETE Error]:', err);

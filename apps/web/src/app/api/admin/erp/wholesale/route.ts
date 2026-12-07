@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
@@ -360,13 +362,12 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient();
+    const adminDb = createAdminClient() as any;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
-    const { error } = await supabase.from('erp_wholesale_orders').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, 'erp_wholesale_orders', [id]);
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

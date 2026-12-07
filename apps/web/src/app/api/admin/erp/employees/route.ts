@@ -41,6 +41,26 @@ export async function GET(request: NextRequest) {
     const supabase = createClient() as any;
     const { searchParams } = new URL(request.url);
     const month = searchParams.get('month') || new Date().toISOString().slice(0, 7);
+    const employeeIdParam = searchParams.get('employee_id');
+
+    let attQuery = supabase
+      .from('erp_employee_attendance')
+      .select('*, employee:erp_employees(id, emp_code, name, department, designation)')
+      .order('date', { ascending: false });
+
+    if (employeeIdParam) {
+      attQuery = attQuery.eq('employee_id', employeeIdParam);
+    }
+    if (searchParams.get('month') && /^\d{4}-\d{2}$/.test(month)) {
+      const [y, m] = month.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      attQuery = attQuery
+        .gte('date', `${month}-01`)
+        .lte('date', `${month}-${String(lastDay).padStart(2, '0')}`)
+        .limit(1500);
+    } else {
+      attQuery = attQuery.limit(600);
+    }
 
     const [
       employeesRes,
@@ -52,11 +72,7 @@ export async function GET(request: NextRequest) {
       hrSettingsRes,
     ] = await Promise.all([
       supabase.from('erp_employees').select('*').order('name', { ascending: true }),
-      supabase
-        .from('erp_employee_attendance')
-        .select('*, employee:erp_employees(id, emp_code, name, department, designation)')
-        .order('date', { ascending: false })
-        .limit(400),
+      attQuery,
       supabase
         .from('erp_leave_requests')
         .select('*, employee:erp_employees(id, emp_code, name, department, designation, phone)')
@@ -903,13 +919,28 @@ export async function DELETE(request: NextRequest) {
       employee: 'erp_employees',
       attendance: 'erp_employee_attendance',
       leave: 'erp_employee_leaves',
-      salary: 'erp_monthly_salary_runs',
+      salary: 'erp_salary_slips',
     };
     const table = tableMap[target];
     if (!table) return NextResponse.json({ error: 'Invalid target' }, { status: 400 });
 
     const { error } = await supabase.from(table).delete().eq('id', id);
-    if (error) throw error;
+    if (error) {
+      if (target === 'employee') {
+        const { error: deactErr } = await supabase
+          .from('erp_employees')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('id', id);
+        if (!deactErr) {
+          return NextResponse.json({
+            success: true,
+            softDeactivated: true,
+            message: 'Employee has linked attendance/salary history — marked Inactive safely.',
+          });
+        }
+      }
+      throw error;
+    }
     return NextResponse.json({ success: true, message: 'HR record deleted' });
   } catch (err: any) {
     console.error('[Admin Employees DELETE Error]:', err);

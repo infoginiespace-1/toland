@@ -138,3 +138,57 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission('returns');
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const orderId = searchParams.get('order_id');
+    if (!orderId) {
+      return NextResponse.json({ error: 'order_id is required' }, { status: 400 });
+    }
+
+    const adminDb = createAdminClient() as any;
+    const returnStatuses = [
+      'exchange_requested',
+      'return_requested',
+      'exchange_approved',
+      'exchange_dispatched',
+      'return_refunded',
+      'return_rejected',
+    ];
+
+    const { error: histErr } = await adminDb
+      .from('order_status_history')
+      .delete()
+      .eq('order_id', orderId)
+      .in('status', returnStatuses);
+    if (histErr) throw histErr;
+
+    try {
+      await adminDb.from('returns').delete().eq('order_id', orderId);
+    } catch {
+      // returns table may be unused or empty in some deployments
+    }
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'return_ticket',
+      entityId: orderId,
+      action: 'return_deleted',
+      description: `Deleted return/exchange ticket history for order ID ${orderId}`,
+    });
+
+    return NextResponse.json({ success: true, message: 'Return ticket deleted' });
+  } catch (err: any) {
+    console.error('[Admin Returns DELETE Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+  }
+}

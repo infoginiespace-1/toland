@@ -13,10 +13,11 @@ import {
   Phone,
   ExternalLink,
   Package,
+  Trash2,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
-import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, RETURN_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 interface ReturnHistoryRow {
@@ -49,6 +50,31 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
     nextStatus: string;
   } | null>(null);
   const [actionNote, setActionNote] = useState('');
+
+  const handleDeleteTicket = async (orderId: string, ticketId: string, orderNo: string) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Return / Exchange Ticket',
+      message: `Delete ticket ${ticketId} for Order #${orderNo}?`,
+      confirmLabel: 'Delete Ticket',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setProcessingId(orderId);
+    try {
+      const res = await fetch(`/api/admin/returns?order_id=${encodeURIComponent(orderId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete ticket');
+      showAppToast(`Ticket ${ticketId} deleted`, 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Delete failed', 'error');
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   // Group history entries by order_id keeping the original request + latest resolution status
   const ticketMap = new Map<
@@ -347,6 +373,16 @@ export function ReturnsManager({ rows }: ReturnsManagerProps) {
                       <span>WhatsApp Buyer</span>
                     </a>
                   )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDeleteTicket(t.orderId, t.ticketId, t.orderNo)}
+                    className={`${t.customerPhone ? '' : 'ml-auto '}px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50`}
+                    title="Delete return ticket"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
                 </div>
               </div>
             );

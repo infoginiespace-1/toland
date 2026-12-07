@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 
@@ -453,13 +455,12 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const adminDb = createAdminClient() as any;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'PO ID required' }, { status: 400 });
 
-    const { error } = await supabase.from('purchase_orders').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, 'purchase_orders', [id]);
     return NextResponse.json({ success: true, message: 'Purchase order deleted' });
   } catch (err: any) {
     console.error('[Admin PO DELETE Error]:', err);

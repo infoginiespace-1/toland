@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -202,7 +204,7 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient();
+    const adminDb = createAdminClient() as any;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -211,8 +213,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Material ID is required' }, { status: 400 });
     }
 
-    const { error } = await supabase.from('raw_materials').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, 'raw_materials', [id]);
 
     return NextResponse.json({ success: true, message: 'Material deleted' });
   } catch (err: any) {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { createD2cOrder, OrderValidationError } from '@/lib/d2c-orders';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 
 export const dynamic = 'force-dynamic';
 
@@ -137,8 +138,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'Order ID required' }, { status: 400 });
 
-    const { error } = await supabase.from('orders').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(supabase, 'orders', [id]);
     return NextResponse.json({ success: true, message: 'Order deleted' });
   } catch (err: any) {
     console.error('[Admin Orders DELETE Error]:', err);

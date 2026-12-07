@@ -76,6 +76,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
       payment_method: 'cod',
       payment_status: 'pending',
     },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'reviews',
@@ -184,6 +185,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['bin_code', 'zone', 'rack', 'sku', 'current_qty', 'capacity_qty'],
     defaultNewJson: { bin_code: 'ROOM1-01-A', zone: 'Room 1', rack: 'LOT-01', shelf: 'SZ-32', current_qty: 0, capacity_qty: 100 },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_fabric_rolls',
@@ -191,6 +193,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['roll_no', 'mill_name', 'lot_no', 'shade', 'remaining_meters', 'status'],
     defaultNewJson: { roll_no: 'ROL-001', mill_name: 'Mill', lot_no: '01', shade: 'Indigo', initial_meters: 100, remaining_meters: 100, status: 'available' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_tech_packs',
@@ -230,6 +233,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['order_no', 'buyer_name', 'total_amount', 'payment_status', 'status'],
     defaultNewJson: { order_no: 'B2B-001', buyer_name: 'Wholesale Buyer', total_amount: 0, payment_status: 'pending', status: 'confirmed' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_b2b_invoices',
@@ -237,6 +241,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['invoice_no', 'buyer_name', 'grand_total', 'payment_status'],
     defaultNewJson: { invoice_no: 'INV-001', buyer_name: 'Buyer', grand_total: 0, payment_status: 'unpaid' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_transporters',
@@ -244,6 +249,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['name', 'phone', 'hub_city', 'is_active'],
     defaultNewJson: { name: 'Transport Carrier', phone: '', hub_city: 'Patna', is_active: true },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_shipment_bilty',
@@ -251,6 +257,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['bilty_no', 'destination_city', 'consignee_party', 'freight_amount', 'status'],
     defaultNewJson: { bilty_no: 'LR-001', destination_city: 'Patna', consignee_party: 'Party', freight_amount: 0, status: 'dispatched' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_expenses',
@@ -274,6 +281,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'ERP & Manufacturing',
     displayColumns: ['account_name', 'account_type', 'current_balance', 'is_active'],
     defaultNewJson: { account_name: 'Factory Cash Drawer', account_type: 'cash', current_balance: 0, is_active: true },
+    isSeededDemoCandidate: true,
   },
 
   // HR & Payroll
@@ -283,6 +291,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'HR & Payroll',
     displayColumns: ['employee_code', 'full_name', 'role_title', 'salary_type', 'attendance_mode', 'is_active'],
     defaultNewJson: { employee_code: 'EMP-001', full_name: 'Staff Name', role_title: 'Helper', salary_type: 'monthly', attendance_mode: 'gps_selfie_required', is_active: true },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_employee_attendance',
@@ -290,6 +299,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'HR & Payroll',
     displayColumns: ['employee_id', 'att_date', 'status', 'geofence_status', 'source'],
     defaultNewJson: { employee_id: '', att_date: new Date().toISOString().split('T')[0], status: 'present', source: 'admin' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_employee_leaves',
@@ -299,11 +309,12 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     defaultNewJson: { employee_id: '', leave_type: 'casual', start_date: new Date().toISOString().split('T')[0], end_date: new Date().toISOString().split('T')[0], status: 'pending' },
   },
   {
-    table: 'erp_monthly_salary_runs',
-    label: 'Monthly Salary Runs',
+    table: 'erp_salary_slips',
+    label: 'Monthly Salary Slips',
     group: 'HR & Payroll',
     displayColumns: ['employee_id', 'salary_month', 'net_payable', 'payout_status'],
     defaultNewJson: { employee_id: '', salary_month: new Date().toISOString().slice(0, 7), net_payable: 0, payout_status: 'draft' },
+    isSeededDemoCandidate: true,
   },
   {
     table: 'erp_karigars',
@@ -311,6 +322,7 @@ export const MASTER_DATA_TABLES: MasterDataTableMeta[] = [
     group: 'HR & Payroll',
     displayColumns: ['name', 'phone', 'department', 'rate_per_piece', 'is_active'],
     defaultNewJson: { name: 'Karigar', phone: '', department: 'stitching', rate_per_piece: 15, is_active: true },
+    isSeededDemoCandidate: true,
   },
 
   // CRM & Field Sales

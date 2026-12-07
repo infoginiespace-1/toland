@@ -36,6 +36,7 @@ export function OrdersTableClient({ orders }: OrdersTableClientProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Manual Phone / WhatsApp Order Modal State
   const [createOpen, setCreateOpen] = useState(false);
@@ -138,6 +139,31 @@ export function OrdersTableClient({ orders }: OrdersTableClientProps) {
       showAppToast(err?.message || 'Error verifying UPI payment', 'error');
     } finally {
       setVerifyingId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (order: any) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Order Permanently',
+      message: `Delete order ${order.order_no} (₹${order.total}) and all its items, shipments & status history? This cannot be undone.`,
+      confirmLabel: 'Delete Order',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders?id=${encodeURIComponent(order.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete order');
+      showAppToast(`Order ${order.order_no} deleted!`, 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Could not delete order', 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -450,6 +476,19 @@ export function OrdersTableClient({ orders }: OrdersTableClientProps) {
                       <span>Manage</span>
                       <ChevronRight className="w-3 h-3" />
                     </Link>
+                    <button
+                      type="button"
+                      disabled={deletingId === order.id}
+                      onClick={() => handleDeleteOrder(order)}
+                      className="inline-flex items-center justify-center p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-50"
+                      title="Delete Order"
+                    >
+                      {deletingId === order.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -581,6 +620,19 @@ export function OrdersTableClient({ orders }: OrdersTableClientProps) {
                           <span>Manage</span>
                           <ChevronRight className="w-3 h-3" />
                         </Link>
+                        <button
+                          type="button"
+                          disabled={deletingId === order.id}
+                          onClick={() => handleDeleteOrder(order)}
+                          className="inline-flex items-center justify-center p-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-50"
+                          title="Delete Order"
+                        >
+                          {deletingId === order.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                       </div>
                     </td>
                   </tr>

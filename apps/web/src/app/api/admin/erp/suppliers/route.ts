@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +10,10 @@ export async function GET() {
   try {
     const auth = await verifyApiPermission('erp_suppliers');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
     const supabase = createClient();
 
@@ -30,7 +35,10 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('erp_suppliers');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
     const supabase = createClient();
 
@@ -66,7 +74,10 @@ export async function PUT(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('erp_suppliers');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
     const supabase = createClient();
 
@@ -104,9 +115,12 @@ export async function DELETE(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('erp_suppliers');
     if (!auth.allowed) {
-      return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
     }
-    const supabase = createClient();
+    const adminDb = createAdminClient() as any;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -115,8 +129,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Supplier ID is required' }, { status: 400 });
     }
 
-    const { error } = await supabase.from('suppliers').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, 'suppliers', [id]);
 
     return NextResponse.json({ success: true, message: 'Supplier deleted' });
   } catch (err: any) {

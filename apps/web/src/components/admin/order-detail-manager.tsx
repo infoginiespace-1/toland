@@ -20,8 +20,10 @@ import {
   Printer,
   Shield,
   Layers,
+  Trash2,
 } from 'lucide-react';
 import { BarcodeSvg } from '@/lib/barcode';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface OrderDetailManagerProps {
   order: any;
@@ -46,6 +48,32 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [shippingLabelOpen, setShippingLabelOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteOrder = async () => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Order Permanently',
+      message: `Delete order ${order.order_no} (₹${order.total}) and all related items, shipments & history?`,
+      confirmLabel: 'Delete Order',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/orders?id=${encodeURIComponent(order.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete order');
+      showAppToast(`Order ${order.order_no} deleted!`, 'success');
+      router.push('/admin/orders');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Could not delete order', 'error');
+      setDeleting(false);
+    }
+  };
 
   const handleStatusUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +174,16 @@ export function OrderDetailManager({ order }: OrderDetailManagerProps) {
             <ExternalLink className="w-4 h-4" />
             <span>Storefront View</span>
           </Link>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={handleDeleteOrder}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            title="Delete Order"
+          >
+            {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+            <span>Delete</span>
+          </button>
         </div>
       </div>
 

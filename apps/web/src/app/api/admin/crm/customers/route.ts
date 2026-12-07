@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -131,13 +133,12 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const adminDb = createAdminClient() as any;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'Customer ID required' }, { status: 400 });
 
-    const { error } = await supabase.from('customers_crm').delete().eq('id', id);
-    if (error) throw error;
+    await deleteRowsWithCascade(adminDb, 'customers_crm', [id]);
     return NextResponse.json({ success: true, message: 'CRM customer deleted' });
   } catch (err: any) {
     console.error('[Admin CRM Customers DELETE Error]:', err);

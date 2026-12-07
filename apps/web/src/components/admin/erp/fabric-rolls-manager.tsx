@@ -16,10 +16,11 @@ import {
   TrendingDown,
   RefreshCw,
   Box,
+  Trash2,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { sortByPriorityAndLatest, FABRIC_ROLL_STATUS_PRIORITY } from '@/lib/admin-sort';
-import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface FabricRoll {
   id: string;
@@ -219,6 +220,31 @@ export function FabricRollsManager({
       showToast(`Roll status updated to ${newStatus}`);
     } catch (err: any) {
       showToast(err.message || 'Error updating roll', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteRoll = async (roll: FabricRoll) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Fabric Roll',
+      message: `Delete roll ${roll.roll_no} (${roll.mill_name} · ${roll.lot_no})?`,
+      confirmLabel: 'Delete Roll',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/erp/fabric-rolls?id=${encodeURIComponent(roll.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete roll');
+      setRolls((prev) => prev.filter((r) => r.id !== roll.id));
+      showToast(`Roll ${roll.roll_no} deleted`);
+    } catch (err: any) {
+      showToast(err.message || 'Error deleting roll', 'error');
     } finally {
       setLoading(false);
     }
@@ -599,6 +625,15 @@ export function FabricRollsManager({
                             Mark Consumed
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRoll(r)}
+                          disabled={loading}
+                          className="p-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                          title="Delete Roll"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))
