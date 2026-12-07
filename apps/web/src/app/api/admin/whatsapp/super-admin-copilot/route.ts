@@ -336,11 +336,11 @@ export async function POST(request: NextRequest) {
     const dynamicPromises: Promise<void>[] = [];
 
     const wantsKarigarOps = /karigar|majdoor|wage|hisab|piece|rate|stitch|cutting|washing|finishing|packing|embroidery|tailor|attendance/.test(qLower);
-    const wantsAccountingOps = /voucher|accounting|ledger|payable|supplier|credit|debit|note|gst|tax|khata|expense/.test(qLower);
-    const wantsManufacturingOps = /machine|downtime|bundle|scan|job|challan|bom|costing|tech|wash|recipe|stage|operation/.test(qLower);
-    const wantsLogisticsOps = /bilty|transporter|bin|warehouse|rack|stock ledger|po item|delivery|dispatch/.test(qLower);
-    const wantsOrderItemOps = /item|review|rating|history|tier|return|cancel/.test(qLower);
-    const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|fse|field|attendance|hajri|present|absent/.test(qLower);
+    const wantsAccountingOps = /voucher|accounting|ledger|payable|supplier|credit|debit|note|gst|tax|khata|expense|day\s*book/.test(qLower);
+    const wantsManufacturingOps = /machine|downtime|bundle|scan|job|challan|bom|costing|tech|wash|recipe|stage|operation|karigar/.test(qLower);
+    const wantsLogisticsOps = /bilty|transporter|bin|warehouse|rack|stock\s*ledger|po item|delivery|dispatch|shipment/.test(qLower);
+    const wantsOrderItemOps = /item|review|rating|history|tier|return|cancel|refund/.test(qLower);
+    const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|fse|field|attendance|hajri|present|absent|slip/.test(qLower);
     const wantsCrmFieldOps = /followup|follow|activity|field|fse|sample|kit|ta|da|crm|lead|customer|directory/.test(qLower);
     const wantsMktWaOps = /discrepancy|claim|marketplace|amazon|flipkart|meesho|whatsapp|campaign|template|autoreply/.test(qLower);
     const wantsImages =
@@ -421,8 +421,9 @@ export async function POST(request: NextRequest) {
           safeQuery('order_items', adminDb.from('order_items').select('*').order('created_at', { ascending: false }).limit(25)),
           safeQuery('reviews', adminDb.from('reviews').select('*').order('created_at', { ascending: false }).limit(20)),
           safeQuery('b2b_price_tiers', adminDb.from('b2b_price_tiers').select('*').limit(20)),
-        ]).then(([order_items, reviews, b2b_price_tiers]) => {
-          dynamicModules.order_and_catalog_ops = { order_items, reviews, b2b_price_tiers };
+          safeQuery('returns', adminDb.from('returns').select('*').order('created_at', { ascending: false }).limit(50)),
+        ]).then(([order_items, reviews, b2b_price_tiers, returns]) => {
+          dynamicModules.order_and_catalog_ops = { order_items, reviews, b2b_price_tiers, returns };
         })
       );
     }
@@ -787,16 +788,28 @@ export async function POST(request: NextRequest) {
         products,
         variants,
         rawMaterials,
+        fabricRolls,
         productionOrders: prodBatches,
+        qcInspections,
         karigars,
-        karigarChallans: (dynamicModules as any)?.hr_jobwork?.job_work_challans || [],
+        karigarChallans: (dynamicModules as any)?.manufacturing_ops?.job_work_challans || [],
         employees,
         todayAtt,
+        salarySlips,
         fieldVisits,
+        collections,
         expenses,
         accounts,
+        purchaseOrders,
+        suppliers,
+        coupons,
+        shipments,
         customersCrm,
         leads,
+        partyLedger,
+        mktOrders,
+        mktSettlements,
+        dynamicModules,
       },
       todayIso,
       [...(explicitSearch ? [explicitSearch] : []), ...searchTerms]
