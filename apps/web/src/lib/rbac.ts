@@ -68,6 +68,10 @@ export type AdminModule =
 
 export const SOLE_SUPER_ADMIN_LAST10 = '8797186001';
 export const SOLE_SUPER_ADMIN_PHONE = '+918797186001';
+export const COPILOT_AUTHORIZED_LAST10: string[] = [
+  SOLE_SUPER_ADMIN_LAST10,
+  '9798380676',
+];
 export const PRIMARY_SUPER_ADMIN_EMAIL = '8797186001@phone.toland.in';
 export const SUPER_ADMIN_EMAILS = [PRIMARY_SUPER_ADMIN_EMAIL];
 export const PROTECTED_OWNER_PHONES: string[] = [
@@ -517,4 +521,10 @@ export function isProtectedOwner(email?: string | null, phone?: string | null): 
   const cleanEmail = (email || '').trim().toLowerCase();
   if (cleanEmail === PRIMARY_SUPER_ADMIN_EMAIL) return true;
   return extractPhoneLast10(phone) === SOLE_SUPER_ADMIN_LAST10;
+}
+
+export function isCopilotAuthorizedPhone(phone?: string | null): boolean {
+  const last10 = extractPhoneLast10(phone);
+  if (!last10) return false;
+  return COPILOT_AUTHORIZED_LAST10.includes(last10);
 }

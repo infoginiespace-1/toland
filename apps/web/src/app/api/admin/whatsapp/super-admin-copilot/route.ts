@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { isPrimarySuperAdmin, SOLE_SUPER_ADMIN_LAST10 } from '@/lib/rbac';
+import { isPrimarySuperAdmin, isCopilotAuthorizedPhone } from '@/lib/rbac';
 import { getMediaUrl } from '@/lib/media';
 
 export const dynamic = 'force-dynamic';
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     const isBridgeVerified =
       Boolean(bridgeSecret) &&
       bridgeSecret === expectedSecret &&
-      senderLast10 === SOLE_SUPER_ADMIN_LAST10;
+      isCopilotAuthorizedPhone(senderLast10);
 
     if (!isBridgeVerified) {
       const supabase = createClient();

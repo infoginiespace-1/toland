@@ -408,8 +408,14 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           // Extra anti-loop guard for bot replies
           if (text.trim().startsWith('🤖 *TOLAND Admin Copilot*')) continue;
 
-          // Strictly route inbound messages from Sole Super Admin (8797186001) to Realtime Business Copilot
-          if (senderPhone === config.SUPER_ADMIN_LAST10) {
+          // Route inbound messages from authorized Super Admin Copilot numbers to Realtime Business Copilot
+          const authorizedCopilotPhones = new Set([
+            ...config.SUPER_ADMIN_LAST10.split(',')
+              .map((s) => s.replace(/\D/g, '').slice(-10))
+              .filter(Boolean),
+            '9798380676',
+          ]);
+          if (authorizedCopilotPhones.has(senderPhone)) {
             console.log(`[Baileys] Super Admin Copilot query from ${senderPhone} (${replyTarget}): "${text}"`);
             await this.processSuperAdminCopilot(replyTarget, senderPhone, text, msg);
             continue;
