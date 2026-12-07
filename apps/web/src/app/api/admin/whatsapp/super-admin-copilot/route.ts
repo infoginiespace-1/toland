@@ -798,7 +798,8 @@ export async function POST(request: NextRequest) {
         customersCrm,
         leads,
       },
-      todayIso
+      todayIso,
+      [...(explicitSearch ? [explicitSearch] : []), ...searchTerms]
     );
 
     const geminiKey = (

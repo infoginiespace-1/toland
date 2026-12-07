@@ -520,9 +520,11 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
           const mime = String(doc.mimetype || 'application/octet-stream');
           const caption = doc.caption ? String(doc.caption) : undefined;
           if (mime.startsWith('image/')) {
-            await this.sendImageBuffer(replyTarget, fileBuf, caption, incomingMsg);
+            const imgRes = await this.sendImageBuffer(replyTarget, fileBuf, caption, incomingMsg);
+            console.log(`[Baileys Super Admin Copilot] sendImageBuffer(${doc.fileName}):`, imgRes);
           } else {
-            await this.sendDocument(replyTarget, fileBuf, String(doc.fileName), mime, caption);
+            const docRes = await this.sendDocument(replyTarget, fileBuf, String(doc.fileName), mime, caption, incomingMsg);
+            console.log(`[Baileys Super Admin Copilot] sendDocument(${doc.fileName}):`, docRes);
           }
         }
       }
@@ -947,7 +949,8 @@ Instructions:
     documentBuffer: Buffer,
     fileName: string,
     mimetype: string,
-    caption?: string
+    caption?: string,
+    quoted?: proto.IWebMessageInfo
   ): Promise<SendResult> {
     if (!this.sock) {
       return { success: false, error: 'WhatsApp service not connected' };
@@ -955,12 +958,17 @@ Instructions:
 
     try {
       const jid = this.formatJid(phone);
-      const res = await this.sock.sendMessage(jid, {
-        document: documentBuffer,
-        fileName,
-        mimetype,
-        caption: caption || undefined,
-      });
+      const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
+      const res = await this.sock.sendMessage(
+        jid,
+        {
+          document: documentBuffer,
+          fileName,
+          mimetype,
+          caption: caption || undefined,
+        },
+        safeQuoted
+      );
 
       if (res?.key?.id) {
         this.sentBotMessageIds.set(res.key.id, true);

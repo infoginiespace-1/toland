@@ -53,6 +53,40 @@ function safeStr(val: any, maxLen = 42): string {
   return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s || '-';
 }
 
+function normalizeCompact(val: any): string {
+  return String(val ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const REPORT_STOP_TOKENS = new Set([
+  'pdf', 'excel', 'xlsx', 'xls', 'csv', 'sheet', 'spreadsheet', 'image', 'img', 'png', 'jpg',
+  'photo', 'pic', 'chart', 'card', 'report', 'document', 'statement', 'bhejo', 'dikhao', 'batao',
+  'invoice', 'invoices', 'bill', 'bills', 'order', 'orders', 'stock', 'inventory', 'wholesale',
+  'karigar', 'karigars', 'challan', 'challans', 'employee', 'employees', 'attendance', 'customer',
+  'customers', 'expense', 'expenses', 'production', 'raw', 'material', 'materials', 'summary', 'data',
+]);
+
+function filterDatasetRows(
+  rows: (string | number)[][],
+  searchTerms: string[] = []
+): { rows: (string | number)[][]; matchedTerms: string[] } {
+  const activeTerms = searchTerms
+    .map((t) => normalizeCompact(t))
+    .filter((t) => t.length >= 2 && !REPORT_STOP_TOKENS.has(t));
+
+  if (activeTerms.length === 0 || rows.length === 0) {
+    return { rows, matchedTerms: [] };
+  }
+
+  const filtered = rows.filter((row) => {
+    const joined = normalizeCompact(row.join(' '));
+    return activeTerms.some((term) => joined.includes(term));
+  });
+
+  if (filtered.length > 0) {
+    return { rows: filtered, matchedTerms: activeTerms };
+  }
+  return { rows, matchedTerms: [] };
+}
 function escapeXml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -590,12 +624,28 @@ export function generateImageDocument(dataset: ReportDataset): GeneratedCopilotD
 export function generateRequestedDocuments(
   message: string,
   collections: CopilotRawCollections,
-  todayIso: string
+  todayIso: string,
+  searchTerms: string[] = []
 ): GeneratedCopilotDocument[] {
   const { formats, datasetKey } = detectReportIntent(message);
   if (formats.length === 0) return [];
 
-  const dataset = buildReportDataset(datasetKey, collections, todayIso);
+  const baseDataset = buildReportDataset(datasetKey, collections, todayIso);
+  const { rows: filteredRows, matchedTerms } = filterDatasetRows(baseDataset.rows, searchTerms);
+  const dataset: ReportDataset =
+    matchedTerms.length > 0
+      ? {
+          ...baseDataset,
+          rows: filteredRows,
+          subtitle: `${baseDataset.subtitle} | Filtered (${matchedTerms.join(', ')}): ${filteredRows.length} match(es)`,
+          filenameSlug: `${baseDataset.filenameSlug}_${matchedTerms[0]}`,
+          summaryLines: [
+            `Filter: ${matchedTerms.join(', ')}`,
+            `Matching Records: ${filteredRows.length}`,
+          ],
+        }
+      : baseDataset;
+
   const docs: GeneratedCopilotDocument[] = [];
 
   for (const fmt of formats) {
