@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -251,6 +252,14 @@ export async function POST(request: NextRequest) {
       source_module: 'erp_expenses',
       source_id: data.id,
       notes: `${title.trim()} (${newExpense.category_name})`,
+    });
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'expense',
+      entityId: data.id,
+      action: 'expense_recorded',
+      description: `Recorded expense "${title.trim()}" (₹${totalAmt}) via ${payment_mode || 'cash'}`,
     });
 
     return NextResponse.json({

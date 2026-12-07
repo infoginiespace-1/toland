@@ -341,7 +341,7 @@ export async function POST(request: NextRequest) {
     const wantsLogisticsOps = /bilty|transporter|bin|warehouse|rack|stock\s*ledger|po item|delivery|dispatch|shipment/.test(qLower);
     const wantsOrderItemOps = /item|review|rating|history|tier|return|cancel|refund/.test(qLower);
     const wantsHrOps = /leave|chutti|advance|salary|payroll|hr|employee|staff|fse|field|attendance|hajri|present|absent|slip/.test(qLower);
-    const wantsCrmFieldOps = /followup|follow|activity|field|fse|sample|kit|ta|da|crm|lead|customer|directory/.test(qLower);
+    const wantsCrmFieldOps = /followup|follow|activity|activities|audit|kisne|entry|field|fse|sample|kit|ta|da|crm|lead|customer|directory/.test(qLower);
     const wantsMktWaOps = /discrepancy|claim|marketplace|amazon|flipkart|meesho|whatsapp|campaign|template|autoreply/.test(qLower);
     const wantsImages =
       /\b(image|images|photo|photos|pic|pics|tasveer)\b/.test(qLower) ||

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 import { adjustVariantStock } from '@/lib/stock-helper';
+import { logUserActivity } from '@/lib/activity-logger';
 import {
   calculateGstSplit,
   generateAccountingDocNo,
@@ -240,6 +241,14 @@ export async function POST(request: NextRequest) {
           }
         }
       }
+
+      await logUserActivity({
+        user: auth.user,
+        entityType: 'b2b_invoice',
+        entityId: inv.id,
+        action: 'invoice_created',
+        description: `Generated B2B Tax Invoice ${invoiceNo} for ${party_name} (₹${split.grandTotal}, ${totalQty} pcs)`,
+      });
 
       return NextResponse.json({ success: true, invoice: inv });
     }

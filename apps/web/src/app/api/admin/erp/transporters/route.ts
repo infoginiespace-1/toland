@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 import { postAccountingVoucher } from '@/lib/accounting';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -185,6 +186,14 @@ export async function POST(request: NextRequest) {
         });
         await triggerBridgeEndpoint('/trigger-queue');
       }
+
+      await logUserActivity({
+        user: auth.user,
+        entityType: 'shipment_bilty',
+        entityId: bilty.id,
+        action: 'bilty_created',
+        description: `Created Bilty ${bilty_no} for ${party_name} (${destination_city}, ${bales_cartons_count} bales)`,
+      });
 
       return NextResponse.json({ success: true, bilty });
     }

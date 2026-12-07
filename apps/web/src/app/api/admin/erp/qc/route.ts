@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,6 +137,14 @@ export async function POST(request: NextRequest) {
           .eq('id', stageRow.id);
       }
     }
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'qc_inspection',
+      entityId: inspection.id,
+      action: 'qc_logged',
+      description: `Logged QC ${qcNo} (${computedStatus}: Pass ${passNum}, Rework ${reworkNum}, Reject ${rejectNum})`,
+    });
 
     return NextResponse.json({ success: true, inspection });
   } catch (err: any) {

@@ -169,6 +169,8 @@ export function detectReportIntent(message: string): {
     datasetKey = 'wa_campaigns';
   } else if (/\b(field\s*visit|field\s*collection|fse\s*visit|vasooli|collection|receipt)\b/i.test(q)) {
     datasetKey = 'field_sales';
+  } else if (/\b(activity|activities|audit|kisne|entry\s*log|user\s*log)\b/i.test(q)) {
+    datasetKey = 'activities';
   } else if (/\b(lead|followup|follow\s*up)\b/i.test(q)) {
     datasetKey = 'leads';
   } else if (/\b(customer|crm|client)\b/i.test(q)) {
@@ -893,6 +895,27 @@ export function buildReportDataset(
         rows,
         rowDates: visits.map((v: any) => String(v.created_at || '').slice(0, 10)),
         summaryLines: [`Total Visits: ${visits.length}`],
+      };
+    }
+
+    case 'activities': {
+      const list = (dyn?.crm_and_field_ops?.activities || []).slice(0, MAX_ROWS);
+      const rows = list.map((a: any) => [
+        safeStr(String(a.created_at || '').slice(0, 16).replace('T', ' '), 16),
+        safeStr(a.actor_name || 'System', 22),
+        safeStr(a.entity_type || a.activity_type || '-', 18),
+        safeStr(a.action || '-', 16),
+        safeStr(a.description, 40),
+      ]);
+      return {
+        key: 'activities',
+        title: 'TOLAND DENIM - USER ACTIVITY & AUDIT LOG',
+        subtitle: `Generated on ${todayIso} | Entries: ${list.length}`,
+        filenameSlug: `TOLAND_User_Activity_Log_${todayIso}`,
+        columns: ['Date/Time', 'User / Employee', 'Module', 'Action', 'Description'],
+        rows,
+        rowDates: list.map((a: any) => String(a.created_at || '').slice(0, 10)),
+        summaryLines: [`Logged Activities: ${list.length}`],
       };
     }
 

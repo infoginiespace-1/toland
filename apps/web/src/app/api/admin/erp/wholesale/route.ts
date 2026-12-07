@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,6 +141,14 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'wholesale_order',
+      entityId: order.id,
+      action: 'wholesale_created',
+      description: `Created wholesale order ${order.quote_no || order.order_no || order.id} for ${buyer_company || buyer_name} (₹${totalAmount})`,
+    });
+
     return NextResponse.json({ success: true, order });
   } catch (err: any) {
     console.error('[Admin ERP Wholesale POST Error]:', err);
@@ -238,6 +247,16 @@ export async function PUT(request: NextRequest) {
         });
       }
 
+      if (deltaPaid > 0) {
+        await logUserActivity({
+          user: auth.user,
+          entityType: 'wholesale_order',
+          entityId: id,
+          action: 'wholesale_payment',
+          description: `Recorded wholesale Khata payment ₹${deltaPaid} for ${existing.quote_no || existing.order_no || id} (${existing.buyer_company || existing.buyer_name})`,
+        });
+      }
+
       return NextResponse.json({ success: true, order: updated });
     }
 
@@ -311,6 +330,13 @@ export async function PUT(request: NextRequest) {
       .single()) as any;
 
     if (error) throw error;
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'wholesale_order',
+      entityId: id,
+      action: 'wholesale_status_updated',
+      description: `Updated wholesale order ${existing.quote_no || existing.order_no || id} status to ${nextStatus}`,
+    });
     return NextResponse.json({ success: true, order: updated });
   } catch (err: any) {
     console.error('[Admin ERP Wholesale PUT Error]:', err);

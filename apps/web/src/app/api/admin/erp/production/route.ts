@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -278,6 +279,14 @@ export async function POST(request: NextRequest) {
         .update({ consumed_materials: consumedSnapshot })
         .eq('id', batch.id);
     }
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'production_order',
+      entityId: batch.id,
+      action: 'production_batch_created',
+      description: `Started production batch ${batch.batch_no || batch.order_no || batch.id} (Planned: ${batch.planned_qty} pcs)`,
+    });
 
     return NextResponse.json({
       success: true,

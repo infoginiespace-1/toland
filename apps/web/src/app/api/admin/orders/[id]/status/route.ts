@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postD2cOrderAccounting } from '@/lib/d2c-orders';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -150,6 +151,14 @@ export async function PUT(
         metadata: { order_no: orderNo, order_id: id, status },
       } as any);
     }
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'order',
+      entityId: id,
+      action: 'order_status_updated',
+      description: `Updated D2C order #${order.order_no} status to ${status}${payment_status ? ` (payment: ${payment_status})` : ''}`,
+    });
 
     return NextResponse.json({ success: true, message: `Order status updated to ${status}` });
   } catch (err: any) {

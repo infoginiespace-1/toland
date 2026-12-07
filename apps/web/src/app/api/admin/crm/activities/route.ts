@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { resolveActorName } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 

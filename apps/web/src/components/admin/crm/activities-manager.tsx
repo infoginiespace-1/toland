@@ -28,6 +28,10 @@ interface ActivityItem {
   customer_id?: string | null;
   lead_id?: string | null;
   activity_type: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  action?: string | null;
+  actor_name?: string | null;
   description: string;
   metadata?: any;
   created_at: string;
@@ -54,9 +58,18 @@ export function ActivitiesManager({
 }: ActivitiesManagerProps) {
   const router = useRouter();
 
-  // Search & Type Filter
+  // Search, Type & Actor Filter
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [actorFilter, setActorFilter] = useState<string>('all');
+
+  const actorOptions = Array.from(
+    new Set(
+      activities
+        .map((a) => String(a.actor_name || '').trim())
+        .filter(Boolean)
+    )
+  ).sort();
 
   // Log Activity Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -77,6 +90,8 @@ export function ActivitiesManager({
         return { icon: ShoppingBag, color: 'bg-amber-100 text-amber-700 border-amber-200', label: 'Wholesale Order' };
       case 'status_change':
         return { icon: TrendingUp, color: 'bg-purple-100 text-purple-700 border-purple-200', label: 'Pipeline Shift' };
+      case 'audit':
+        return { icon: Package, color: 'bg-emerald-50 text-emerald-800 border-emerald-200', label: 'Data Entry / Audit' };
       default:
         return { icon: FileText, color: 'bg-gray-100 text-gray-700 border-gray-200', label: 'Internal Note' };
     }
@@ -128,12 +143,15 @@ export function ActivitiesManager({
   const filteredActivities = sortByLatest(
     activities.filter((a) => {
       if (typeFilter !== 'all' && a.activity_type !== typeFilter) return false;
+      if (actorFilter !== 'all' && String(a.actor_name || '').trim() !== actorFilter) return false;
       if (search) {
         const q = search.toLowerCase();
-        const matchDesc = a.description.toLowerCase().includes(q);
+        const matchDesc = (a.description || '').toLowerCase().includes(q);
+        const matchActor = (a.actor_name || '').toLowerCase().includes(q);
+        const matchEntity = (a.entity_type || '').toLowerCase().includes(q);
         const matchLead = a.lead?.name.toLowerCase().includes(q) || a.lead?.phone.includes(q);
         const matchCust = a.customer?.name.toLowerCase().includes(q) || a.customer?.phone.includes(q);
-        return matchDesc || matchLead || matchCust;
+        return matchDesc || matchActor || matchEntity || matchLead || matchCust;
       }
       return true;
     })
@@ -144,17 +162,19 @@ export function ActivitiesManager({
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#14532D]">CRM Activity Audit Feed</h1>
+          <h1 className="text-2xl font-bold text-[#14532D]">Global Activity & User Audit Log</h1>
           <p className="text-sm text-gray-600 mt-1">
-            Chronological audit log of customer calls, WhatsApp dispatches, order updates, and status shifts.
+            Track which user or employee performed every data entry, stock adjustment, order update, invoice, and CRM action.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <ModuleExportBar
-            moduleTitle="CRM Activity Audit Feed"
-            filePrefix="TOLAND-CRM-Activities"
+            moduleTitle="Global Activity & User Audit Log"
+            filePrefix="TOLAND-Activity-Audit"
             columns={[
               { header: 'Date', accessor: (a) => new Date(a.created_at).toLocaleString('en-IN') },
+              { header: 'User / Employee', accessor: (a) => a.actor_name || 'System' },
+              { header: 'Module', accessor: (a) => a.entity_type || a.activity_type },
               { header: 'Type', key: 'activity_type' },
               { header: 'Contact', accessor: (a) => a.lead?.name || a.customer?.name || '' },
               { header: 'Phone', accessor: (a) => a.lead?.phone || a.customer?.phone || '' },
@@ -176,7 +196,7 @@ export function ActivitiesManager({
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {['all', 'call', 'message', 'order', 'status_change', 'note'].map((t) => (
+          {['all', 'audit', 'call', 'message', 'order', 'status_change', 'note'].map((t) => (
             <button
               key={t}
               onClick={() => setTypeFilter(t)}
@@ -186,20 +206,35 @@ export function ActivitiesManager({
                   : 'bg-[#F0F7F2] text-gray-700 hover:bg-[#E3EFE7]'
               }`}
             >
-              {t === 'all' ? 'All Activities' : t.replace('_', ' ')}
+              {t === 'all' ? 'All Activities' : t === 'audit' ? 'Data Entries' : t.replace('_', ' ')}
             </button>
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search activity description or buyer..."
-            className="w-full pl-9 pr-3.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-[#F0F7F2]/40 focus:outline-none focus:ring-1 focus:ring-[#14532D]"
-          />
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <select
+            value={actorFilter}
+            onChange={(e) => setActorFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-[#F0F7F2]/40 focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+          >
+            <option value="all">All Users / Employees</option>
+            {actorOptions.map((actor) => (
+              <option key={actor} value={actor}>
+                {actor}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search user, module, description..."
+              className="w-full pl-9 pr-3.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-[#F0F7F2]/40 focus:outline-none focus:ring-1 focus:ring-[#14532D]"
+            />
+          </div>
         </div>
       </div>
 
@@ -234,10 +269,21 @@ export function ActivitiesManager({
                   {/* Activity Details Card */}
                   <div className="flex-1 bg-gray-50/70 p-4 rounded-xl border border-gray-200 hover:border-[#CFE0D5] transition space-y-1.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full capitalize ${conf.color}`}>
                           {conf.label}
                         </span>
+                        {act.actor_name && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-white">
+                            <User className="w-3 h-3" />
+                            By: {act.actor_name}
+                          </span>
+                        )}
+                        {act.entity_type && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-gray-200/80 text-gray-700">
+                            {act.entity_type.replace(/_/g, ' ')}
+                          </span>
+                        )}
                         {contactName && (
                           <span className="text-xs font-bold text-gray-900 flex items-center gap-1">
                             {isLead ? <Building className="w-3.5 h-3.5 text-gray-500" /> : <User className="w-3.5 h-3.5 text-gray-500" />}

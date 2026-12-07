@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { adjustRawMaterialStock } from '@/lib/stock-helper';
+import { logUserActivity } from '@/lib/activity-logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -157,6 +158,13 @@ export async function POST(request: NextRequest) {
         .select(`*, raw_material:raw_materials(id, name, type)`);
 
       if (error) throw error;
+      await logUserActivity({
+        user: auth.user,
+        entityType: 'fabric_roll',
+        entityId: data?.[0]?.id || null,
+        action: 'fabric_rolls_added',
+        description: `Added ${newRolls.length} fabric roll(s) from ${mill_name} (Lot: ${lot_no}, Shade: ${shade})`,
+      });
       return NextResponse.json({ success: true, rolls: data });
     }
 
