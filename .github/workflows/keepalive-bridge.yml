@@ -1,0 +1,28 @@
+name: Keepalive WhatsApp Bridge
+
+on:
+  schedule:
+    # Ping Render free service every 5 minutes to prevent 15-minute idle sleep
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-bridge:
+    name: Ping Render Health Endpoint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake / Keep Alive WhatsApp Bridge
+        run: |
+          URL="https://toland-whatsapp-bridge.onrender.com/health"
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 50 "$URL" || true)
+          echo "First ping HTTP status: $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            echo "Bridge may be cold-starting, retrying in 8s..."
+            sleep 8
+            STATUS2=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 50 "$URL" || true)
+            echo "Retry ping HTTP status: $STATUS2"
+            if [ "$STATUS2" != "200" ]; then
+              echo "Warning: Bridge health returned $STATUS2"
+              exit 1
+            fi
+          fi

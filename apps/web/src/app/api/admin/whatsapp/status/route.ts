@@ -14,9 +14,10 @@ export async function GET() {
   const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
 
   // 1. Try querying the bridge directly (live status)
+  let bridgeWaking = false;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const res = await fetch(`${bridgeUrl}/status`, {
       headers: {
@@ -32,6 +33,7 @@ export async function GET() {
       return NextResponse.json({
         success: true,
         source: 'bridge_live',
+        bridge_waking: false,
         status: data.status,
         connected_phone: data.connected_phone,
         last_seen: data.last_seen,
@@ -39,8 +41,11 @@ export async function GET() {
         uptime: data.uptime,
       });
     }
+    bridgeWaking = true;
   } catch (bridgeErr) {
-    // Bridge offline or sleeping, fall back to DB
+    // Bridge offline or sleeping, trigger non-blocking wake-up ping & fall back to DB
+    bridgeWaking = true;
+    fetch(`${bridgeUrl}/health`, { cache: 'no-store' }).catch(() => {});
   }
 
   // 2. Fallback: Query wa_sessions, wa_settings & queue counters from Supabase with admin privileges
@@ -79,6 +84,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       source: 'database_fallback',
+      bridge_waking: bridgeWaking,
       status: (session as any)?.status || 'disconnected',
       connected_phone: (session as any)?.connected_phone || null,
       qr: (session as any)?.qr || null,

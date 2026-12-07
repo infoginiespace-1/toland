@@ -36,7 +36,7 @@ export default async function AdminWhatsAppPage() {
   const fetchBridgeStatus = async () => {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 900);
+      const timeout = setTimeout(() => controller.abort(), 2500);
       const res = await fetch(`${bridgeUrl}/status`, {
         headers: { 'x-bridge-secret': secret },
         cache: 'no-store',
@@ -45,6 +45,8 @@ export default async function AdminWhatsAppPage() {
       clearTimeout(timeout);
       if (res.ok) return await res.json();
     } catch {
+      // Trigger non-blocking wake-up ping if bridge is cold-starting
+      fetch(`${bridgeUrl}/health`, { cache: 'no-store' }).catch(() => {});
       return null;
     }
     return null;

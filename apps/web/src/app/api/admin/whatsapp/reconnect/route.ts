@@ -11,15 +11,27 @@ export async function POST() {
     const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
     const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
     const res = await fetch(`${bridgeUrl}/reconnect`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-bridge-secret': secret,
       },
+      signal: controller.signal,
+      cache: 'no-store',
     });
+    clearTimeout(timeout);
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data: any = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = { error: 'WhatsApp bridge is waking up from sleep. Please retry in a few seconds.' };
+    }
+
     if (!res.ok) {
       return NextResponse.json(
         { error: data.error || 'Failed to reconnect bridge' },

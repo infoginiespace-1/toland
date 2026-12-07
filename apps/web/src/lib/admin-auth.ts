@@ -89,18 +89,19 @@ export async function verifyApiPermission(
 }
 
 export async function triggerBridgeEndpoint(
-  path: '/trigger-queue' | '/resume' | '/pause'
+  path: '/health' | '/trigger-queue' | '/resume' | '/pause'
 ): Promise<void> {
   const bridgeUrl =
     process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
   const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1800);
+    const timer = setTimeout(() => controller.abort(), 5000);
     await fetch(`${bridgeUrl}${path}`, {
-      method: 'POST',
+      method: path === '/health' ? 'GET' : 'POST',
       headers: { 'x-bridge-secret': secret },
       signal: controller.signal,
+      cache: 'no-store',
     });
     clearTimeout(timer);
   } catch {

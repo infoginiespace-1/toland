@@ -28,6 +28,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
   const [reconnecting, setReconnecting] = useState(false);
   const [testPhone, setTestPhone] = useState('');
   const [testSending, setTestSending] = useState(false);
+  const [bridgeWaking, setBridgeWaking] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const supabase = createClient();
@@ -40,6 +41,7 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.status) {
+            setBridgeWaking(Boolean(data.bridge_waking));
             setSession((prev: any) => ({
               ...(prev || {}),
               status: data.status,
@@ -213,6 +215,11 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-2xs font-extrabold bg-warning/15 text-warning border border-warning/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-warning"></span>
                 Live Socket
+              </span>
+            ) : bridgeWaking ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-2xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                Waking Bridge...
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-2xs font-semibold bg-muted/15 text-muted">

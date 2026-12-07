@@ -25,6 +25,8 @@ export async function POST(request: Request) {
     const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
     const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
     const res = await fetch(`${bridgeUrl}/pair-code`, {
       method: 'POST',
       headers: {
@@ -32,9 +34,19 @@ export async function POST(request: Request) {
         'x-bridge-secret': secret,
       },
       body: JSON.stringify({ phone: formattedPhone }),
+      signal: controller.signal,
+      cache: 'no-store',
     });
+    clearTimeout(timeout);
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data: any = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = { error: 'WhatsApp bridge is waking up from sleep. Please try again in a few seconds.' };
+    }
+
     if (!res.ok) {
       return NextResponse.json(
         { error: data.error || 'Failed to request pairing code from WhatsApp bridge' },
