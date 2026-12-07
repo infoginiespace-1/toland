@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { postAccountingVoucher, round2 } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -174,12 +175,13 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Wholesale order not found' }, { status: 404 });
     }
 
-    // 1. Update Khata Payment
+    // 1. Update Khata Payment (+ sync Party Ledger & Accounting Day Book / Cash-Bank)
     if (action === 'update_payment') {
       const nextPaid = Math.max(0, Number(paid_amount ?? existing.paid_amount ?? 0));
       const total = Number(existing.total_amount || 0);
       const nextPaymentStatus =
         total > 0 && nextPaid >= total ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid';
+      const deltaPaid = round2(Math.max(0, nextPaid - Number(existing.paid_amount || 0)));
 
       const { data: updated, error } = (await (supabase.from('erp_wholesale_orders') as any)
         .update({
@@ -193,6 +195,49 @@ export async function PUT(request: NextRequest) {
         .single()) as any;
 
       if (error) throw error;
+
+      if (deltaPaid > 0) {
+        const partyName = String(existing.buyer_company || existing.buyer_name || 'B2B Party').trim();
+        const docRef = existing.quote_no || existing.order_no || id;
+
+        const { data: lastLedger } = await (supabase.from('erp_party_ledger') as any)
+          .select('balance')
+          .eq('party_name', partyName)
+          .order('entry_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const prevBal = Number(lastLedger?.balance || 0);
+        await (supabase.from('erp_party_ledger') as any).insert({
+          party_name: partyName,
+          party_gstin: existing.buyer_gst || null,
+          entry_date: new Date().toISOString().split('T')[0],
+          doc_type: 'payment',
+          doc_no: docRef,
+          debit_amount: 0,
+          credit_amount: deltaPaid,
+          balance: round2(prevBal - deltaPaid),
+          notes: `Wholesale Khata payment received for ${docRef}`,
+        });
+
+        await postAccountingVoucher(supabase, {
+          voucher_type: 'receipt',
+          account_id: body.account_id || null,
+          party_type: 'customer',
+          party_id: existing.customer_crm_id || null,
+          party_name: partyName,
+          party_gstin: existing.buyer_gst || null,
+          taxable_amount: deltaPaid,
+          total_amount: deltaPaid,
+          payment_mode: body.payment_mode || 'cash',
+          utr_ref: docRef,
+          source_module: 'erp_wholesale',
+          source_id: id,
+          notes: `Wholesale Khata receipt (${docRef})`,
+        });
+      }
+
       return NextResponse.json({ success: true, order: updated });
     }
 

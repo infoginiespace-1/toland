@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { postAccountingVoucher } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -135,6 +136,24 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      // Auto-post freight expense when freight_mode is 'paid'
+      if (freight_mode === 'paid' && Number(freight_amount) > 0) {
+        await postAccountingVoucher(supabase, {
+          voucher_type: 'expense',
+          voucher_date: booking_date,
+          account_id: body.account_id || null,
+          party_type: 'transporter',
+          party_name: bilty.transporter?.name || 'Transporter Freight',
+          taxable_amount: Number(freight_amount),
+          total_amount: Number(freight_amount),
+          payment_mode: body.payment_mode || 'cash',
+          utr_ref: bilty_no,
+          source_module: 'erp_transporters',
+          source_id: bilty.id,
+          notes: `Freight paid for Bilty ${bilty_no} (${destination_city})`,
+        });
+      }
 
       // Optional instant WhatsApp Bilty Dispatch Alert
       if (send_whatsapp && receiver_phone) {

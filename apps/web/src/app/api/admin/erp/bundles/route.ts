@@ -416,6 +416,34 @@ export async function POST(request: NextRequest) {
 
       if (updErr) throw updErr;
 
+      // Sync completed bundle piece count with parent production_orders.completed_qty
+      if (isFinished && bundle.production_order_id) {
+        const [{ data: doneBundles }, { data: parentPo }] = await Promise.all([
+          supabase
+            .from('erp_production_bundles')
+            .select('piece_qty')
+            .eq('production_order_id', bundle.production_order_id)
+            .eq('status', 'completed'),
+          supabase
+            .from('production_orders')
+            .select('completed_qty')
+            .eq('id', bundle.production_order_id)
+            .maybeSingle(),
+        ]);
+
+        const bundleCompletedTotal = (doneBundles || []).reduce(
+          (sum: number, b: any) => sum + (Number(b.piece_qty) || 0),
+          0
+        );
+        const nextCompleted = Math.max(Number(parentPo?.completed_qty || 0), bundleCompletedTotal);
+        if (nextCompleted > Number(parentPo?.completed_qty || 0)) {
+          await supabase
+            .from('production_orders')
+            .update({ completed_qty: nextCompleted, updated_at: new Date().toISOString() })
+            .eq('id', bundle.production_order_id);
+        }
+      }
+
       return NextResponse.json({
         success: true,
         message: isFinished

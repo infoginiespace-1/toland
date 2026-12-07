@@ -118,6 +118,25 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
+    // Sync QC rejected pieces into linked production_stages.wastage
+    if (production_order_id && stage_name && rejectNum > 0) {
+      const { data: stageRow } = (await supabase
+        .from('production_stages')
+        .select('id, wastage')
+        .eq('production_order_id', production_order_id)
+        .eq('stage', stage_name)
+        .maybeSingle()) as any;
+
+      if (stageRow) {
+        await (supabase.from('production_stages') as any)
+          .update({
+            wastage: Math.max(0, Number(stageRow.wastage || 0) + rejectNum),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', stageRow.id);
+      }
+    }
+
     return NextResponse.json({ success: true, inspection });
   } catch (err: any) {
     console.error('[Admin ERP QC POST Error]:', err);

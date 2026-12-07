@@ -195,8 +195,22 @@ export async function PUT(request: NextRequest) {
         ? Math.max(0, Math.round(Number(qty_rejected)))
         : existing.qty_rejected;
 
+    let effectiveRate =
+      body.rate_per_piece !== undefined
+        ? Math.max(0, Number(body.rate_per_piece))
+        : Number(existing.rate_per_piece || 0);
+
+    if (effectiveRate <= 0 && existing.karigar_id) {
+      const { data: karigarRow } = (await supabase
+        .from('erp_karigars')
+        .select('rate_per_piece')
+        .eq('id', existing.karigar_id)
+        .maybeSingle()) as any;
+      effectiveRate = Number(karigarRow?.rate_per_piece || 0);
+    }
+
     const totalWage =
-      Math.round(nextReturned * Number(existing.rate_per_piece || 0) * 100) / 100;
+      Math.round(nextReturned * effectiveRate * 100) / 100;
     const nextPaid =
       paid_amount !== undefined
         ? Math.max(0, Number(paid_amount))
@@ -216,6 +230,7 @@ export async function PUT(request: NextRequest) {
       .update({
         qty_returned: nextReturned,
         qty_rejected: nextRejected,
+        rate_per_piece: effectiveRate,
         total_wage: totalWage,
         paid_amount: nextPaid,
         status: nextStatus,
@@ -228,6 +243,32 @@ export async function PUT(request: NextRequest) {
       .single()) as any;
 
     if (error) throw error;
+
+    // Sync returned/rejected quantities to linked production_stages row if present
+    if (
+      existing.production_order_id &&
+      existing.process_stage &&
+      (qty_returned !== undefined || qty_rejected !== undefined)
+    ) {
+      const { data: stageRow } = (await supabase
+        .from('production_stages')
+        .select('id, qty_out, wastage')
+        .eq('production_order_id', existing.production_order_id)
+        .eq('stage', existing.process_stage)
+        .maybeSingle()) as any;
+
+      if (stageRow) {
+        const deltaReturned = nextReturned - Number(existing.qty_returned || 0);
+        const deltaRejected = nextRejected - Number(existing.qty_rejected || 0);
+        await (supabase.from('production_stages') as any)
+          .update({
+            qty_out: Math.max(0, Number(stageRow.qty_out || 0) + deltaReturned),
+            wastage: Math.max(0, Number(stageRow.wastage || 0) + deltaRejected),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', stageRow.id);
+      }
+    }
 
     const deltaPaid = round2(Math.max(0, nextPaid - Number(existing.paid_amount || 0)));
     if (deltaPaid > 0) {
