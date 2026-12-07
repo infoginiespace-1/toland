@@ -518,6 +518,16 @@ export async function DELETE(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'Record ID required' }, { status: 400 });
 
     const table = target === 'ledger' ? 'erp_party_ledger' : 'erp_b2b_invoices';
+    if (table === 'erp_b2b_invoices') {
+      const { data: inv } = await adminDb
+        .from('erp_b2b_invoices')
+        .select('invoice_no')
+        .eq('id', id)
+        .maybeSingle();
+      if (inv?.invoice_no) {
+        await adminDb.from('erp_party_ledger').delete().eq('doc_no', inv.invoice_no);
+      }
+    }
     await deleteRowsWithCascade(adminDb, table, [id]);
     return NextResponse.json({ success: true, message: 'Record deleted' });
   } catch (err: any) {

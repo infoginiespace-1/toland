@@ -18,13 +18,14 @@ import {
   ExternalLink,
   ChevronDown,
   MessageSquare,
+  Trash2,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { computeReceivableAging, getApparelGstRate } from '@/lib/accounting';
 import { sortByPriorityAndLatest, INVOICE_STATUS_PRIORITY } from '@/lib/admin-sort';
 import { ModalDialog } from '@/components/ui/modal-dialog';
-import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface InvoiceItem {
   description: string;
@@ -130,6 +131,58 @@ export function InvoicesManager({
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<B2BInvoice | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDeleteInvoice = async (inv: B2BInvoice) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete B2B Tax Invoice',
+      message: `Delete invoice ${inv.invoice_no} (${inv.party_name}, ₹${Number(inv.grand_total).toLocaleString('en-IN')}) and its linked Khata entry?`,
+      confirmLabel: 'Delete Invoice',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(inv.id);
+    try {
+      const res = await fetch(`/api/admin/erp/invoices?target=invoice&id=${encodeURIComponent(inv.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete invoice');
+      setInvoices((prev) => prev.filter((item) => item.id !== inv.id));
+      setLedger((prev) => prev.filter((l) => l.doc_no !== inv.invoice_no));
+      showAppToast(`Invoice ${inv.invoice_no} deleted`, 'success');
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error deleting invoice', 'error');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleDeleteLedgerEntry = async (entry: PartyLedgerEntry) => {
+    const confirmed = await askAppConfirm({
+      title: 'Delete Khata Entry',
+      message: `Delete ${entry.doc_type.toUpperCase()} entry (${entry.party_name}${entry.doc_no ? `, ${entry.doc_no}` : ''}) from Party Khata?`,
+      confirmLabel: 'Delete Entry',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setDeletingId(entry.id);
+    try {
+      const res = await fetch(`/api/admin/erp/invoices?target=ledger&id=${encodeURIComponent(entry.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete Khata entry');
+      setLedger((prev) => prev.filter((l) => l.id !== entry.id));
+      showAppToast('Khata entry deleted', 'success');
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error deleting Khata entry', 'error');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   // Form State - New Invoice
   const [invoiceForm, setInvoiceForm] = useState({
@@ -759,6 +812,15 @@ export function InvoicesManager({
                           >
                             <Download className="w-3.5 h-3.5 inline mr-1" /> E-Way
                           </button>
+                          <button
+                            type="button"
+                            disabled={deletingId === inv.id}
+                            onClick={() => handleDeleteInvoice(inv)}
+                            className="p-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </td>
                       </tr>
                     );
@@ -811,12 +873,13 @@ export function InvoicesManager({
                   <th className="px-4 py-3 text-right text-emerald-600 font-semibold">Credit (-)</th>
                   <th className="px-4 py-3 text-right font-bold text-gray-900">Closing Balance</th>
                   <th className="px-4 py-3">Notes</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {filteredLedger.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
+                    <td colSpan={9} className="px-4 py-8 text-center text-gray-400">
                       No ledger entries found for this selection.
                     </td>
                   </tr>
@@ -854,6 +917,17 @@ export function InvoicesManager({
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500 max-w-xs truncate">
                         {l.notes || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={deletingId === l.id}
+                          onClick={() => handleDeleteLedgerEntry(l)}
+                          className="p-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                          title="Delete Khata Entry"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))

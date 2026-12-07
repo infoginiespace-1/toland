@@ -15,7 +15,7 @@ export const CHILD_DEPS: Record<string, Array<{ table: string; fk: string }>> = 
   ],
   erp_employees: [
     { table: 'erp_employee_attendance', fk: 'employee_id' },
-    { table: 'erp_employee_leaves', fk: 'employee_id' },
+    { table: 'erp_leave_requests', fk: 'employee_id' },
     { table: 'erp_employee_advances', fk: 'employee_id' },
     { table: 'erp_salary_slips', fk: 'employee_id' },
   ],

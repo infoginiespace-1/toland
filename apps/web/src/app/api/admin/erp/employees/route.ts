@@ -918,7 +918,7 @@ export async function DELETE(request: NextRequest) {
     const tableMap: Record<string, string> = {
       employee: 'erp_employees',
       attendance: 'erp_employee_attendance',
-      leave: 'erp_employee_leaves',
+      leave: 'erp_leave_requests',
       salary: 'erp_salary_slips',
     };
     const table = tableMap[target];
