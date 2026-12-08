@@ -19,11 +19,17 @@ interface CopilotMediaDoc {
   format?: string;
 }
 
+interface CopilotMediaImage {
+  url: string;
+  caption?: string;
+}
+
 export function SuperAdminCopilotCard() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
   const [docs, setDocs] = useState<CopilotMediaDoc[]>([]);
+  const [mediaImages, setMediaImages] = useState<CopilotMediaImage[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const downloadDoc = (doc: CopilotMediaDoc) => {
@@ -48,6 +54,7 @@ export function SuperAdminCopilotCard() {
     setLoading(true);
     setError(null);
     setDocs([]);
+    setMediaImages([]);
     try {
       const res = await fetch('/api/admin/whatsapp/super-admin-copilot', {
         method: 'POST',
@@ -59,6 +66,9 @@ export function SuperAdminCopilotCard() {
       setReply(data.reply || '');
       if (Array.isArray(data.media_documents)) {
         setDocs(data.media_documents);
+      }
+      if (Array.isArray(data.media_images)) {
+        setMediaImages(data.media_images);
       }
     } catch (err: any) {
       setError(err?.message || 'Error querying Super Admin Copilot');
@@ -142,6 +152,17 @@ export function SuperAdminCopilotCard() {
       {reply && (
         <div className="p-4 rounded-xl bg-[#F0F7F2]/70 border border-[#CFE0D5] text-xs text-gray-900 whitespace-pre-wrap font-sans leading-relaxed">
           {reply}
+        </div>
+      )}
+
+      {mediaImages.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {mediaImages.map((img, idx) => (
+            <div key={`${img.url}-${idx}`} className="rounded-xl overflow-hidden border border-[#CFE0D5] bg-white p-2 space-y-1.5">
+              <img src={img.url} alt={img.caption || `Product ${idx + 1}`} className="w-full h-40 object-cover rounded-lg" />
+              {img.caption && <p className="text-[11px] text-gray-600 line-clamp-2">{img.caption}</p>}
+            </div>
+          ))}
         </div>
       )}
 

@@ -106,7 +106,7 @@ export function detectReportIntent(message: string): {
   const q = message.toLowerCase();
   const formats: ReportFormat[] = [];
 
-  if (/\b(pdf|document|statement)\b/i.test(q)) formats.push('pdf');
+  if (/\b(pdf|document|statement|doc|docs)\b/i.test(q)) formats.push('pdf');
   if (/\b(excel|xlsx|xls|csv|sheet|spreadsheet)\b/i.test(q)) formats.push('xlsx');
   if (
     /\b(summary\s+image|report\s+image|chart|card|png|snapshot\s+image)\b/i.test(q) ||
@@ -116,6 +116,13 @@ export function detectReportIntent(message: string): {
       ))
   ) {
     formats.push('image');
+  }
+  if (
+    formats.length === 0 &&
+    /\b(report|hisab|file|export|download)\b/i.test(q) &&
+    /\b(bhejo|dikhao|do|dena|chahiye|send|generate|export|download)\b/i.test(q)
+  ) {
+    formats.push('pdf');
   }
 
   let datasetKey = 'overview';
@@ -251,7 +258,7 @@ export function buildReportDataset(
   todayIso: string,
   searchTerms: string[] = []
 ): ReportDataset {
-  const MAX_ROWS = 500;
+  const MAX_ROWS = 5000;
   const prodById = new Map<string, any>();
   for (const p of collections.products || []) {
     prodById.set(p.id, p);

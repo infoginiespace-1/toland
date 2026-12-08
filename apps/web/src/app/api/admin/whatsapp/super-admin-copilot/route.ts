@@ -6,6 +6,7 @@ import { getMediaUrl } from '@/lib/media';
 import { generateRequestedDocuments } from '@/lib/copilot-report-generator';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 function extractLast10(phone: string | null | undefined): string {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
         'orders',
         adminDb
           .from('orders')
-          .select('id, order_no, total, status, payment_method, payment_status, created_at')
+          .select('id, order_no, total, status, payment_method, payment_status, address_snapshot, created_at')
           .order('created_at', { ascending: false })
           .limit(200)
       ),
@@ -181,14 +182,14 @@ export async function POST(request: NextRequest) {
         'product_variants',
         adminDb
           .from('product_variants')
-          .select('id, product_id, sku, size, color, stock_qty, price')
-          .limit(1000)
+          .select('id, product_id, sku, size, color, fit, wash, stock_qty, price')
+          .limit(5000)
       ),
       safeQuery(
         'raw_materials',
         adminDb
           .from('raw_materials')
-          .select('id, name, unit, stock_qty, reorder_level')
+          .select('id, name, type, unit, stock_qty, reorder_level, unit_price')
           .limit(200)
       ),
       safeQuery(
@@ -199,9 +200,9 @@ export async function POST(request: NextRequest) {
         'production_orders',
         adminDb
           .from('production_orders')
-          .select('id, batch_no, status, planned_qty, completed_qty')
+          .select('id, order_no, status, planned_qty, completed_qty, notes, size_allocations')
           .order('created_at', { ascending: false })
-          .limit(100)
+          .limit(200)
       ),
       safeQuery(
         'erp_qc_inspections',
@@ -854,7 +855,7 @@ ${JSON.stringify(liveSnapshot, null, 2)}
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.15, maxOutputTokens: 1000 },
+                generationConfig: { temperature: 0.15, maxOutputTokens: 2500 },
               }),
             }
           );
@@ -865,7 +866,7 @@ ${JSON.stringify(liveSnapshot, null, 2)}
               usedModel = model;
               engine = 'gemini';
               const base = candidate.startsWith('🤖') ? candidate : `🤖 *TOLAND Admin Copilot*\n\n${candidate}`;
-              replyText = `${base}\n\n_⚡ Gemini AI (${model})_`;
+              replyText = `${base}\n\n_⚡ Toland AI_`;
               break;
             } else {
               geminiErrorReason = `${model}:empty_candidate`;
@@ -891,7 +892,7 @@ ${JSON.stringify(liveSnapshot, null, 2)}
         `👷 *Karigars & HR:* Karigars ${karigars.length} | Employees ${activeEmployees.length} | FSE ${fseEmployees.length} | Present ${presentTodayCount}\n` +
         `👥 *CRM Customers:* ${customersCrm.length} | Leads: ${leads.length}\n` +
         `💰 *Cash & Bank:* ${formatInr(totalBankCash)} | Month Expenses: ${formatInr(monthExpensesAmt)}\n\n` +
-        `_⚠️ Fallback Mode (${geminiErrorReason || 'gemini_unavailable'})_`;
+        `_⚠️ Toland AI Fallback (${geminiErrorReason || 'unavailable'})_`;
     }
 
     return NextResponse.json({
