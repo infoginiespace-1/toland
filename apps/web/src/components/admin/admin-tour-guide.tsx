@@ -146,7 +146,7 @@ const TOUR_STEPS: TourStep[] = [
     links: [
       { label: 'HR & Payroll', href: '/admin/erp/payroll' },
       { label: 'Expenses', href: '/admin/erp/expenses' },
-      { label: 'Cash & Bank', href: '/admin/erp/cash-bank' },
+      { label: 'Cash, Bank & Daily Rokad', href: '/admin/erp/cash-bank?tab=rokad' },
       { label: 'Accounting Day Book', href: '/admin/erp/accounting' },
     ],
   },

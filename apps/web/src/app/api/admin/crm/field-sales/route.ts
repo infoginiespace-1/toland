@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { triggerBridgeEndpoint, verifyApiPermission } from '@/lib/admin-auth';
 import { isPrimarySuperAdmin, resolveUserRole } from '@/lib/rbac';
+import { postAccountingVoucher } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -679,6 +680,20 @@ export async function PUT(request: NextRequest) {
         }
       }
 
+      if (nextStatus === 'verified' && Number(existing.amount || 0) > 0) {
+        await postAccountingVoucher(adminDb, {
+          voucher_type: 'receipt',
+          voucher_date: new Date().toISOString().split('T')[0],
+          party_name: existing.party_name || 'B2B Shop',
+          payment_mode: (existing.payment_mode || 'cash') as any,
+          utr_ref: existing.utr_ref || existing.receipt_no,
+          total_amount: Number(existing.amount || 0),
+          source_module: 'field_sales',
+          source_id: id,
+          notes: `Field Vasooli ${existing.receipt_no || ''} (${existing.rep_name || 'Rep'})`.trim(),
+        });
+      }
+
       await adminDb.from('activities').insert({
         entity_type: 'field_collection',
         entity_id: id,
@@ -751,6 +766,20 @@ export async function PUT(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      if (nextStatus === 'paid' && Number(updated.amount || 0) > 0) {
+        await postAccountingVoucher(adminDb, {
+          voucher_type: 'expense',
+          voucher_date: new Date().toISOString().split('T')[0],
+          party_name: updated.rep_name || 'Field Rep',
+          payment_mode: (body.payment_mode || 'cash') as any,
+          total_amount: Number(updated.amount || 0),
+          source_module: 'field_sales',
+          source_id: id,
+          notes: `Field TA/DA Paid (${updated.expense_type || 'travel'}${updated.beat_city ? ` · ${updated.beat_city}` : ''})`,
+        });
+      }
+
       return NextResponse.json({ success: true, expense: updated });
     }
 

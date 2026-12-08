@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Landmark,
   Wallet,
@@ -12,10 +12,21 @@ import {
   Loader2,
   ShieldCheck,
   Clock,
+  Search,
+  BookOpen,
+  Calculator,
+  MessageSquare,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { AccountingMigrationBanner } from '@/components/admin/erp/accounting-migration-banner';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
+import {
+  CASH_DENOMINATIONS,
+  computeDailyRokad,
+  computeDenominationTotal,
+} from '@/lib/rokad';
 
 interface CashBankManagerProps {
   initialData: {
@@ -29,8 +40,20 @@ interface CashBankManagerProps {
 
 export function CashBankManager({ initialData }: CashBankManagerProps) {
   const [data, setData] = useState(initialData);
-  const [activeTab, setActiveTab] = useState<'ledger' | 'reconcile'>('ledger');
+  const [activeTab, setActiveTab] = useState<'ledger' | 'rokad' | 'reconcile'>('rokad');
+  const [rokadDate, setRokadDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'ledger' || tab === 'rokad' || tab === 'reconcile') {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const [contraOpen, setContraOpen] = useState(false);
   const [entryOpen, setEntryOpen] = useState(false);
@@ -147,6 +170,52 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
     [data.vouchers]
   );
 
+  const rokadSummary = useMemo(
+    () =>
+      computeDailyRokad({
+        accounts: data.accounts || [],
+        vouchers: data.vouchers || [],
+        date: rokadDate,
+      }),
+    [data.accounts, data.vouchers, rokadDate]
+  );
+
+  const physicalGallaTotal = useMemo(
+    () => computeDenominationTotal(denomCounts),
+    [denomCounts]
+  );
+  const gallaDiff = Math.round((physicalGallaTotal - rokadSummary.closingCash) * 100) / 100;
+
+  const openQuickRokadEntry = (type: 'receipt' | 'payment') => {
+    const defaultCashAcc = (data.accounts || []).find((a) => a.account_type === 'cash');
+    setEntryForm({
+      voucher_type: type,
+      account_id: defaultCashAcc?.id || '',
+      amount: '',
+      voucher_date: rokadDate,
+      party_name: '',
+      payment_mode: 'cash',
+      utr_ref: '',
+      notes: '',
+    });
+    setEntryOpen(true);
+  };
+
+  const handleShareRokadWhatsApp = () => {
+    const msg =
+      `*TOLAND DAILY ROKAD BAHI (${rokadDate})*\n\n` +
+      `Opening Cash: ₹${rokadSummary.openingCash.toLocaleString('en-IN')}\n` +
+      `Total Jama (+): ₹${rokadSummary.totalJama.toLocaleString('en-IN')} (${rokadSummary.jamaRows.length} entries)\n` +
+      `Total Kharch (-): ₹${rokadSummary.totalKharch.toLocaleString('en-IN')} (${rokadSummary.kharchRows.length} entries)\n` +
+      `*Closing Cash (Galla): ₹${rokadSummary.closingCash.toLocaleString('en-IN')}*` +
+      (physicalGallaTotal > 0
+        ? `\nPhysical Note Count: ₹${physicalGallaTotal.toLocaleString('en-IN')} (${
+            gallaDiff === 0 ? 'TALLY MATCHED' : gallaDiff > 0 ? `Excess ₹${gallaDiff}` : `Short ₹${Math.abs(gallaDiff)}`
+          })`
+        : '');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="space-y-6">
       <AccountingMigrationBanner visible={data.migrationMissing} />
@@ -242,11 +311,23 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
         })}
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200">
+      {/* Tabs & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-2">
+        <div className="flex items-center gap-2 flex-wrap">
+        <button
+          onClick={() => setActiveTab('rokad')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold border-b-2 -mb-px ${
+            activeTab === 'rokad'
+              ? 'border-[#14532D] text-[#14532D]'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          Daily Rokad Bahi
+        </button>
         <button
           onClick={() => setActiveTab('ledger')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ${
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px ${
             activeTab === 'ledger'
               ? 'border-[#14532D] text-[#14532D]'
               : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -256,7 +337,7 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
         </button>
         <button
           onClick={() => setActiveTab('reconcile')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ${
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px ${
             activeTab === 'reconcile'
               ? 'border-[#14532D] text-[#14532D]'
               : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -264,7 +345,230 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
         >
           Gateway, COD &amp; Marketplace Reconciliation
         </button>
+        </div>
+        <div className="relative min-w-[200px] max-w-xs flex-1">
+          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search voucher #, party, UTR..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-white"
+          />
+        </div>
       </div>
+
+      {activeTab === 'rokad' && (
+        <div className="space-y-5">
+          {/* Rokad Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-gray-500 mb-0.5">
+                  Rokad Date
+                </label>
+                <input
+                  type="date"
+                  value={rokadDate}
+                  onChange={(e) => setRokadDate(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-[#CFE0D5] bg-[#F8FBF9] text-sm font-bold text-gray-900"
+                />
+              </div>
+              <span className="text-xs text-gray-500 hidden sm:inline">
+                Auto-syncs Cash receipts, Expenses, Karigar wages, B2B/Field Vasooli &amp; Bank Contra transfers.
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openQuickRokadEntry('receipt')}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+              >
+                <ArrowDownLeft className="w-3.5 h-3.5" />
+                + Cash Jama (In)
+              </button>
+              <button
+                type="button"
+                onClick={() => openQuickRokadEntry('payment')}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                - Cash Kharch (Out)
+              </button>
+              <button
+                type="button"
+                onClick={handleShareRokadWhatsApp}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] text-xs font-bold hover:bg-[#E3EFE7] cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                WhatsApp Night Summary
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm">
+              <span className="text-[11px] font-bold uppercase text-gray-500">Opening Cash (Baaki)</span>
+              <p className="text-xl font-black text-gray-900 mt-1 font-mono">
+                ₹{rokadSummary.openingCash.toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm">
+              <span className="text-[11px] font-bold uppercase text-emerald-700">Today Jama (+)</span>
+              <p className="text-xl font-black text-emerald-700 mt-1 font-mono">
+                +₹{rokadSummary.totalJama.toLocaleString('en-IN')}
+              </p>
+              <span className="text-[11px] text-gray-500">{rokadSummary.jamaRows.length} cash in entries</span>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-sm">
+              <span className="text-[11px] font-bold uppercase text-rose-700">Today Kharch (-)</span>
+              <p className="text-xl font-black text-rose-700 mt-1 font-mono">
+                -₹{rokadSummary.totalKharch.toLocaleString('en-IN')}
+              </p>
+              <span className="text-[11px] text-gray-500">{rokadSummary.kharchRows.length} cash out entries</span>
+            </div>
+            <div className="bg-[#14532D] text-white p-4 rounded-2xl shadow-sm">
+              <span className="text-[11px] font-bold uppercase text-emerald-200">Closing Cash (Galla)</span>
+              <p className="text-xl font-black mt-1 font-mono">
+                ₹{rokadSummary.closingCash.toLocaleString('en-IN')}
+              </p>
+              <span className="text-[11px] text-emerald-100">Opening + Jama - Kharch</span>
+            </div>
+          </div>
+
+          {/* 2-Column Indian Rokad Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Left: JAMA */}
+            <div className="bg-white rounded-2xl border border-emerald-200 overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
+                <h3 className="text-sm font-black text-emerald-900">JAMA (Cash In / Aamad)</h3>
+                <span className="text-xs font-mono font-bold text-emerald-700">
+                  ₹{rokadSummary.totalJama.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="divide-y divide-gray-100 max-h-[380px] overflow-y-auto">
+                {rokadSummary.jamaRows.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-gray-400">
+                    No cash Jama entries on {rokadDate}.
+                  </div>
+                ) : (
+                  rokadSummary.jamaRows.map((v) => (
+                    <div key={v.id} className="px-4 py-3 flex items-start justify-between gap-3 text-xs hover:bg-emerald-50/30">
+                      <div className="min-w-0">
+                        <div className="font-bold text-gray-900 truncate">{v.party_name || 'Cash Receipt'}</div>
+                        <div className="text-[11px] text-gray-500 font-mono">
+                          {v.voucher_no} · {v.voucher_type.toUpperCase()}
+                        </div>
+                        {v.notes && <div className="text-[11px] text-gray-500 mt-0.5 truncate">{v.notes}</div>}
+                      </div>
+                      <span className="font-mono font-black text-emerald-700 shrink-0">
+                        +₹{Number(v.total_amount || 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Right: KHARCH */}
+            <div className="bg-white rounded-2xl border border-rose-200 overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-rose-50 border-b border-rose-200 flex items-center justify-between">
+                <h3 className="text-sm font-black text-rose-900">KHARCH (Cash Out / Kharcha)</h3>
+                <span className="text-xs font-mono font-bold text-rose-700">
+                  ₹{rokadSummary.totalKharch.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="divide-y divide-gray-100 max-h-[380px] overflow-y-auto">
+                {rokadSummary.kharchRows.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-gray-400">
+                    No cash Kharch entries on {rokadDate}.
+                  </div>
+                ) : (
+                  rokadSummary.kharchRows.map((v) => (
+                    <div key={v.id} className="px-4 py-3 flex items-start justify-between gap-3 text-xs hover:bg-rose-50/30">
+                      <div className="min-w-0">
+                        <div className="font-bold text-gray-900 truncate">{v.party_name || 'Cash Expense'}</div>
+                        <div className="text-[11px] text-gray-500 font-mono">
+                          {v.voucher_no} · {v.voucher_type.toUpperCase()}
+                        </div>
+                        {v.notes && <div className="text-[11px] text-gray-500 mt-0.5 truncate">{v.notes}</div>}
+                      </div>
+                      <span className="font-mono font-black text-rose-700 shrink-0">
+                        -₹{Number(v.total_amount || 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Physical Galla Note Counter */}
+          <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-[#14532D]" />
+                <h3 className="text-sm font-black text-gray-900">
+                  Physical Galla / Note Counter (Day-End Cash Tally)
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-mono font-bold text-gray-700">
+                  Counted: ₹{physicalGallaTotal.toLocaleString('en-IN')}
+                </span>
+                {physicalGallaTotal > 0 && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                      gallaDiff === 0
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : gallaDiff > 0
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    {gallaDiff === 0
+                      ? '✓ Galla Tally Matched'
+                      : gallaDiff > 0
+                      ? `Excess +₹${gallaDiff.toLocaleString('en-IN')}`
+                      : `Short -₹${Math.abs(gallaDiff).toLocaleString('en-IN')}`}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5 text-xs">
+              {CASH_DENOMINATIONS.map((denom) => {
+                const count = denomCounts[denom] || 0;
+                return (
+                  <div key={denom} className="p-2.5 rounded-xl bg-[#F8FBF9] border border-[#CFE0D5]">
+                    <label className="block font-mono font-black text-[#14532D] mb-1">
+                      ₹{denom}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={count || ''}
+                      placeholder="0"
+                      onChange={(e) =>
+                        setDenomCounts((prev) => ({
+                          ...prev,
+                          [denom]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                        }))
+                      }
+                      className="w-full px-2 py-1 rounded-lg border border-gray-200 bg-white font-mono text-center"
+                    />
+                    <div className="text-[10px] text-gray-500 font-mono text-right mt-1">
+                      ₹{(denom * count).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'ledger' && (
         <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-x-auto shadow-sm">
@@ -288,7 +592,9 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
                   </td>
                 </tr>
               ) : (
-                cashBankVouchers.map((v) => {
+                cashBankVouchers
+                  .filter((v) => !searchTerm.trim() || `${v.voucher_no} ${v.party_name} ${v.utr_ref || ''} ${v.notes || ''} ${v.account?.name || ''}`.toLowerCase().includes(searchTerm.toLowerCase()))
+                  .map((v) => {
                   const isIn = v.voucher_type === 'receipt';
                   return (
                     <tr key={v.id} className="hover:bg-[#F8FBF9]/70">
