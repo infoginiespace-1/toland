@@ -150,6 +150,8 @@ export function StockMatrixView({
         color: string;
         fit: string;
         wash: string;
+        mrp?: number | null;
+        base_price?: number | null;
         bySize: Record<string, MatrixVariantItem>;
         totalQty: number;
       }
@@ -158,14 +160,17 @@ export function StockMatrixView({
     for (const v of filteredVariants) {
       const color = (v.color || 'Standard').trim() || 'Standard';
       const key = `${v.product_id}__${color.toLowerCase()}`;
+      const prodMeta = productById.get(v.product_id);
       if (!map.has(key)) {
         map.set(key, {
           key,
           product_id: v.product_id,
-          product_name: v.product?.name || 'Unnamed Lot',
+          product_name: v.product?.name || prodMeta?.name || 'Unnamed Lot',
           color,
           fit: v.fit || '',
           wash: v.wash || '',
+          mrp: prodMeta?.mrp ?? null,
+          base_price: prodMeta?.base_price ?? null,
           bySize: {},
           totalQty: 0,
         });
@@ -179,7 +184,7 @@ export function StockMatrixView({
       const pCmp = a.product_name.localeCompare(b.product_name);
       return pCmp !== 0 ? pCmp : a.color.localeCompare(b.color);
     });
-  }, [filteredVariants]);
+  }, [filteredVariants, productById]);
 
   const totalPieces = useMemo(
     () => filteredVariants.reduce((s, v) => s + Number(v.stock_qty || 0), 0),

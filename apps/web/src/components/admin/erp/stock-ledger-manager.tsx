@@ -94,6 +94,10 @@ export function StockLedgerManager({
     return [
       { header: 'Lot / Style', accessor: (r: any) => r.product_name || 'Unnamed Lot' },
       { header: 'Color', accessor: (r: any) => r.color || 'Standard' },
+      { header: 'Fit', accessor: (r: any) => r.fit || 'Regular' },
+      { header: 'Wash / Fabric', accessor: (r: any) => r.wash || '-' },
+      { header: 'MRP (INR)', accessor: (r: any) => (r.mrp != null ? Number(r.mrp) : '-') },
+      { header: 'Sale Price (INR)', accessor: (r: any) => (r.base_price != null ? Number(r.base_price) : '-') },
       ...sizes.map((sz) => ({
         header: sz,
         accessor: (r: any) =>
