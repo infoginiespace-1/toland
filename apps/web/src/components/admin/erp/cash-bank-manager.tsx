@@ -243,21 +243,70 @@ export function CashBankManager({ initialData }: CashBankManagerProps) {
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-          <ModuleExportBar
-            moduleTitle="Cash & Bank Book"
-            filePrefix="TOLAND-Cash-Bank"
-            columns={[
-              { header: 'Voucher #', key: 'voucher_no' },
-              { header: 'Date', key: 'voucher_date' },
-              { header: 'Type', key: 'voucher_type' },
-              { header: 'Party', key: 'party_name' },
-              { header: 'Mode', key: 'payment_mode' },
-              { header: 'UTR', key: 'utr_ref' },
-              { header: 'Amount (INR)', key: 'total_amount' },
-              { header: 'Reconciled', key: 'is_reconciled' },
-            ]}
-            rows={cashBankVouchers}
-          />
+          {activeTab === 'rokad' ? (
+            <ModuleExportBar
+              moduleTitle={`Daily Rokad Bahi (${rokadDate})`}
+              filePrefix={`TOLAND-Rokad-${rokadDate}`}
+              columns={[
+                { header: 'Side', accessor: (r: any) => r._rokadSide },
+                { header: 'Voucher #', key: 'voucher_no' },
+                { header: 'Date', key: 'voucher_date' },
+                { header: 'Type', key: 'voucher_type' },
+                { header: 'Party', key: 'party_name' },
+                { header: 'Mode', key: 'payment_mode' },
+                { header: 'Amount (INR)', key: 'total_amount' },
+                { header: 'Notes', key: 'notes' },
+              ]}
+              rows={[
+                ...rokadSummary.jamaRows.map((r: any) => ({ ...r, _rokadSide: 'JAMA (+)' })),
+                ...rokadSummary.kharchRows.map((r: any) => ({ ...r, _rokadSide: 'KHARCH (-)' })),
+              ]}
+              summaryPairs={[
+                { label: 'Opening Cash', value: `₹${rokadSummary.openingCash.toLocaleString('en-IN')}` },
+                { label: 'Total Jama (+)', value: `₹${rokadSummary.totalJama.toLocaleString('en-IN')}` },
+                { label: 'Total Kharch (-)', value: `₹${rokadSummary.totalKharch.toLocaleString('en-IN')}` },
+                { label: 'Closing Cash', value: `₹${rokadSummary.closingCash.toLocaleString('en-IN')}` },
+              ]}
+            />
+          ) : activeTab === 'reconcile' ? (
+            <ModuleExportBar
+              moduleTitle="Marketplace & Channel Settlements"
+              filePrefix="TOLAND-Channel-Settlements"
+              columns={[
+                { header: 'Channel', key: 'channel' },
+                { header: 'Settlement ID', key: 'settlement_id' },
+                { header: 'Period End', key: 'period_end' },
+                { header: 'Gross Sales (INR)', key: 'gross_sales' },
+                { header: 'Deductions (INR)', key: 'total_deductions' },
+                { header: 'Net Payout (INR)', key: 'net_bank_payout' },
+                { header: 'Reconciled', accessor: (s: any) => (s.is_reconciled ? 'Yes' : 'Pending') },
+              ]}
+              rows={data.settlements || []}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Cash & Bank Passbook"
+              filePrefix="TOLAND-Cash-Bank"
+              columns={[
+                { header: 'Voucher #', key: 'voucher_no' },
+                { header: 'Date', key: 'voucher_date' },
+                { header: 'Type', key: 'voucher_type' },
+                { header: 'Account', accessor: (v: any) => v.account?.name || 'Default' },
+                { header: 'Party', key: 'party_name' },
+                { header: 'Mode', key: 'payment_mode' },
+                { header: 'UTR', key: 'utr_ref' },
+                { header: 'Amount (INR)', key: 'total_amount' },
+                { header: 'Reconciled', accessor: (v: any) => (v.is_reconciled ? 'Matched' : 'Pending') },
+              ]}
+              rows={cashBankVouchers.filter(
+                (v) =>
+                  !searchTerm.trim() ||
+                  `${v.voucher_no} ${v.party_name} ${v.utr_ref || ''} ${v.notes || ''} ${v.account?.name || ''}`
+                    .toLowerCase()
+                    .includes(searchTerm.toLowerCase())
+              )}
+            />
+          )}
           <button
             onClick={() => setAccountOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#CFE0D5] bg-white text-xs font-bold text-gray-800 hover:bg-gray-50"

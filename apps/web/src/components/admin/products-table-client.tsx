@@ -43,6 +43,28 @@ export function ProductsTableClient({
   const [search, setSearch] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState(initialCategoryId);
   const [selectedStatus, setSelectedStatus] = useState(initialStatus);
+  const [fixingUncat, setFixingUncat] = useState(false);
+
+  const uncategorizedCount = products.filter((p) => !p.category?.id && !p.category_id).length;
+
+  const handleFixUncategorized = async () => {
+    setFixingUncat(true);
+    try {
+      const res = await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'fix_uncategorized' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to categorize');
+      showAppToast(data.message || 'Categories assigned!', 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error fixing categories', 'error');
+    } finally {
+      setFixingUncat(false);
+    }
+  };
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
 
@@ -152,13 +174,28 @@ export function ProductsTableClient({
             <span>Bulk PDF Stock</span>
           </button>
 
+          {uncategorizedCount > 0 && (
+            <button
+              type="button"
+              disabled={fixingUncat}
+              onClick={handleFixUncategorized}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 hover:bg-amber-100 transition shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {fixingUncat ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>Fix Uncategorized ({uncategorizedCount})</span>
+            </button>
+          )}
+
           <ModuleExportBar
             compact
             moduleTitle="Products Catalog"
             filePrefix="TOLAND-Products"
             columns={[
               { header: 'Product Name', key: 'name' },
+              { header: 'Category', accessor: (p) => p.category?.name || 'Uncategorized' },
               { header: 'Slug', key: 'slug' },
+              { header: 'HSN', accessor: (p) => p.hsn_code || '620342' },
+              { header: 'GST %', accessor: (p) => Number(p.gst_percent ?? 5) },
               { header: 'MRP (INR)', key: 'mrp' },
               { header: 'Sale Price (INR)', key: 'base_price' },
               {

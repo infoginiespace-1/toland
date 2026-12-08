@@ -547,28 +547,58 @@ export function InvoicesManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <ModuleExportBar
-            moduleTitle="B2B GST Tax Invoices"
-            filePrefix="TOLAND-GST-Invoices"
-            columns={[
-              { header: 'Invoice #', key: 'invoice_no' },
-              { header: 'Date', key: 'invoice_date' },
-              { header: 'Party', key: 'party_name' },
-              { header: 'GSTIN', key: 'party_gstin' },
-              { header: 'State', key: 'party_state' },
-              { header: 'Taxable (INR)', key: 'taxable_value' },
-              { header: 'Grand Total (INR)', key: 'grand_total' },
-              { header: 'Status', key: 'status' },
-            ]}
-            rows={filteredInvoices}
-            summaryPairs={[
-              { label: 'Invoices', value: filteredInvoices.length },
-              {
-                label: 'Total Billed',
-                value: `₹${filteredInvoices.reduce((s, i) => s + Number(i.grand_total || 0), 0).toLocaleString('en-IN')}`,
-              },
-            ]}
-          />
+          {activeTab === 'ledger' ? (
+            <ModuleExportBar
+              moduleTitle="B2B Party Running Ledger (Khata)"
+              filePrefix="TOLAND-Party-Khata"
+              columns={[
+                { header: 'Date', key: 'entry_date' },
+                { header: 'Party Name', key: 'party_name' },
+                { header: 'Doc Type', key: 'doc_type' },
+                { header: 'Ref / Doc No', key: 'doc_no' },
+                { header: 'Debit (+)', key: 'debit_amount' },
+                { header: 'Credit (-)', key: 'credit_amount' },
+                { header: 'Closing Balance (INR)', key: 'balance' },
+                { header: 'Notes', key: 'notes' },
+              ]}
+              rows={filteredLedger}
+              summaryPairs={[
+                { label: 'Khata Entries', value: filteredLedger.length },
+                {
+                  label: 'Total Debit',
+                  value: `₹${filteredLedger.reduce((s, l) => s + Number(l.debit_amount || 0), 0).toLocaleString('en-IN')}`,
+                },
+                {
+                  label: 'Total Credit',
+                  value: `₹${filteredLedger.reduce((s, l) => s + Number(l.credit_amount || 0), 0).toLocaleString('en-IN')}`,
+                },
+              ]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="B2B GST Tax Invoices"
+              filePrefix="TOLAND-GST-Invoices"
+              columns={[
+                { header: 'Invoice #', key: 'invoice_no' },
+                { header: 'Date', key: 'invoice_date' },
+                { header: 'Party', key: 'party_name' },
+                { header: 'GSTIN', key: 'party_gstin' },
+                { header: 'State', key: 'party_state' },
+                { header: 'Taxable (INR)', key: 'taxable_value' },
+                { header: 'Total Tax (INR)', key: 'total_tax' },
+                { header: 'Grand Total (INR)', key: 'grand_total' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={filteredInvoices}
+              summaryPairs={[
+                { label: 'Invoices', value: filteredInvoices.length },
+                {
+                  label: 'Total Billed',
+                  value: `₹${filteredInvoices.reduce((s, i) => s + Number(i.grand_total || 0), 0).toLocaleString('en-IN')}`,
+                },
+              ]}
+            />
+          )}
           <button
             onClick={() => setIsPaymentModalOpen(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-medium transition"

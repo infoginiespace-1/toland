@@ -325,24 +325,50 @@ export function FabricRollsManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <ModuleExportBar
-            moduleTitle="Fabric Roll Master"
-            filePrefix="TOLAND-Fabric-Rolls"
-            columns={[
-              { header: 'Roll #', key: 'roll_no' },
-              { header: 'Mill', key: 'mill_name' },
-              { header: 'Lot #', key: 'lot_no' },
-              { header: 'Shade', key: 'shade' },
-              { header: 'Initial (m)', key: 'initial_meters' },
-              { header: 'Balance (m)', key: 'current_meters' },
-              { header: 'Status', key: 'status' },
-            ]}
-            rows={filteredRolls}
-            summaryPairs={[
-              { label: 'Rolls', value: filteredRolls.length },
-              { label: 'Available m', value: metrics.availableMeters },
-            ]}
-          />
+          {activeTab === 'lots' ? (
+            <ModuleExportBar
+              moduleTitle="Fabric Shade Lots Summary"
+              filePrefix="TOLAND-Fabric-Lots"
+              columns={[
+                { header: 'Mill Name', key: 'mill_name' },
+                { header: 'Lot #', key: 'lot_no' },
+                { header: 'Shade', key: 'shade' },
+                { header: 'Rolls', accessor: (l: any) => l.rolls?.length || 0 },
+                { header: 'Available (m)', key: 'availableMeters' },
+                { header: 'Total (m)', key: 'totalMeters' },
+                { header: 'GSM', key: 'gsm' },
+                { header: 'Width (in)', key: 'width' },
+              ]}
+              rows={shadeLots.filter(
+                (l) =>
+                  !searchTerm.trim() ||
+                  `${l.mill_name} ${l.lot_no} ${l.shade}`.toLowerCase().includes(searchTerm.toLowerCase())
+              )}
+              summaryPairs={[
+                { label: 'Lots', value: shadeLots.length },
+                { label: 'Available m', value: metrics.availableMeters },
+              ]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Fabric Roll Master"
+              filePrefix="TOLAND-Fabric-Rolls"
+              columns={[
+                { header: 'Roll #', key: 'roll_no' },
+                { header: 'Mill', key: 'mill_name' },
+                { header: 'Lot #', key: 'lot_no' },
+                { header: 'Shade', key: 'shade' },
+                { header: 'Initial (m)', key: 'initial_meters' },
+                { header: 'Balance (m)', key: 'current_meters' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={filteredRolls}
+              summaryPairs={[
+                { label: 'Rolls', value: filteredRolls.length },
+                { label: 'Available m', value: metrics.availableMeters },
+              ]}
+            />
+          )}
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"

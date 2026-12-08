@@ -543,27 +543,60 @@ Seller: Toland Denim Unit`;
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <ModuleExportBar
-            moduleTitle="Amazon & Flipkart Marketplace Orders"
-            filePrefix="TOLAND-Marketplace-Orders"
-            columns={[
-              { header: 'Channel', key: 'channel' },
-              { header: 'Order ID', key: 'marketplace_order_id' },
-              { header: 'Date', key: 'order_date' },
-              { header: 'SKU', key: 'sku' },
-              { header: 'Qty', key: 'qty' },
-              { header: 'Value (INR)', key: 'total_order_value' },
-              { header: 'Status', key: 'order_status' },
-              { header: 'Tracking / AWB', key: 'tracking_id' },
-              { header: 'City', key: 'customer_city' },
-            ]}
-            rows={filteredOrders}
-            summaryPairs={[
-              { label: 'Orders', value: filteredOrders.length },
-              { label: 'Gross GMV', value: `₹${(stats?.totalGrossSales || 0).toLocaleString('en-IN')}` },
-              { label: 'Net Payout', value: `₹${(stats?.totalNetPayout || 0).toLocaleString('en-IN')}` },
-            ]}
-          />
+          {activeTab === 'settlements' ? (
+            <ModuleExportBar
+              moduleTitle="Marketplace Settlements"
+              filePrefix="TOLAND-Marketplace-Settlements"
+              columns={[
+                { header: 'Channel', key: 'channel' },
+                { header: 'Settlement ID', key: 'settlement_id' },
+                { header: 'Period Start', key: 'period_start' },
+                { header: 'Period End', key: 'period_end' },
+                { header: 'Gross Sales (INR)', key: 'gross_sales' },
+                { header: 'Total Deductions (INR)', key: 'total_deductions' },
+                { header: 'Net Bank Payout (INR)', key: 'net_bank_payout' },
+                { header: 'Status', key: 'payout_status' },
+              ]}
+              rows={settlements}
+            />
+          ) : activeTab === 'discrepancies' ? (
+            <ModuleExportBar
+              moduleTitle="Marketplace Weight Discrepancies"
+              filePrefix="TOLAND-Marketplace-Discrepancies"
+              columns={[
+                { header: 'Channel', key: 'channel' },
+                { header: 'Order ID', key: 'marketplace_order_id' },
+                { header: 'SKU', key: 'sku' },
+                { header: 'Factory Wt (g)', key: 'factory_weight_g' },
+                { header: 'Charged Wt (g)', key: 'charged_weight_g' },
+                { header: 'Excess Fee (INR)', key: 'excess_fee_deducted' },
+                { header: 'Claim Status', key: 'claim_status' },
+              ]}
+              rows={discrepancies}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Amazon & Flipkart Marketplace Orders"
+              filePrefix="TOLAND-Marketplace-Orders"
+              columns={[
+                { header: 'Channel', key: 'channel' },
+                { header: 'Order ID', key: 'marketplace_order_id' },
+                { header: 'Date', key: 'order_date' },
+                { header: 'SKU', key: 'sku' },
+                { header: 'Qty', key: 'qty' },
+                { header: 'Value (INR)', key: 'total_order_value' },
+                { header: 'Status', key: 'order_status' },
+                { header: 'Tracking / AWB', key: 'tracking_id' },
+                { header: 'City', key: 'customer_city' },
+              ]}
+              rows={filteredOrders}
+              summaryPairs={[
+                { label: 'Orders', value: filteredOrders.length },
+                { label: 'Gross GMV', value: `₹${(stats?.totalGrossSales || 0).toLocaleString('en-IN')}` },
+                { label: 'Net Payout', value: `₹${(stats?.totalNetPayout || 0).toLocaleString('en-IN')}` },
+              ]}
+            />
+          )}
 
           <button
             onClick={fetchLatest}

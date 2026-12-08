@@ -8,6 +8,7 @@ import {
   inferLotFromText,
   parseLotMetadata,
 } from '@/lib/sku-helper';
+import { resolveOrCreateProductCategoryId } from '@/lib/category-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,11 +90,16 @@ export async function POST(request: NextRequest) {
           productId = existingProd.id;
           productName = existingProd.name;
         } else {
+          const categoryId = await resolveOrCreateProductCategoryId(supabase, {
+            name: meta.defaultProductName,
+            garmentType: meta.garmentType,
+          });
           const { data: createdProd, error: prodErr } = await supabase
             .from('products')
             .insert({
               name: meta.defaultProductName,
               slug: `${meta.defaultSlug}-${Date.now().toString().slice(-4)}`,
+              category_id: categoryId,
               base_price: 550,
               mrp: 1499,
               is_active: true,

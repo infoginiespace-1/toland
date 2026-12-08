@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { buildTolandVariantSku, inferLotFromText } from '@/lib/sku-helper';
+import { resolveOrCreateProductCategoryId } from '@/lib/category-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,33 @@ export async function POST(request: NextRequest) {
     const supabase = createClient();
 
     const body = await request.json();
+
+    if (body.action === 'fix_uncategorized') {
+      const adminDb = createAdminClient() as any;
+      const { data: uncatProds, error: fetchErr } = await adminDb
+        .from('products')
+        .select('id, name')
+        .is('category_id', null);
+      if (fetchErr) throw fetchErr;
+
+      let fixedCount = 0;
+      for (const p of uncatProds || []) {
+        const catId = await resolveOrCreateProductCategoryId(adminDb, { name: p.name });
+        if (catId) {
+          const { error: updErr } = await adminDb
+            .from('products')
+            .update({ category_id: catId })
+            .eq('id', p.id);
+          if (!updErr) fixedCount++;
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        fixed_count: fixedCount,
+        message: `Assigned categories to ${fixedCount} uncategorized product(s)!`,
+      });
+    }
+
     const {
       name,
       slug,

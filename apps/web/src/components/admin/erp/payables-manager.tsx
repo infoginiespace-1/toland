@@ -10,6 +10,7 @@ import {
   X,
   Loader2,
   IndianRupee,
+  Search,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { AccountingMigrationBanner } from '@/components/admin/erp/accounting-migration-banner';
@@ -33,6 +34,7 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
   const [data, setData] = useState(initialData);
   const [activeTab, setActiveTab] = useState<'suppliers' | 'advances' | 'notes'>('suppliers');
   const [refreshing, setRefreshing] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const [supModal, setSupModal] = useState(false);
   const [advModal, setAdvModal] = useState(false);
@@ -192,18 +194,49 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-          <ModuleExportBar
-            moduleTitle="Payables & Advances Khata"
-            filePrefix="TOLAND-Payables-Advances"
-            columns={[
-              { header: 'Supplier', key: 'name' },
-              { header: 'GSTIN', key: 'gstin' },
-              { header: 'PO Billed (INR)', key: 'poTotal' },
-              { header: 'Paid (INR)', key: 'poPaid' },
-              { header: 'Pending Payable (INR)', key: 'pending' },
-            ]}
-            rows={supplierBalances}
-          />
+          {activeTab === 'advances' ? (
+            <ModuleExportBar
+              moduleTitle="Karigar Advances Khata"
+              filePrefix="TOLAND-Karigar-Advances"
+              columns={[
+                { header: 'Date', key: 'entry_date' },
+                { header: 'Karigar', accessor: (a: any) => a.karigar?.name || '' },
+                { header: 'Type', key: 'entry_type' },
+                { header: 'Mode', key: 'payment_mode' },
+                { header: 'Amount (INR)', key: 'amount' },
+                { header: 'Notes', key: 'notes' },
+              ]}
+              rows={data.karigarAdvances || []}
+            />
+          ) : activeTab === 'notes' ? (
+            <ModuleExportBar
+              moduleTitle="Credit & Debit Notes"
+              filePrefix="TOLAND-Credit-Debit-Notes"
+              columns={[
+                { header: 'Note #', key: 'note_no' },
+                { header: 'Date', key: 'note_date' },
+                { header: 'Type', key: 'note_type' },
+                { header: 'Party', key: 'party_name' },
+                { header: 'GST (INR)', key: 'gst_amount' },
+                { header: 'Total (INR)', key: 'total_amount' },
+                { header: 'Reason', key: 'reason' },
+              ]}
+              rows={data.creditDebitNotes || []}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Payables & Advances Khata"
+              filePrefix="TOLAND-Payables-Advances"
+              columns={[
+                { header: 'Supplier', key: 'name' },
+                { header: 'GSTIN', key: 'gstin' },
+                { header: 'PO Billed (INR)', key: 'poTotal' },
+                { header: 'Paid (INR)', key: 'poPaid' },
+                { header: 'Pending Payable (INR)', key: 'pending' },
+              ]}
+              rows={supplierBalances}
+            />
+          )}
           <button
             onClick={() => setSupModal(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90"
@@ -260,11 +293,12 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200">
+      {/* Tabs & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-2">
+        <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setActiveTab('suppliers')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
             activeTab === 'suppliers' ? 'border-[#14532D] text-[#14532D]' : 'border-transparent text-gray-500'
           }`}
         >
@@ -273,7 +307,7 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
         </button>
         <button
           onClick={() => setActiveTab('advances')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
             activeTab === 'advances' ? 'border-[#14532D] text-[#14532D]' : 'border-transparent text-gray-500'
           }`}
         >
@@ -282,13 +316,24 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
         </button>
         <button
           onClick={() => setActiveTab('notes')}
-          className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
             activeTab === 'notes' ? 'border-[#14532D] text-[#14532D]' : 'border-transparent text-gray-500'
           }`}
         >
           <FileWarning className="w-4 h-4" />
           Credit &amp; Debit Notes ({(data.creditDebitNotes || []).length})
         </button>
+        </div>
+        <div className="relative min-w-[200px] max-w-xs flex-1">
+          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search supplier, karigar, doc #..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-white"
+          />
+        </div>
       </div>
 
       {activeTab === 'suppliers' && (
@@ -306,7 +351,9 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {supplierBalances.map((s) => (
+                {supplierBalances
+                  .filter((s) => !searchTerm.trim() || `${s.name} ${s.gstin || ''}`.toLowerCase().includes(searchTerm.toLowerCase()))
+                  .map((s) => (
                   <tr key={s.id} className="hover:bg-[#F8FBF9]/70">
                     <td className="px-4 py-3 font-bold text-gray-900">{s.name}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-600">{s.gstin || '-'}</td>
@@ -354,7 +401,9 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {(data.supplierLedger || []).map((row) => (
+                {(data.supplierLedger || [])
+                  .filter((row) => !searchTerm.trim() || `${row.supplier_name} ${row.doc_no} ${row.doc_type}`.toLowerCase().includes(searchTerm.toLowerCase()))
+                  .map((row) => (
                   <tr key={row.id}>
                     <td className="px-4 py-2.5">{row.entry_date}</td>
                     <td className="px-4 py-2.5 font-semibold">{row.supplier_name}</td>
@@ -391,7 +440,9 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {karigarAdvanceBalances.map((k) => (
+                {karigarAdvanceBalances
+                  .filter((k) => !searchTerm.trim() || `${k.name} ${k.department}`.toLowerCase().includes(searchTerm.toLowerCase()))
+                  .map((k) => (
                   <tr key={k.id}>
                     <td className="px-4 py-3 font-bold text-gray-900">{k.name}</td>
                     <td className="px-4 py-3 capitalize text-gray-600">{k.department}</td>

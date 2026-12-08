@@ -6,11 +6,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import {
   buildTolandVariantSku,
+  inferCategoryKeywordsFromFit,
   inferLotFromText,
   normalizeSkuToken,
   parseLotMetadata,
   parseTolandVariantSku,
 } from '@/lib/sku-helper';
+import { resolveOrCreateProductCategoryId } from '@/lib/category-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +20,11 @@ interface BulkImportRowInput {
   lot_raw: string;
   lot_code?: string;
   garment_type?: string;
+  fit?: string;
   color: string;
+  location?: string;
+  unit_cost?: number;
+  unit_mrp?: number;
   sizes: Record<string, number>;
   custom_skus?: Record<string, string>;
 }
@@ -154,6 +160,7 @@ export async function POST(request: NextRequest) {
     const defaultBasePrice = Math.max(1, Number(body.default_base_price || 999));
     const defaultMrp = Math.max(defaultBasePrice, Number(body.default_mrp || 1599));
     const defaultGstPercent = Number(body.default_gst_percent ?? (defaultBasePrice <= 1000 ? 5 : 12));
+    const syncPricesToExisting = body.sync_prices_to_existing !== false;
     const lotMappings: Record<string, LotMappingOverride> = body.lot_mappings || {};
     const rows: BulkImportRowInput[] = Array.isArray(body.rows) ? body.rows : [];
 
@@ -251,22 +258,102 @@ export async function POST(request: NextRequest) {
     }
 
     let productsCreatedCount = 0;
+    let productsPriceUpdatedCount = 0;
     const touchedProducts = new Map<string, any>();
+
+    const computeSmartSalePrice = (mrpVal: number): number => {
+      const r = Math.round((mrpVal * 0.85) / 10) * 10 - 1;
+      return Math.max(199, Math.min(mrpVal, r));
+    };
+
+    const maybeSyncExistingPrices = async (
+      prod: any,
+      lotCode: string,
+      meta: ReturnType<typeof parseLotMetadata>,
+      mapping: LotMappingOverride
+    ) => {
+      if (!prod?.id) return prod;
+      const lotRows = rows.filter(
+        (r) => parseLotMetadata(r.lot_code || r.lot_raw, r.garment_type).lotCode === lotCode
+      );
+      const primaryFit = String(lotRows.find((r) => r.fit)?.fit || 'Regular').trim();
+      const targetCatId = matchCategoryIdByKeywords(
+        inferCategoryKeywordsFromFit(primaryFit, meta.garmentType),
+        categories || []
+      );
+
+      const patch: Record<string, any> = {};
+      if (targetCatId && targetCatId !== prod.category_id && !mapping.category_id) {
+        patch.category_id = targetCatId;
+      }
+
+      if (syncPricesToExisting) {
+        const lotMrp = Number(lotRows.find((r) => Number(r.unit_mrp || 0) > 0)?.unit_mrp || 0);
+        const nextMrp = Number(mapping.mrp || lotMrp || 0);
+        const explicitBase = Number(mapping.base_price || 0);
+
+        if (nextMrp > 0 && Math.round(nextMrp) !== Math.round(Number(prod.mrp || 0))) {
+          patch.mrp = Math.round(nextMrp);
+        }
+        if (explicitBase > 0 && Math.round(explicitBase) !== Math.round(Number(prod.base_price || 0))) {
+          patch.base_price = Math.round(explicitBase);
+        } else if (
+          nextMrp > 0 &&
+          nextMrp !== 1599 &&
+          (Number(prod.base_price || 0) === 999 || Number(prod.base_price || 0) > nextMrp)
+        ) {
+          patch.base_price = computeSmartSalePrice(nextMrp);
+        }
+      }
+
+      if (Object.keys(patch).length > 0) {
+        if (patch.base_price) {
+          patch.gst_percent = patch.base_price <= 1000 ? 5 : 12;
+        }
+        patch.updated_at = new Date().toISOString();
+        const { error: pUpdErr } = await supabase
+          .from('products')
+          .update(patch)
+          .eq('id', prod.id);
+        if (!pUpdErr) {
+          if (patch.base_price) {
+            await supabase
+              .from('product_variants')
+              .update({ price: patch.base_price, updated_at: patch.updated_at })
+              .eq('product_id', prod.id);
+          }
+          if (patch.mrp || patch.base_price) productsPriceUpdatedCount++;
+          return { ...prod, ...patch };
+        }
+      }
+      return prod;
+    };
 
     for (const [lotCode, meta] of Array.from(uniqueLotMetas.entries())) {
       const mapping = lotMappings[lotCode] || {};
       if (mapping.action === 'skip') continue;
 
       if (mapping.action !== 'create' && mapping.product_id && productsById.has(mapping.product_id)) {
-        const prod = productsById.get(mapping.product_id);
-        lotProductMap.set(lotCode, prod);
-        touchedProducts.set(prod.id, prod);
+        const syncedProd = await maybeSyncExistingPrices(
+          productsById.get(mapping.product_id),
+          lotCode,
+          meta,
+          mapping
+        );
+        lotProductMap.set(lotCode, syncedProd);
+        touchedProducts.set(syncedProd.id, syncedProd);
         continue;
       }
 
       if (mapping.action !== 'create' && lotProductMap.has(lotCode)) {
-        const prod = lotProductMap.get(lotCode);
-        touchedProducts.set(prod.id, prod);
+        const syncedProd = await maybeSyncExistingPrices(
+          lotProductMap.get(lotCode),
+          lotCode,
+          meta,
+          mapping
+        );
+        lotProductMap.set(lotCode, syncedProd);
+        touchedProducts.set(syncedProd.id, syncedProd);
         continue;
       }
 
@@ -279,20 +366,41 @@ export async function POST(request: NextRequest) {
       }
       usedSlugs.add(candidateSlug.toLowerCase());
 
-      const basePrice = Math.max(1, Number(mapping.base_price || defaultBasePrice));
-      const mrp = Math.max(basePrice, Number(mapping.mrp || defaultMrp));
-      const gstPercent = Number(mapping.gst_percent ?? defaultGstPercent);
+      const lotRows = rows.filter(
+        (r) => parseLotMetadata(r.lot_code || r.lot_raw, r.garment_type).lotCode === lotCode
+      );
+      const lotMrp = Number(lotRows.find((r) => Number(r.unit_mrp || 0) > 0)?.unit_mrp || 0);
+      const primaryFit = String(lotRows.find((r) => r.fit)?.fit || 'Regular').trim();
+
+      const mrp = Math.max(1, Math.round(Number(mapping.mrp || lotMrp || defaultMrp)));
+      const basePrice = Math.max(
+        1,
+        Math.round(
+          Number(
+            mapping.base_price ||
+              (lotMrp > 0 && lotMrp !== 1599 ? computeSmartSalePrice(lotMrp) : defaultBasePrice)
+          )
+        )
+      );
+      const gstPercent = Number(mapping.gst_percent ?? (basePrice <= 1000 ? 5 : 12));
       const isActive = mapping.is_active !== undefined ? Boolean(mapping.is_active) : defaultActive;
       const categoryId =
         mapping.category_id ||
-        matchCategoryIdByKeywords(meta.categoryKeywords, categories || []);
+        matchCategoryIdByKeywords(
+          inferCategoryKeywordsFromFit(primaryFit, meta.garmentType),
+          categories || []
+        ) ||
+        (await resolveOrCreateProductCategoryId(supabase, {
+          name: prodName,
+          garmentType: meta.garmentType,
+        }));
 
       const { data: createdProd, error: createProdErr } = await supabase
         .from('products')
         .insert({
           name: prodName,
           slug: candidateSlug,
-          description: `${prodName} (${meta.garmentLabel}) — Bulk registered from ${locationName} stock chart (${stockDate}).`,
+          description: `Crafted in-house at TOLAND Nalanda — authentic heavyweight ${meta.garmentLabel} (${primaryFit} fit) with reinforced bartacks & enzyme wash.`,
           category_id: categoryId,
           base_price: basePrice,
           mrp,
@@ -317,7 +425,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Flatten & deduplicate SKU operations across rows
-    // (In case the same Lot + Color + Size appears twice in one sheet, combine qty cleanly)
+    // (In case the same Lot + Color + Size appears across multiple locations, combine qty for variant & track per-location bins)
     const skuCellMap = new Map<
       string,
       {
@@ -325,9 +433,11 @@ export async function POST(request: NextRequest) {
         lotCode: string;
         garmentType: 'half_pant' | 'jeans';
         product: any;
+        fit: string;
         color: string;
         size: string;
         qty: number;
+        locationQtys: Map<string, number>;
       }
     >();
 
@@ -340,6 +450,8 @@ export async function POST(request: NextRequest) {
       if (!product) continue;
 
       const color = String(row.color || 'Indigo').trim();
+      const fit = String(row.fit || 'Regular').trim() || 'Regular';
+      const rowLoc = String(row.location || locationName || 'Room 1').trim() || 'Room 1';
       const sizeEntries = Object.entries(row.sizes || {});
 
       for (const [rawSize, rawQty] of sizeEntries) {
@@ -359,15 +471,20 @@ export async function POST(request: NextRequest) {
         const existingAgg = skuCellMap.get(sku);
         if (existingAgg) {
           existingAgg.qty += qty;
+          existingAgg.locationQtys.set(rowLoc, (existingAgg.locationQtys.get(rowLoc) || 0) + qty);
         } else {
+          const locationQtys = new Map<string, number>();
+          locationQtys.set(rowLoc, qty);
           skuCellMap.set(sku, {
             sku,
             lotCode: meta.lotCode,
             garmentType: meta.garmentType,
             product,
+            fit,
             color,
             size,
             qty,
+            locationQtys,
           });
         }
       }
@@ -403,6 +520,7 @@ export async function POST(request: NextRequest) {
         const newQty = mode === 'add' ? oldQty + cell.qty : cell.qty;
         const updateFields: Record<string, any> = {
           stock_qty: newQty,
+          fit: cell.fit || 'Regular',
           updated_at: nowIso,
         };
         if (!existing.barcode) {
@@ -415,7 +533,7 @@ export async function POST(request: NextRequest) {
             product_id: cell.product.id,
             sku: cell.sku,
             size: cell.size,
-            fit: 'Regular',
+            fit: cell.fit || 'Regular',
             color: cell.color,
             wash: `${cell.color} Wash`,
             price: Number(cell.product.base_price || defaultBasePrice),
@@ -458,21 +576,23 @@ export async function POST(request: NextRequest) {
         const colorCode = normalizeSkuToken(cell.color, 'COL');
         const sizeCode = normalizeSkuToken(cell.size, 'SZ');
         const rackCode = `LOT-${cell.lotCode}`;
-        const binCode = `${zonePrefix}-${cell.lotCode}-${colorCode}-${sizeCode}`;
-
-        binRowsToUpsert.push({
-          zone: locationName,
-          rack: rackCode,
-          shelf: `SZ-${sizeCode}`,
-          bin_code: binCode,
-          item_type: 'finished_goods',
-          sku: cell.sku,
-          product_id: cell.product.id,
-          variant_id: variantId,
-          capacity_qty: Math.max(100, newQty),
-          current_qty: newQty,
-          notes: `Bulk OCR Import (${stockDate}) · Lot ${cell.lotCode} ${cell.color}`,
-        });
+        for (const [locName, locQty] of Array.from(cell.locationQtys.entries())) {
+          const locPrefix = normalizeSkuToken(locName, zonePrefix).slice(0, 8);
+          const binCode = `${locPrefix}-${cell.lotCode}-${colorCode}-${sizeCode}`;
+          binRowsToUpsert.push({
+            zone: locName,
+            rack: rackCode,
+            shelf: `SZ-${sizeCode}`,
+            bin_code: binCode,
+            item_type: 'finished_goods',
+            sku: cell.sku,
+            product_id: cell.product.id,
+            variant_id: variantId,
+            capacity_qty: Math.max(100, locQty),
+            current_qty: mode === 'add' ? locQty : locQty,
+            notes: `Bulk OCR Import (${stockDate}) · ${locName} · Lot ${cell.lotCode} ${cell.color}`,
+          });
+        }
       }
     };
 
@@ -616,6 +736,7 @@ export async function POST(request: NextRequest) {
       location_name: locationName,
       summary: {
         products_created: productsCreatedCount,
+        products_price_updated: productsPriceUpdatedCount,
         variants_created: variantsCreated,
         variants_updated: variantsUpdated,
         ledger_entries_created: ledgerEntriesCreated,

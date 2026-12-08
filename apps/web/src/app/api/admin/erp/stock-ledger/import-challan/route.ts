@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { buildTolandVariantSku, normalizeSkuToken, parseLotMetadata } from '@/lib/sku-helper';
+import { resolveOrCreateProductCategoryId } from '@/lib/category-resolver';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -123,8 +124,10 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: 'Lot No. is required to create a new product' }, { status: 400 });
         }
         const meta = parseLotMetadata(cleanLot);
-        const { data: cats } = await supabase.from('categories').select('id').limit(1);
-        const defaultCatId = cats?.[0]?.id || null;
+        const defaultCatId = await resolveOrCreateProductCategoryId(supabase, {
+          name: meta.defaultProductName || cleanLot,
+          garmentType: meta.garmentType,
+        });
         const slugBase = norm(meta.defaultSlug || `toland-denim-lot-${cleanLot}`) || `lot-${norm(cleanLot)}`;
         const uniqueSlug = `${slugBase}-${Date.now().toString(36).slice(-4)}`;
 
