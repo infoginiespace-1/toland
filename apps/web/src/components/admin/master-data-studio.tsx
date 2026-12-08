@@ -44,6 +44,7 @@ export function MasterDataStudio() {
   const [confirmWord, setConfirmWord] = useState('');
   const [clearing, setClearing] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
 
   const activeMeta: MasterDataTableMeta = useMemo(
     () =>
@@ -196,6 +197,29 @@ export function MasterDataStudio() {
     }
   };
 
+  const handleSyncMasterCatalog = async () => {
+    const ok = await askAppConfirm({
+      title: 'Sync 18 Fabrics & 89 Product Lots?',
+      message:
+        'This will sync all 18 Fabrics, live Fabric Rolls (1,189m), 89 Product Lots, BOM links, Costing sheets & Production batches without overwriting existing Variant stock.',
+      confirmLabel: 'Sync Master Catalog',
+    });
+    if (!ok) return;
+
+    setSyncingCatalog(true);
+    try {
+      const res = await fetch('/api/admin/erp/sync-master-catalog', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to sync catalog');
+      showAppToast(data.message || '18 Fabrics & 89 Lots synced!', 'success');
+      await Promise.all([loadSummary(), loadTableRows(selectedTable)]);
+    } catch (err: any) {
+      showAppToast(err?.message || 'Master catalog sync failed', 'error');
+    } finally {
+      setSyncingCatalog(false);
+    }
+  };
+
   const handleSeedDemoPipeline = async () => {
     const ok = await askAppConfirm({
       title: 'Seed Full End-to-End Demo Pipeline?',
@@ -296,6 +320,16 @@ export function MasterDataStudio() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingCounts || loadingRows ? 'animate-spin' : ''}`} />
             Refresh Counts
+          </button>
+
+          <button
+            type="button"
+            disabled={syncingCatalog}
+            onClick={handleSyncMasterCatalog}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-black transition disabled:opacity-50"
+          >
+            {syncingCatalog ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+            {syncingCatalog ? 'Syncing 89 Lots...' : 'Sync 18 Fabrics & 89 Lots'}
           </button>
 
           <button
