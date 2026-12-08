@@ -104,6 +104,19 @@ export function StockLedgerManager({
           r.bySize?.[sz]?.stock_qty !== undefined ? Number(r.bySize[sz].stock_qty) : '-',
       })),
       { header: 'Total Pcs', accessor: (r: any) => Number(r.totalQty || 0) },
+      {
+        header: 'Last Entry',
+        accessor: (r: any) =>
+          r.lastUpdatedAt
+            ? new Date(r.lastUpdatedAt).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '-',
+      },
     ];
   }, [matrixSnapshot?.sizes]);
 

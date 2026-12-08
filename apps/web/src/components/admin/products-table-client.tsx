@@ -204,6 +204,19 @@ export function ProductsTableClient({
                   (p.variants || []).reduce((s: number, v: any) => s + Number(v.stock_qty || 0), 0),
               },
               { header: 'Active', accessor: (p) => (p.is_active ? 'Active' : 'Draft') },
+              {
+                header: 'Last Entry',
+                accessor: (p) =>
+                  p.updated_at || p.created_at
+                    ? new Date(p.updated_at || p.created_at).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '-',
+              },
             ]}
             rows={filtered}
             summaryPairs={[{ label: 'Total Styles', value: filtered.length }]}
@@ -373,6 +386,18 @@ export function ProductsTableClient({
                           <span className="text-3xs font-mono text-muted block mt-0.5">
                             /{product.slug}
                           </span>
+                          {(product.updated_at || product.created_at) && (
+                            <span className="text-[10px] font-mono text-emerald-700/80 block mt-0.5">
+                              Updated:{' '}
+                              {new Date(product.updated_at || product.created_at).toLocaleString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>

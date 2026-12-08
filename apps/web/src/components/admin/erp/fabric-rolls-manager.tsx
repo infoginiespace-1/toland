@@ -361,6 +361,19 @@ export function FabricRollsManager({
                 { header: 'Initial (m)', key: 'initial_meters' },
                 { header: 'Balance (m)', key: 'current_meters' },
                 { header: 'Status', key: 'status' },
+                {
+                  header: 'Inward Date',
+                  accessor: (r: any) =>
+                    r.created_at
+                      ? new Date(r.created_at).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : '-',
+                },
               ]}
               rows={filteredRolls}
               summaryPairs={[
@@ -596,6 +609,15 @@ export function FabricRollsManager({
                     <tr key={r.id} className="hover:bg-gray-50/50">
                       <td className="px-4 py-3 font-mono font-semibold text-gray-900">
                         {r.roll_no}
+                        {r.created_at && (
+                          <span className="block text-[10px] font-normal text-gray-400 mt-0.5">
+                            {new Date(r.created_at).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-medium text-gray-900">{r.mill_name}</span>

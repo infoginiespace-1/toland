@@ -292,6 +292,19 @@ export function WarehouseBinsManager({
               { header: 'SKU', key: 'sku' },
               { header: 'Stored Qty', key: 'current_qty' },
               { header: 'Capacity', key: 'capacity_qty' },
+              {
+                header: 'Last Updated',
+                accessor: (b: any) =>
+                  b.updated_at || b.created_at
+                    ? new Date(b.updated_at || b.created_at).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '-',
+              },
             ]}
             rows={bins.filter((b) => {
               if (selectedZone !== 'all' && b.zone !== selectedZone) return false;

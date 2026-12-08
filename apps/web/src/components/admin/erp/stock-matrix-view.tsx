@@ -24,6 +24,8 @@ export interface MatrixVariantItem {
   wash?: string | null;
   sku?: string | null;
   stock_qty: number;
+  created_at?: string | null;
+  updated_at?: string | null;
   product?: { name: string } | null;
 }
 
@@ -33,6 +35,8 @@ export interface MatrixProductItem {
   slug?: string;
   base_price?: number;
   mrp?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 const DEFAULT_SIZES = ['28', '30', '32', '34', '36', '38', '40'];
@@ -62,6 +66,7 @@ export function StockMatrixView({
   const [colorFilter, setColorFilter] = useState('all');
   const [sizeFilter, setSizeFilter] = useState('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
+  const [sortBy, setSortBy] = useState<'lot' | 'latest'>('latest');
 
   // Add / Upsert Lot+Color+Sizes Modal
   const [addOpen, setAddOpen] = useState(false);
@@ -152,6 +157,7 @@ export function StockMatrixView({
         wash: string;
         mrp?: number | null;
         base_price?: number | null;
+        lastUpdatedAt?: string | null;
         bySize: Record<string, MatrixVariantItem>;
         totalQty: number;
       }
@@ -161,6 +167,7 @@ export function StockMatrixView({
       const color = (v.color || 'Standard').trim() || 'Standard';
       const key = `${v.product_id}__${color.toLowerCase()}`;
       const prodMeta = productById.get(v.product_id);
+      const ts = v.updated_at || v.created_at || prodMeta?.updated_at || prodMeta?.created_at || null;
       if (!map.has(key)) {
         map.set(key, {
           key,
@@ -171,20 +178,29 @@ export function StockMatrixView({
           wash: v.wash || '',
           mrp: prodMeta?.mrp ?? null,
           base_price: prodMeta?.base_price ?? null,
+          lastUpdatedAt: ts,
           bySize: {},
           totalQty: 0,
         });
       }
       const row = map.get(key)!;
+      if (ts && (!row.lastUpdatedAt || new Date(ts).getTime() > new Date(row.lastUpdatedAt).getTime())) {
+        row.lastUpdatedAt = ts;
+      }
       row.bySize[v.size.trim()] = v;
       row.totalQty += Number(v.stock_qty || 0);
     }
 
     return Array.from(map.values()).sort((a, b) => {
+      if (sortBy === 'latest') {
+        const ta = a.lastUpdatedAt ? new Date(a.lastUpdatedAt).getTime() : 0;
+        const tb = b.lastUpdatedAt ? new Date(b.lastUpdatedAt).getTime() : 0;
+        if (tb !== ta) return tb - ta;
+      }
       const pCmp = a.product_name.localeCompare(b.product_name);
       return pCmp !== 0 ? pCmp : a.color.localeCompare(b.color);
     });
-  }, [filteredVariants, productById]);
+  }, [filteredVariants, productById, sortBy]);
 
   const totalPieces = useMemo(
     () => filteredVariants.reduce((s, v) => s + Number(v.stock_qty || 0), 0),
@@ -407,6 +423,15 @@ export function StockMatrixView({
             />
             <span>In-Stock Only (&gt;0)</span>
           </label>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'lot' | 'latest')}
+            className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold"
+          >
+            <option value="latest">Sort: Latest Entry First</option>
+            <option value="lot">Sort: Lot A–Z</option>
+          </select>
         </div>
 
         <button
@@ -465,6 +490,18 @@ export function StockMatrixView({
                           .filter(Boolean)
                           .join(' • ')}
                       </span>
+                      {row.lastUpdatedAt && (
+                        <span className="text-[10px] font-mono text-emerald-700/80 block pl-5 mt-0.5">
+                          Entry:{' '}
+                          {new Date(row.lastUpdatedAt).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 font-semibold text-[11px]">
