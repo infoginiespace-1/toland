@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileText,
@@ -20,11 +20,15 @@ import {
   FileSpreadsheet,
   PackageCheck,
   ArrowRightLeft,
+  Trash2,
+  Grid3X3,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-modal';
 import { PressPackChallanModal } from '@/components/admin/erp/press-pack-challan-modal';
 import { LotTransferModal } from '@/components/admin/erp/lot-transfer-modal';
+import { StockMatrixView, MatrixProductItem } from '@/components/admin/erp/stock-matrix-view';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface LedgerItem {
   id: string;
@@ -59,14 +63,45 @@ interface StockLedgerManagerProps {
   ledger: LedgerItem[];
   rawMaterials: RawMaterial[];
   variants: VariantItem[];
+  products?: MatrixProductItem[];
 }
 
 export function StockLedgerManager({
   ledger,
   rawMaterials,
   variants,
+  products = [],
 }: StockLedgerManagerProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<'matrix' | 'ledger'>('matrix');
+  const [matrixSnapshot, setMatrixSnapshot] = useState<{
+    rows: any[];
+    sizes: string[];
+    totalPieces: number;
+  } | null>(null);
+
+  const handleMatrixSnapshot = useCallback(
+    (snap: { rows: any[]; sizes: string[]; totalPieces: number }) => {
+      setMatrixSnapshot(snap);
+    },
+    []
+  );
+
+  const matrixExportColumns = useMemo(() => {
+    const sizes = matrixSnapshot?.sizes?.length
+      ? matrixSnapshot.sizes
+      : ['28', '30', '32', '34', '36', '38'];
+    return [
+      { header: 'Lot / Style', accessor: (r: any) => r.product_name || 'Unnamed Lot' },
+      { header: 'Color', accessor: (r: any) => r.color || 'Standard' },
+      ...sizes.map((sz) => ({
+        header: sz,
+        accessor: (r: any) =>
+          r.bySize?.[sz]?.stock_qty !== undefined ? Number(r.bySize[sz].stock_qty) : '-',
+      })),
+      { header: 'Total Pcs', accessor: (r: any) => Number(r.totalQty || 0) },
+    ];
+  }, [matrixSnapshot?.sizes]);
 
   // Search & Filter
   const [search, setSearch] = useState('');
@@ -96,7 +131,29 @@ export function StockLedgerManager({
     } else {
       const v = varMap.get(itemId);
       if (!v) return `Variant #${itemId.slice(0, 8)}`;
-      return `${v.product?.name || 'Garment'} - Size ${v.size} ${v.fit ? `(${v.fit})` : ''} ${v.sku ? `[${v.sku}]` : ''}`;
+      const colorPart = v.color ? ` • ${v.color}` : '';
+      return `${v.product?.name || 'Garment'}${colorPart} - Size ${v.size} ${v.fit ? `(${v.fit})` : ''} ${v.sku ? `[${v.sku}]` : ''}`;
+    }
+  };
+
+  const handleDeleteLedgerEntry = async (entry: LedgerItem) => {
+    const ok = await askAppConfirm({
+      title: 'Delete & Reverse Stock Entry?',
+      message: `Is ledger entry (${entry.change > 0 ? `+${entry.change}` : entry.change}) ko delete karne par stock quantity reverse ho jayegi.`,
+      confirmLabel: 'Delete & Reverse',
+      cancelLabel: 'Cancel',
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/admin/erp/stock-ledger?id=${encodeURIComponent(entry.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      showAppToast(data.message || 'Ledger entry deleted & stock reversed', 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Failed to delete entry', 'error');
     }
   };
 
@@ -177,24 +234,40 @@ export function StockLedgerManager({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleExportBar
-            moduleTitle="Stock Ledger Audit Trail"
-            filePrefix="TOLAND-Stock-Ledger"
-            columns={[
-              { header: 'Date', accessor: (e) => new Date(e.created_at).toLocaleString('en-IN') },
-              { header: 'Category', key: 'item_type' },
-              { header: 'Item', accessor: (e) => getItemLabel(e.item_type, e.item_id) },
-              { header: 'Change Qty', key: 'change' },
-              { header: 'Reason', key: 'reason' },
-              { header: 'Ref ID', key: 'ref_id' },
-            ]}
-            rows={filteredLedger}
-            summaryPairs={[
-              { label: 'Entries', value: filteredLedger.length },
-              { label: 'Inward', value: inFlowCount },
-              { label: 'Outward', value: outFlowCount },
-            ]}
-          />
+          {activeTab === 'matrix' ? (
+            <ModuleExportBar
+              moduleTitle="Lot × Color × Size Finished Stock"
+              filePrefix="TOLAND-Lot-Color-Size-Stock"
+              columns={matrixExportColumns}
+              rows={matrixSnapshot?.rows || []}
+              summaryPairs={[
+                { label: 'Lot-Color Rows', value: matrixSnapshot?.rows?.length || 0 },
+                {
+                  label: 'Total Pcs',
+                  value: matrixSnapshot?.totalPieces || 0,
+                },
+              ]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Stock Ledger Audit Trail"
+              filePrefix="TOLAND-Stock-Ledger"
+              columns={[
+                { header: 'Date', accessor: (e) => new Date(e.created_at).toLocaleString('en-IN') },
+                { header: 'Category', key: 'item_type' },
+                { header: 'Item', accessor: (e) => getItemLabel(e.item_type, e.item_id) },
+                { header: 'Change Qty', key: 'change' },
+                { header: 'Reason', key: 'reason' },
+                { header: 'Ref ID', key: 'ref_id' },
+              ]}
+              rows={filteredLedger}
+              summaryPairs={[
+                { label: 'Entries', value: filteredLedger.length },
+                { label: 'Inward', value: inFlowCount },
+                { label: 'Outward', value: outFlowCount },
+              ]}
+            />
+          )}
 
           <button
             onClick={() => setTransferModalOpen(true)}
@@ -230,6 +303,43 @@ export function StockLedgerManager({
         </div>
       </div>
 
+      {/* View Switcher Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#CFE0D5] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('matrix')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            activeTab === 'matrix'
+              ? 'bg-[#14532D] text-white shadow-sm'
+              : 'bg-white text-gray-700 border border-[#CFE0D5] hover:bg-[#F0F7F2]'
+          }`}
+        >
+          <Grid3X3 className="w-4 h-4" />
+          <span>Lot × Color × Size Stock ({variants.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('ledger')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+            activeTab === 'ledger'
+              ? 'bg-[#14532D] text-white shadow-sm'
+              : 'bg-white text-gray-700 border border-[#CFE0D5] hover:bg-[#F0F7F2]'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Audit Trail / Movement History ({totalEntries})</span>
+        </button>
+      </div>
+
+      {activeTab === 'matrix' ? (
+        <StockMatrixView
+          variants={variants}
+          products={products}
+          onRefresh={() => router.refresh()}
+          onMatrixSnapshot={handleMatrixSnapshot}
+        />
+      ) : (
+        <>
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-sm">
@@ -347,6 +457,7 @@ export function StockLedgerManager({
                   <th className="py-3 px-4">Item Description</th>
                   <th className="py-3 px-4">Reason</th>
                   <th className="py-3 px-4 text-right">Quantity Delta</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -407,6 +518,16 @@ export function StockLedgerManager({
                           {isPositive ? `+${numChange}` : `${numChange}`}
                         </span>
                       </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLedgerEntry(entry)}
+                          title="Delete entry & reverse stock"
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -415,6 +536,8 @@ export function StockLedgerManager({
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* ADJUSTMENT MODAL */}
       {modalOpen && (

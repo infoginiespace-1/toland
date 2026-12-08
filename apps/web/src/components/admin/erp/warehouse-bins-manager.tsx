@@ -293,7 +293,16 @@ export function WarehouseBinsManager({
               { header: 'Stored Qty', key: 'current_qty' },
               { header: 'Capacity', key: 'capacity_qty' },
             ]}
-            rows={bins}
+            rows={bins.filter((b) => {
+              if (selectedZone !== 'all' && b.zone !== selectedZone) return false;
+              if (!searchTerm.trim()) return true;
+              const q = searchTerm.toLowerCase();
+              return (
+                b.bin_code.toLowerCase().includes(q) ||
+                (b.sku || '').toLowerCase().includes(q) ||
+                (b.product?.name || '').toLowerCase().includes(q)
+              );
+            })}
             summaryPairs={[
               { label: 'Total Bins', value: metrics.totalBins },
               { label: 'Utilization', value: `${metrics.utilizationPct}%` },

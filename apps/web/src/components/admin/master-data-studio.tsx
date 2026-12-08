@@ -20,6 +20,7 @@ import {
   type MasterDataTableMeta,
 } from '@/lib/master-data-registry';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { ModuleExportBar } from '@/components/admin/module-export-bar';
 
 export function MasterDataStudio() {
   const [counts, setCounts] = useState<Record<string, number | null>>({});
@@ -315,6 +316,21 @@ export function MasterDataStudio() {
             <Sparkles className="w-3.5 h-3.5" />
             Clean Seeded Demo Data
           </button>
+
+          <ModuleExportBar
+            compact
+            moduleTitle={`Master Data · ${activeMeta.label}`}
+            filePrefix={`TOLAND-${activeMeta.table}`}
+            columns={[
+              { header: 'ID', key: 'id' },
+              ...activeMeta.displayColumns.map((col) => ({
+                header: col.toUpperCase(),
+                key: col,
+              })),
+            ]}
+            rows={filteredRows}
+            summaryPairs={[{ label: 'Records', value: filteredRows.length }]}
+          />
 
           <button
             type="button"

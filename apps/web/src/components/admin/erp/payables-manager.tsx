@@ -199,14 +199,17 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
               moduleTitle="Karigar Advances Khata"
               filePrefix="TOLAND-Karigar-Advances"
               columns={[
-                { header: 'Date', key: 'entry_date' },
-                { header: 'Karigar', accessor: (a: any) => a.karigar?.name || '' },
-                { header: 'Type', key: 'entry_type' },
-                { header: 'Mode', key: 'payment_mode' },
-                { header: 'Amount (INR)', key: 'amount' },
-                { header: 'Notes', key: 'notes' },
+                { header: 'Karigar', key: 'name' },
+                { header: 'Department', key: 'department' },
+                { header: 'Given (INR)', key: 'given' },
+                { header: 'Recovered (INR)', key: 'recovered' },
+                { header: 'Advance Balance (INR)', key: 'balance' },
               ]}
-              rows={data.karigarAdvances || []}
+              rows={karigarAdvanceBalances.filter(
+                (k: any) =>
+                  !searchTerm.trim() ||
+                  `${k.name} ${k.department}`.toLowerCase().includes(searchTerm.toLowerCase())
+              )}
             />
           ) : activeTab === 'notes' ? (
             <ModuleExportBar
@@ -221,7 +224,13 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
                 { header: 'Total (INR)', key: 'total_amount' },
                 { header: 'Reason', key: 'reason' },
               ]}
-              rows={data.creditDebitNotes || []}
+              rows={(data.creditDebitNotes || []).filter(
+                (n: any) =>
+                  !searchTerm.trim() ||
+                  `${n.note_no} ${n.party_name} ${n.note_type} ${n.reason || ''}`
+                    .toLowerCase()
+                    .includes(searchTerm.toLowerCase())
+              )}
             />
           ) : (
             <ModuleExportBar
@@ -234,7 +243,11 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
                 { header: 'Paid (INR)', key: 'poPaid' },
                 { header: 'Pending Payable (INR)', key: 'pending' },
               ]}
-              rows={supplierBalances}
+              rows={supplierBalances.filter(
+                (s) =>
+                  !searchTerm.trim() ||
+                  `${s.name} ${s.gstin || ''}`.toLowerCase().includes(searchTerm.toLowerCase())
+              )}
             />
           )}
           <button
