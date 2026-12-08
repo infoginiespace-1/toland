@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ProofUploadField, ProofDocRef } from '@/components/admin/proof-doc-widgets';
+import { ProofUploadField, ProofDocBadge, ProofDocRef } from '@/components/admin/proof-doc-widgets';
 import {
   Truck,
   Plus,
@@ -57,6 +57,7 @@ interface ShipmentBilty {
   status: 'booked' | 'dispatched' | 'in_transit' | 'delivered' | 'returned';
   receiver_phone?: string;
   notes?: string;
+  metadata?: Record<string, any> | null;
   created_at: string;
   transporter?: Transporter;
   invoice?: {
@@ -181,6 +182,9 @@ export function TransportersManager({
       if (matchedT) {
         setBiltyForm((prev) => ({ ...prev, transporter_id: matchedT.id }));
       }
+    }
+    if (ext._proofDoc?.path) {
+      setBiltyProofDoc(ext._proofDoc);
     }
     showToast('Bilty PDF / Photo scanned & form auto-filled!', 'success');
   };
@@ -726,6 +730,11 @@ export function TransportersManager({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        <ProofDocBadge
+                          path={b.metadata?.proof_path}
+                          name={b.metadata?.proof_name}
+                          contentType={b.metadata?.proof_type}
+                        />
                         <button
                           onClick={() => handleSendWhatsAppBilty(b)}
                           className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition"

@@ -32,6 +32,7 @@ import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { DvrImportModal } from '@/components/admin/crm/dvr-import-modal';
+import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import {
   sortByLatest,
   sortByPriorityAndLatest,
@@ -453,20 +454,65 @@ export function FieldSalesManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleExportBar
-            moduleTitle="Field Visits Beat Report"
-            filePrefix="toland-field-visits"
-            columns={[
-              { header: 'Visit #', key: 'visit_no' },
-              { header: 'Rep', key: 'rep_name' },
-              { header: 'Beat City', key: 'beat_city' },
-              { header: 'Shop Name', key: 'shop_name' },
-              { header: 'Phone', key: 'shop_phone' },
-              { header: 'Outcome', key: 'outcome' },
-              { header: 'Visited At', accessor: (r) => new Date(r.visited_at || r.created_at).toLocaleString('en-IN') },
-            ]}
-            rows={sortedVisits}
-          />
+          {activeTab === 'collections' ? (
+            <ModuleExportBar
+              moduleTitle="Field Vasooli & Collections"
+              filePrefix="toland-field-vasooli"
+              columns={[
+                { header: 'Receipt #', key: 'receipt_no' },
+                { header: 'Rep', key: 'rep_name' },
+                { header: 'Shop / Party', key: 'party_name' },
+                { header: 'Amount (INR)', key: 'amount' },
+                { header: 'Mode', key: 'payment_mode' },
+                { header: 'Status', key: 'status' },
+                { header: 'Date', accessor: (r) => new Date(r.collected_at || r.created_at).toLocaleDateString('en-IN') },
+              ]}
+              rows={collections}
+            />
+          ) : activeTab === 'kits' ? (
+            <ModuleExportBar
+              moduleTitle="Sample Gaddi & Kits Register"
+              filePrefix="toland-sample-gaddi"
+              columns={[
+                { header: 'Kit #', key: 'kit_code' },
+                { header: 'Rep', key: 'rep_name' },
+                { header: 'Items / Lots', key: 'lot_summary' },
+                { header: 'Total Pcs', key: 'total_pieces' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={kits}
+            />
+          ) : activeTab === 'expenses' ? (
+            <ModuleExportBar
+              moduleTitle="Field Sales TA/DA Claims"
+              filePrefix="toland-tada-claims"
+              columns={[
+                { header: 'Date', key: 'expense_date' },
+                { header: 'Rep', key: 'rep_name' },
+                { header: 'Category', key: 'category' },
+                { header: 'KM', key: 'distance_km' },
+                { header: 'Amount (INR)', key: 'amount' },
+                { header: 'Status', key: 'status' },
+                { header: 'Notes', key: 'notes' },
+              ]}
+              rows={expenses}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Field Visits Beat Report"
+              filePrefix="toland-field-visits"
+              columns={[
+                { header: 'Visit #', key: 'visit_no' },
+                { header: 'Rep', key: 'rep_name' },
+                { header: 'Beat City', key: 'beat_city' },
+                { header: 'Shop Name', key: 'shop_name' },
+                { header: 'Phone', key: 'shop_phone' },
+                { header: 'Outcome', key: 'outcome' },
+                { header: 'Visited At', accessor: (r) => new Date(r.visited_at || r.created_at).toLocaleString('en-IN') },
+              ]}
+              rows={sortedVisits}
+            />
+          )}
           <button
             type="button"
             onClick={() => refreshLive()}
@@ -1906,6 +1952,25 @@ export function FieldSalesManager({
         onClose={() => setExpenseModalOpen(false)}
         title="Submit Field TA/DA Expense Claim"
       >
+        <ErpOcrScanner
+          documentType="field_tada_bill"
+          proofModule="field_expenses"
+          compact
+          title="Scan Petrol / Hotel / Travel Bill"
+          description="Upload bill photo or PDF to auto-fill category, amount, date & notes"
+          onExtracted={(data) => {
+            if (data.expense_type) {
+              const t = String(data.expense_type).toLowerCase();
+              setEType(t === 'hotel' ? 'lodging' : t);
+            }
+            if (data.amount) setEAmount(String(data.amount));
+            if (data.expense_date) setEDate(data.expense_date);
+            if (data.title || data.vendor_name || data.notes) {
+              setENotes([data.title, data.vendor_name, data.notes].filter(Boolean).join(' · '));
+            }
+            showAppToast('TA/DA bill details auto-filled!', 'success');
+          }}
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();

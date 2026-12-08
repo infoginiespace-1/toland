@@ -27,7 +27,11 @@ export type ErpOcrDocumentType =
   | 'credit_debit_note'
   | 'accounting_voucher'
   | 'karigar_tally_sheet'
-  | 'stock_register_matrix';
+  | 'stock_register_matrix'
+  | 'fabric_packing_list'
+  | 'job_work_bill'
+  | 'field_tada_bill'
+  | 'upi_payment_proof';
 
 export interface ErpOcrScannerProps {
   documentType: ErpOcrDocumentType;
@@ -36,6 +40,8 @@ export interface ErpOcrScannerProps {
   onExtracted: (data: any) => void;
   autoApply?: boolean;
   compact?: boolean;
+  autoAttachProof?: boolean;
+  proofModule?: string;
 }
 
 async function compressImageForOcr(file: File): Promise<File> {
@@ -98,6 +104,8 @@ export function ErpOcrScanner({
   onExtracted,
   autoApply = true,
   compact = false,
+  autoAttachProof = true,
+  proofModule,
 }: ErpOcrScannerProps) {
   const [file, setFile] = useState<File | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -139,10 +147,37 @@ export function ErpOcrScanner({
 
       setScanStep('Calling Google Gemini AI Vision (Extracting Text & Numbers)...');
 
-      const res = await fetch('/api/admin/erp/ocr/extract', {
-        method: 'POST',
-        body: formData,
-      });
+      const proofPromise = autoAttachProof
+        ? (async () => {
+            try {
+              const pfd = new FormData();
+              pfd.append('file', uploadedFile);
+              pfd.append('module', proofModule || documentType);
+              const pres = await fetch('/api/admin/erp/proof-docs', {
+                method: 'POST',
+                body: pfd,
+              });
+              if (!pres.ok) return null;
+              const pdata = await pres.json();
+              return {
+                path: pdata.path,
+                fileName: pdata.fileName,
+                contentType: pdata.contentType,
+                viewerUrl: pdata.viewerUrl,
+              };
+            } catch {
+              return null;
+            }
+          })()
+        : Promise.resolve(null);
+
+      const [res, proofDoc] = await Promise.all([
+        fetch('/api/admin/erp/ocr/extract', {
+          method: 'POST',
+          body: formData,
+        }),
+        proofPromise,
+      ]);
 
       const resData = await res.json();
       if (!res.ok) {
@@ -152,7 +187,7 @@ export function ErpOcrScanner({
       setScanStep('Normalizing fields & dates...');
       await new Promise((r) => setTimeout(r, 150));
 
-      const data = resData.data;
+      const data = proofDoc ? { ...resData.data, _proofDoc: proofDoc } : resData.data;
       setExtractedData(data);
 
       if (autoApply) {

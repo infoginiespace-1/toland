@@ -26,6 +26,7 @@ import { computeReceivableAging, getApparelGstRate } from '@/lib/accounting';
 import { sortByPriorityAndLatest, INVOICE_STATUS_PRIORITY } from '@/lib/admin-sort';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import { ProofDocBadge, ProofDocRef } from '@/components/admin/proof-doc-widgets';
 
 interface InvoiceItem {
   description: string;
@@ -132,6 +133,7 @@ export function InvoicesManager({
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<B2BInvoice | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [invoiceProofDoc, setInvoiceProofDoc] = useState<ProofDocRef | null>(null);
 
   const handleDeleteInvoice = async (inv: B2BInvoice) => {
     const confirmed = await askAppConfirm({
@@ -338,6 +340,7 @@ export function InvoicesManager({
         body: JSON.stringify({
           action: 'create_invoice',
           ...invoiceForm,
+          ...(invoiceProofDoc ? { proof_doc: invoiceProofDoc } : {}),
           ...(gstRateOverride !== 'auto' ? { gst_rate: Number(gstRateOverride) } : {}),
         }),
       });
@@ -346,6 +349,7 @@ export function InvoicesManager({
 
       setInvoices([data.invoice, ...invoices]);
       setIsInvoiceModalOpen(false);
+      setInvoiceProofDoc(null);
       showToast(`Tax Invoice ${data.invoice.invoice_no} created and ledger debited!`);
 
       // Refresh ledger
@@ -791,6 +795,11 @@ export function InvoicesManager({
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                          <ProofDocBadge
+                            path={(inv as any).metadata?.proof_path}
+                            name={(inv as any).metadata?.proof_name}
+                            contentType={(inv as any).metadata?.proof_type}
+                          />
                           <button
                             onClick={() => handleSendWhatsAppInvoice(inv)}
                             className="px-2 py-1 text-xs font-medium rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition"
@@ -960,6 +969,9 @@ export function InvoicesManager({
               title="AI Order Parchi / Proforma OCR Scanner"
               description="Upload buyer order slip or proforma PDF/Photo — auto-fills party, GSTIN & items."
               onExtracted={(ext) => {
+                if (ext._proofDoc?.path) {
+                  setInvoiceProofDoc(ext._proofDoc);
+                }
                 setInvoiceForm((prev) => ({
                   ...prev,
                   party_name: ext.party_name || ext.supplier_name || prev.party_name,

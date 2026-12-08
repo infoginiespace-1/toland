@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { sortByLatest } from '@/lib/admin-sort';
-import { ProofUploadField, ProofDocRef } from '@/components/admin/proof-doc-widgets';
+import { ProofUploadField, ProofDocBadge, ProofDocRef } from '@/components/admin/proof-doc-widgets';
 import {
   Receipt,
   Plus,
@@ -60,6 +60,7 @@ export interface ExpenseRecord {
   invoice_bill_no?: string;
   batch_reference?: string;
   notes?: string;
+  metadata?: Record<string, any> | null;
   created_at: string;
   category?: ExpenseCategory;
 }
@@ -150,6 +151,7 @@ export default function ExpensesManager({
       setIsItcEligible(true);
     }
     if (data.tds_amount) setTdsAmount(String(data.tds_amount));
+    if (data._proofDoc?.path) setProofDoc(data._proofDoc);
 
     if (data.category_suggestion) {
       const matched = categories.find(
@@ -748,13 +750,20 @@ export default function ExpensesManager({
                       ₹{Number(exp.amount).toLocaleString('en-IN')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <button
-                        onClick={() => handleDeleteExpense(exp.id, exp.voucher_no)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                        title="Delete Voucher"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <ProofDocBadge
+                          path={exp.metadata?.proof_path}
+                          name={exp.metadata?.proof_name}
+                          contentType={exp.metadata?.proof_type}
+                        />
+                        <button
+                          onClick={() => handleDeleteExpense(exp.id, exp.voucher_no)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          title="Delete Voucher"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

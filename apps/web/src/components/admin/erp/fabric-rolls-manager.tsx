@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
 import { sortByPriorityAndLatest, FABRIC_ROLL_STATUS_PRIORITY } from '@/lib/admin-sort';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
@@ -681,6 +682,28 @@ export function FabricRollsManager({
                 Single Thaan Roll
               </button>
             </div>
+
+            <ErpOcrScanner
+              documentType="fabric_packing_list"
+              proofModule="fabric_rolls"
+              compact
+              title="Scan Mill Packing List / Thaan Slip"
+              description="Upload mill bill or packing list PDF/photo to auto-fill lot, shade, GSM & meters"
+              onExtracted={(data) => {
+                setRollForm((prev) => ({
+                  ...prev,
+                  mill_name: data.mill_name || prev.mill_name,
+                  lot_no: data.lot_no || prev.lot_no,
+                  shade: data.shade || prev.shade,
+                  gsm: Number(data.gsm) > 0 ? Number(data.gsm) : prev.gsm,
+                  width_inches: Number(data.width_inches) > 0 ? Number(data.width_inches) : prev.width_inches,
+                  rolls_count: Number(data.rolls_count) > 0 ? Number(data.rolls_count) : Array.isArray(data.rolls) && data.rolls.length > 0 ? data.rolls.length : prev.rolls_count,
+                  avg_meters_per_roll: Number(data.avg_meters_per_roll) > 0 ? Number(data.avg_meters_per_roll) : prev.avg_meters_per_roll,
+                  initial_meters: Number(data.avg_meters_per_roll) > 0 ? Number(data.avg_meters_per_roll) : prev.initial_meters,
+                }));
+                showToast('Mill packing list fields auto-filled!');
+              }}
+            />
 
             <form onSubmit={handleAddRolls} className="space-y-4 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

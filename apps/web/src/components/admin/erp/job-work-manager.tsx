@@ -13,9 +13,12 @@ import {
   CheckCircle2,
   Trash2,
   Sparkles,
+  Search,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { WorkSlipImporterModal } from './work-slip-importer-modal';
+import { OperationRatesModal } from './operation-rates-modal';
+import { ErpOcrScanner } from './erp-ocr-scanner';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, JOBWORK_STATUS_PRIORITY } from '@/lib/admin-sort';
 
@@ -50,14 +53,25 @@ interface JobWorkChallan {
   production_order?: { id: string; order_no: string; product?: { name: string } };
 }
 
+export interface OperationPreset {
+  id: string;
+  code: string;
+  name: string;
+  section: string;
+  piece_rate: number;
+  sequence_order: number;
+}
+
 export function JobWorkManager({
   karigars,
   challans,
   productionOrders,
+  operations = [],
 }: {
   karigars: Karigar[];
   challans: JobWorkChallan[];
   productionOrders: Array<{ id: string; order_no: string; product?: { name: string } }>;
+  operations?: OperationPreset[];
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<'challans' | 'karigars'>('challans');
@@ -65,6 +79,8 @@ export function JobWorkManager({
   // Create Challan Modal
   const [challanModal, setChallanModal] = useState(false);
   const [workSlipOpen, setWorkSlipOpen] = useState(false);
+  const [rateCardOpen, setRateCardOpen] = useState(false);
+  const [selectedOpId, setSelectedOpId] = useState('');
   const [karigarId, setKarigarId] = useState(karigars[0]?.id || '');
   const [productionOrderId, setProductionOrderId] = useState(productionOrders[0]?.id || '');
   const [processStage, setProcessStage] = useState(karigars[0]?.department || 'stitching');
@@ -89,6 +105,8 @@ export function JobWorkManager({
 
   const [printChallan, setPrintChallan] = useState<JobWorkChallan | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [stageFilter, setStageFilter] = useState<string>('all');
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,21 +114,58 @@ export function JobWorkManager({
     (c) => c.status === 'issued' || c.status === 'partial_return'
   );
   const filteredChallans = sortByPriorityAndLatest(
-    challans.filter((c) => statusFilter === 'all' || c.status === statusFilter),
+    challans.filter((c) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (stageFilter !== 'all' && c.process_stage !== stageFilter) return false;
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase();
+        const hay = `${c.challan_no} ${c.karigar?.name || ''} ${c.karigar?.phone || ''} ${c.process_stage} ${c.notes || ''} ${c.production_order?.order_no || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }),
     {
       getStatus: (c) => c.status,
       priorityMap: JOBWORK_STATUS_PRIORITY,
     }
   );
+  const filteredKarigars = karigars.filter((k) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return `${k.name} ${k.phone || ''} ${k.department} ${k.address || ''}`.toLowerCase().includes(q);
+  });
   const totalWageEarned = challans.reduce((s, c) => s + Number(c.total_wage || 0), 0);
   const totalWagePaid = challans.reduce((s, c) => s + Number(c.paid_amount || 0), 0);
+
+  const getDefaultOpRateForDept = (dept: string): number => {
+    const d = String(dept || '').toLowerCase();
+    if (d === 'stitching') {
+      const fullOp = operations.find(
+        (op) => op.section === 'stitching' && op.name.toLowerCase().includes('full')
+      );
+      if (fullOp) return Number(fullOp.piece_rate || 0);
+    }
+    const matching = operations.find((op) => String(op.section || '').toLowerCase() === d);
+    return matching ? Number(matching.piece_rate || 0) : 0;
+  };
 
   const handleKarigarSelect = (id: string) => {
     setKarigarId(id);
     const k = karigars.find((x) => x.id === id);
     if (k) {
       setProcessStage(k.department);
-      setRatePerPiece(String(k.rate_per_piece || 0));
+      const rate = Number(k.rate_per_piece || 0) > 0 ? k.rate_per_piece : getDefaultOpRateForDept(k.department);
+      setRatePerPiece(String(rate));
+      setSelectedOpId('');
+    }
+  };
+
+  const handleOperationPresetChange = (opId: string) => {
+    setSelectedOpId(opId);
+    const op = operations.find((o) => o.id === opId);
+    if (op) {
+      if (op.section) setProcessStage(op.section);
+      setRatePerPiece(String(op.piece_rate || 0));
     }
   };
 
@@ -233,27 +288,44 @@ export function JobWorkManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleExportBar
-            moduleTitle="Karigar Job Work Challans"
-            filePrefix="TOLAND-Job-Work"
-            columns={[
-              { header: 'Challan #', key: 'challan_no' },
-              { header: 'Karigar', accessor: (c) => c.karigar?.name || '' },
-              { header: 'Stage', key: 'process_stage' },
-              { header: 'Issued', key: 'qty_issued' },
-              { header: 'Returned', key: 'qty_returned' },
-              { header: 'Rate (INR)', key: 'rate_per_piece' },
-              { header: 'Total Wage (INR)', key: 'total_wage' },
-              { header: 'Paid (INR)', key: 'paid_amount' },
-              { header: 'Status', key: 'status' },
-            ]}
-            rows={challans}
-            summaryPairs={[
-              { label: 'Challans', value: challans.length },
-              { label: 'Wage Earned', value: `₹${totalWageEarned.toLocaleString('en-IN')}` },
-              { label: 'Wage Paid', value: `₹${totalWagePaid.toLocaleString('en-IN')}` },
-            ]}
-          />
+          {tab === 'karigars' ? (
+            <ModuleExportBar
+              moduleTitle="Registered Karigars Directory"
+              filePrefix="TOLAND-Karigars"
+              columns={[
+                { header: 'Name', key: 'name' },
+                { header: 'Phone', key: 'phone' },
+                { header: 'Department', key: 'department' },
+                { header: 'Rate (INR/pc)', key: 'rate_per_piece' },
+                { header: 'Address', key: 'address' },
+                { header: 'Active', accessor: (k) => (k.is_active ? 'Yes' : 'No') },
+              ]}
+              rows={filteredKarigars}
+              summaryPairs={[{ label: 'Karigars', value: filteredKarigars.length }]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Karigar Job Work Challans"
+              filePrefix="TOLAND-Job-Work"
+              columns={[
+                { header: 'Challan #', key: 'challan_no' },
+                { header: 'Karigar', accessor: (c) => c.karigar?.name || '' },
+                { header: 'Stage', key: 'process_stage' },
+                { header: 'Issued', key: 'qty_issued' },
+                { header: 'Returned', key: 'qty_returned' },
+                { header: 'Rate (INR)', key: 'rate_per_piece' },
+                { header: 'Total Wage (INR)', key: 'total_wage' },
+                { header: 'Paid (INR)', key: 'paid_amount' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={filteredChallans}
+              summaryPairs={[
+                { label: 'Challans', value: filteredChallans.length },
+                { label: 'Wage Earned', value: `₹${totalWageEarned.toLocaleString('en-IN')}` },
+                { label: 'Wage Paid', value: `₹${totalWagePaid.toLocaleString('en-IN')}` },
+              ]}
+            />
+          )}
           <button
             type="button"
             onClick={() => setWorkSlipOpen(true)}
@@ -261,6 +333,14 @@ export function JobWorkManager({
           >
             <Sparkles className="w-4 h-4" />
             <span>Import Work Slip</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRateCardOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#CFE0D5] bg-white text-text text-xs font-bold hover:border-primary"
+          >
+            <FileText className="w-4 h-4 text-primary" />
+            <span>Import Rate Card</span>
           </button>
           <button
             type="button"
@@ -356,6 +436,54 @@ export function JobWorkManager({
                 {st.label}
               </button>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Search & Stage Filter Bar */}
+      <div className="bg-white p-3.5 rounded-2xl border border-[#CFE0D5] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={
+              tab === 'challans'
+                ? 'Search Challan #, Karigar Name, Lot, Notes...'
+                : 'Search Karigar Name, Phone, Dept, Address...'
+            }
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F7FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+        </div>
+        {tab === 'challans' && (
+          <div className="flex items-center gap-2">
+            <select
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] font-bold text-primary"
+            >
+              <option value="all">All Stages</option>
+              <option value="cutting">Cutting</option>
+              <option value="stitching">Stitching</option>
+              <option value="washing">Washing</option>
+              <option value="embroidery">Embroidery</option>
+              <option value="finishing">Finishing</option>
+              <option value="packing">Packing</option>
+            </select>
+            {(searchTerm || stageFilter !== 'all' || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setStageFilter('all');
+                  setStatusFilter('all');
+                }}
+                className="px-2.5 py-1.5 text-xs font-bold text-muted hover:text-text"
+              >
+                Clear
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -469,7 +597,7 @@ export function JobWorkManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#CFE0D5]">
-                {karigars.map((k) => (
+                {filteredKarigars.map((k) => (
                   <tr key={k.id} className="hover:bg-[#F0F7F2]/40">
                     <td className="py-3 px-4 font-bold text-text">{k.name}</td>
                     <td className="py-3 px-3 uppercase font-bold text-primary">{k.department}</td>
@@ -584,6 +712,30 @@ export function JobWorkManager({
               </button>
             </div>
             {error && <div className="p-2 rounded bg-danger/10 text-danger text-xs">{error}</div>}
+            <ErpOcrScanner
+              documentType="job_work_bill"
+              proofModule="job_work"
+              compact
+              title="Scan Washing / Job Work Challan"
+              description="Upload job work challan or washing bill PDF/photo to auto-fill qty, rate & notes"
+              onExtracted={(data) => {
+                if (data.operation_type) setProcessStage(data.operation_type);
+                if (data.issued_qty) setQtyIssued(String(data.issued_qty));
+                if (data.rate_per_piece) setRatePerPiece(String(data.rate_per_piece));
+                if (data.notes || data.party_name || data.challan_no) {
+                  setNotes(
+                    [
+                      data.challan_no ? `Ref: ${data.challan_no}` : '',
+                      data.party_name,
+                      data.notes,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  );
+                }
+                showAppToast('Job work challan fields auto-filled!', 'success');
+              }}
+            />
             <form onSubmit={handleCreateChallan} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold mb-1">Karigar *</label>
@@ -614,6 +766,23 @@ export function JobWorkManager({
                   ))}
                 </select>
               </div>
+              {operations.length > 0 && (
+                <div>
+                  <label className="block font-bold mb-1">Operation Rate Preset (Optional)</label>
+                  <select
+                    value={selectedOpId}
+                    onChange={(e) => handleOperationPresetChange(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#CFE0D5] bg-[#F7FAF8]"
+                  >
+                    <option value="">-- Use Karigar Default / Custom Rate --</option>
+                    {operations.map((op) => (
+                      <option key={op.id} value={op.id}>
+                        {op.name} ({op.section}) — ₹{op.piece_rate}/pc
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block font-bold mb-1">Process</label>
@@ -844,6 +1013,12 @@ export function JobWorkManager({
       <WorkSlipImporterModal
         isOpen={workSlipOpen}
         onClose={() => setWorkSlipOpen(false)}
+        onImported={() => router.refresh()}
+      />
+
+      <OperationRatesModal
+        isOpen={rateCardOpen}
+        onClose={() => setRateCardOpen(false)}
         onImported={() => router.refresh()}
       />
     </div>

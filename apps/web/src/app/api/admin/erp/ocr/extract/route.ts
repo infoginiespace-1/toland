@@ -370,6 +370,74 @@ Respond strictly with a valid JSON object without Markdown fences:
   "reported_grand_total": 5
 }
 Ensure all quantity values inside "sizes", "reported_row_total", and "reported_grand_total" are pure integers >= 0 (omit or set 0 for blank cells).`;
+        } else if (documentType === 'fabric_packing_list') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian Textile Mill Packing Lists, Fabric Bail Slips, and Thaan Roll Challans.
+Extract structured fabric lot and roll details from this uploaded image or PDF.
+Respond strictly with a valid JSON object without Markdown fences:
+{
+  "mill_name": "Textile mill or supplier name",
+  "lot_no": "Mill lot / bale / challan number",
+  "shade": "Fabric shade / color name or code",
+  "gsm": 380,
+  "width_inches": 58,
+  "bill_no": "Invoice or challan number if shown",
+  "bill_date": "YYYY-MM-DD",
+  "rolls_count": 5,
+  "avg_meters_per_roll": 100,
+  "rolls": [
+    { "roll_no": "R-01", "meters": 100 }
+  ]
+}
+Ensure gsm, width_inches, rolls_count, avg_meters_per_roll, and meters are pure numbers.`;
+        } else if (documentType === 'job_work_bill') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Garment Job Work Challans (Washing, Dyeing, Embroidery, Stitching, Overlock).
+Extract structured details from this uploaded image or PDF.
+Respond strictly with a valid JSON object without Markdown fences:
+{
+  "challan_no": "Challan or bill number",
+  "party_name": "Washing plant, contractor, or karigar name",
+  "operation_type": "washing | dyeing | embroidery | stitching | finishing | packing",
+  "batch_no": "Lot or production batch number if printed",
+  "issued_qty": 0,
+  "received_qty": 0,
+  "rate_per_piece": 0.00,
+  "gst_amount": 0.00,
+  "total_amount": 0.00,
+  "bill_date": "YYYY-MM-DD",
+  "notes": "Summary of work or wash type"
+}
+Ensure all quantities and amounts are pure numbers.`;
+        } else if (documentType === 'field_tada_bill') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian Field Sales Travel, Fuel, Hotel, and Food (TA/DA) bills & receipts.
+Extract structured details from this uploaded image or PDF.
+Respond strictly with a valid JSON object without Markdown fences:
+{
+  "expense_type": "fuel | travel | hotel | food | sample_courier | other",
+  "title": "Short expense title e.g. Petrol - Patna Tour",
+  "vendor_name": "Petrol pump, hotel, or travel agency name",
+  "amount": 0.00,
+  "expense_date": "YYYY-MM-DD",
+  "bill_no": "Receipt or bill number if printed",
+  "notes": "Any extra details like liters, route, or city"
+}
+Ensure amount is a pure number.`;
+        } else if (documentType === 'upi_payment_proof') {
+          promptText = `
+You are an expert AI Document OCR parser specialized in Indian UPI payment screenshots (PhonePe, Google Pay, Paytm, BHIM, Bank transfer).
+Extract structured payment verification details from this uploaded image or PDF.
+Respond strictly with a valid JSON object without Markdown fences:
+{
+  "utr_no": "12-digit UTR or UPI Transaction Reference ID",
+  "amount": 0.00,
+  "payment_date": "YYYY-MM-DD",
+  "sender_name": "Payer or sender name if visible",
+  "upi_app": "PhonePe | GPay | Paytm | BHIM | Bank",
+  "status": "SUCCESS | PENDING | FAILED"
+}
+Ensure amount is a pure number.`;
         } else if (documentType === 'marketplace_settlement') {
           promptText = `
 You are an expert AI Document OCR parser specialized in Indian e-commerce marketplace settlement statements (Amazon Seller Central MTR / Flipkart Seller Hub).
