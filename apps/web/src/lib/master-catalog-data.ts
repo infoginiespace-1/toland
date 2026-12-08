@@ -98,8 +98,8 @@ export const MASTER_LOTS: MasterLotRow[] = [
   { sku: 'SKU050', lot: 'DM050', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Straight', colours: ['Light Blue'], sizes: ['28', '30', '32', '34'], fabric: 'Knitted (Pitambara)', mrp: 0, stdCost: 267.5, flow: 'purana', status: 'Active' },
   { sku: 'SKU051', lot: 'DM051', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Straight', colours: ['Mid Bleach'], sizes: ['28', '30', '32', '34'], fabric: 'Knitted (Pitambara)', mrp: 0, stdCost: 285, flow: 'purana', status: 'Active' },
   { sku: 'SKU052', lot: 'DM052', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Straight', colours: ['Dark Blue'], sizes: ['28', '30', '32', '34'], fabric: 'Knitted (Pitambara)', mrp: 0, stdCost: 265, flow: 'purana', status: 'Active' },
-  { sku: 'SKU053', lot: 'DM053', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Baggy', colours: ['Slate Blue', 'Dark Grey', 'Cement', 'Z Black', 'Black'], sizes: ['28', '30', '32', '34'], fabric: 'Acru', mrp: 0, stdCost: 180.18, flow: 'purana', status: 'Active' },
-  { sku: 'SKU054', lot: 'DM054', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Baggy', colours: ['Bullish Grey', 'Dark Grey', 'Brown'], sizes: ['28', '30', '32', '34', '36'], fabric: 'Acru', mrp: 0, stdCost: 180.18, flow: 'purana', status: 'Active' },
+  { sku: 'SKU053', lot: 'DM053', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Baggy', colours: ['Slate Blue', 'Dark Grey', 'Cement', 'Z Black', 'Black'], sizes: ['28', '30', '32', '34'], fabric: 'Acru', mrp: 1299, stdCost: 180.18, flow: 'purana', status: 'Completed' },
+  { sku: 'SKU054', lot: 'DM054', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Baggy', colours: ['Bullish Grey', 'Dark Grey', 'Brown', 'B Grey'], sizes: ['28', '30', '32', '34', '36'], fabric: 'Acru', mrp: 1299, stdCost: 180.18, flow: 'purana', status: 'Completed' },
   { sku: 'SKU055', lot: 'DM055', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Simple Cargo', colours: ['Brown', 'Indian Blue', 'Olive Green', 'Slate Blue', 'Sky'], sizes: ['28', '30', '32'], fabric: 'Acru', mrp: 1049, stdCost: 180.18, flow: 'purana', status: 'Active' },
   { sku: 'SKU056', lot: 'DM056', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Regular', colours: ['Brown', 'Sky Blue', 'Slate Blue', 'Dusty Grey'], sizes: ['28', '30', '32'], fabric: 'Acru', mrp: 0, stdCost: 168.96, flow: 'purana', status: 'Active' },
   { sku: 'SKU057', lot: 'DM057', productType: 'Denim Jeans', category: 'Denim Jeans', fit: 'Regular', colours: ['Light Grey', 'Sky Blue', 'Dark Grey'], sizes: ['28', '30', '32'], fabric: 'Acru', mrp: 0, stdCost: 157.44, flow: 'purana', status: 'Active' },
@@ -135,6 +135,29 @@ export const MASTER_LOTS: MasterLotRow[] = [
   { sku: 'SKU087', lot: '01-Black-white Print', productType: 'Shirt', category: 'Shirt', fit: 'Regular', colours: ['Black with White print-s'], sizes: ['26', '28', '30', '32', '34', '36', '38'], fabric: null, mrp: 250, stdCost: 0, flow: 'purana', status: 'Active' },
   { sku: 'SKU088', lot: 'Green-white Print', productType: 'Shirt', category: 'Shirt', fit: 'Regular', colours: ['Green with Whit Print'], sizes: ['26', '28', '30', '32', '34', '36', '38'], fabric: null, mrp: 0, stdCost: 0, flow: 'poora', status: 'Active' },
   { sku: 'SKU090', lot: 'DM068', productType: 'JEANS', category: 'Denim Jeans', fit: 'Straight Fit', colours: ['BROWN'], sizes: ['26', '28', '30', '32', '34', '36', '38'], fabric: null, mrp: 1399, stdCost: 0, flow: 'poora', status: 'Active' },
+];
+
+export interface MasterReadyStockEntry {
+  sku: string;
+  color: string;
+  wash?: string;
+  salePrice?: number;
+  sizes: Record<string, number>;
+}
+
+/**
+ * Verified Ready Finished Stock (47 pcs total) from TOLAND Lot-Color-Size Stock sheet.
+ */
+export const MASTER_READY_STOCK: MasterReadyStockEntry[] = [
+  { sku: 'SKU060', color: 'Pista', wash: 'Pista Wash', salePrice: 929, sizes: { '28': 2, '30': 2, '32': 4, '34': 2 } },
+  { sku: 'SKU060', color: 'Sky', wash: 'Denim (naam baaki)', salePrice: 929, sizes: { '28': 1, '30': 1, '32': 1 } },
+  { sku: 'SKU060', color: 'Blue', wash: 'Blue Wash', salePrice: 929, sizes: { '28': 1, '30': 1, '32': 1, '34': 1 } },
+  { sku: 'SKU053', color: 'Cement', wash: 'Cement Wash', salePrice: 999, sizes: { '28': 2, '34': 1 } },
+  { sku: 'SKU053', color: 'Black', wash: 'Acru', salePrice: 999, sizes: { '30': 1, '32': 3 } },
+  { sku: 'SKU053', color: 'Slate Blue', wash: 'Acru', salePrice: 999, sizes: { '32': 11 } },
+  { sku: 'SKU054', color: 'Brown', wash: 'Acru', salePrice: 999, sizes: { '36': 3 } },
+  { sku: 'SKU054', color: 'B Grey', wash: 'B Grey Wash', salePrice: 999, sizes: { '36': 3 } },
+  { sku: 'SKU018', color: 'Dark Grey', wash: 'Acru', salePrice: 849, sizes: { '34': 6 } },
 ];
 
 export function getFabricConsumptionPerPiece(row: Pick<MasterLotRow, 'category' | 'productType' | 'fit'>): number {

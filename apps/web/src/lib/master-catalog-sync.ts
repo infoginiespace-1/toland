@@ -1,6 +1,7 @@
 import {
   MASTER_FABRICS,
   MASTER_LOTS,
+  MASTER_READY_STOCK,
   getFabricConsumptionPerPiece,
 } from '@/lib/master-catalog-data';
 import { buildTolandVariantSku } from '@/lib/sku-helper';
@@ -21,17 +22,26 @@ function normLotKey(val: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-export async function runMasterCatalogSync(adminDb: any) {
+export async function runMasterCatalogSync(
+  adminDb: any,
+  options?: { cleanReset?: boolean }
+) {
+  const cleanReset = Boolean(options?.cleanReset);
+  const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+
   const summary = {
+    clean_reset_applied: cleanReset,
     fabrics_synced: 0,
     fabric_rolls_created: 0,
     categories_ensured: 0,
     products_created: 0,
     products_updated: 0,
     variants_created: 0,
+    ready_stock_pcs: 0,
     boms_linked: 0,
     costings_synced: 0,
     production_orders_synced: 0,
+    qc_inspections_synced: 0,
     fabric_breakdown: [] as Array<{
       code: string;
       fabric: string;
@@ -41,6 +51,90 @@ export async function runMasterCatalogSync(adminDb: any) {
       live_stock_m: number;
     }>,
   };
+
+  if (cleanReset) {
+    const erpResetTables = [
+      'stock_ledger',
+      'erp_bundle_scans',
+      'erp_production_bundles',
+      'erp_qc_inspections',
+      'erp_job_work_challans',
+      'production_stages',
+      'production_orders',
+      'boms',
+      'erp_costings',
+      'erp_tech_packs',
+      'erp_fabric_rolls',
+      'raw_materials',
+    ];
+    for (const tbl of erpResetTables) {
+      try {
+        await adminDb.from(tbl).delete().neq('id', ZERO_UUID);
+      } catch {
+        // Skip optional tables not present
+      }
+    }
+
+    const { data: orderedRows } = await adminDb
+      .from('order_items')
+      .select('variant_id, product_id');
+    const protectedVarIds = new Set(
+      (orderedRows || []).map((r: any) => r.variant_id).filter(Boolean)
+    );
+    const protectedProdIds = new Set(
+      (orderedRows || []).map((r: any) => r.product_id).filter(Boolean)
+    );
+
+    if (protectedVarIds.size === 0 && protectedProdIds.size === 0) {
+      await adminDb.from('product_variants').delete().neq('id', ZERO_UUID);
+      await adminDb.from('product_images').delete().neq('id', ZERO_UUID);
+      await adminDb.from('products').delete().neq('id', ZERO_UUID);
+    } else {
+      const { data: allVars } = await adminDb.from('product_variants').select('id');
+      const deletableVarIds = (allVars || [])
+        .map((v: any) => v.id)
+        .filter((id: string) => !protectedVarIds.has(id));
+      if (deletableVarIds.length > 0) {
+        await adminDb.from('product_variants').delete().in('id', deletableVarIds);
+      }
+      if (protectedVarIds.size > 0) {
+        await adminDb
+          .from('product_variants')
+          .update({ stock_qty: 0, updated_at: new Date().toISOString() })
+          .in('id', Array.from(protectedVarIds));
+      }
+      const { data: allProds } = await adminDb.from('products').select('id');
+      const deletableProdIds = (allProds || [])
+        .map((p: any) => p.id)
+        .filter((id: string) => !protectedProdIds.has(id));
+      if (deletableProdIds.length > 0) {
+        await adminDb.from('product_images').delete().in('product_id', deletableProdIds);
+        await adminDb.from('products').delete().in('id', deletableProdIds);
+      }
+      if (protectedProdIds.size > 0) {
+        await adminDb
+          .from('products')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .in('id', Array.from(protectedProdIds));
+      }
+    }
+  }
+
+  // Build Ready Stock Lookup from verified Lot-Color-Size sheet
+  const readyBySkuColorSize = new Map<string, number>();
+  const washBySkuColor = new Map<string, string>();
+  const salePriceBySku = new Map<string, number>();
+  for (const entry of MASTER_READY_STOCK) {
+    const skuKey = entry.sku.toUpperCase();
+    const colorKey = entry.color.trim().toLowerCase();
+    if (entry.wash) washBySkuColor.set(`${skuKey}__${colorKey}`, entry.wash);
+    if (entry.salePrice && entry.salePrice > 0) salePriceBySku.set(skuKey, entry.salePrice);
+    for (const [sz, qty] of Object.entries(entry.sizes)) {
+      if (qty > 0) {
+        readyBySkuColorSize.set(`${skuKey}__${colorKey}__${sz.trim()}`, qty);
+      }
+    }
+  }
 
   // 1. Sync 18 Fabrics into raw_materials
   const { data: existingMaterials } = await adminDb
@@ -112,6 +206,15 @@ export async function runMasterCatalogSync(adminDb: any) {
     const { error: rErr } = await adminDb.from('erp_fabric_rolls').insert(rollPayload);
     if (rErr && String(rErr.message || '').includes('erp_fabric_rolls_status_check')) {
       await adminDb.from('erp_fabric_rolls').insert({ ...rollPayload, status: 'available' });
+    }
+    if (cleanReset && rawMatId) {
+      await adminDb.from('stock_ledger').insert({
+        item_type: 'raw_material',
+        item_id: rawMatId,
+        change: f.stockMeters,
+        reason: 'roll_inward',
+        ref_id: null,
+      });
     }
     summary.fabric_rolls_created++;
   }
@@ -194,8 +297,11 @@ export async function runMasterCatalogSync(adminDb: any) {
 
     const catId = catByName.get(lot.category.trim().toLowerCase()) || null;
     const effectiveMrp = lot.mrp > 0 ? lot.mrp : 1299;
+    const explicitSale = salePriceBySku.get(lot.sku.toUpperCase());
     const effectiveBase =
-      lot.mrp > 0
+      explicitSale && explicitSale > 0
+        ? explicitSale
+        : lot.mrp > 0
         ? Math.max(lot.stdCost > 0 ? Math.ceil(lot.stdCost * 1.35) : 0, Math.round(lot.mrp * 0.78))
         : Math.max(lot.stdCost > 0 ? Math.ceil(lot.stdCost * 1.5) : 599, 599);
     const safeBase = Math.min(effectiveBase, effectiveMrp);
@@ -280,28 +386,52 @@ export async function runMasterCatalogSync(adminDb: any) {
         }
         existingSkus.add(candidateSku.toUpperCase());
 
+        const readyQty =
+          readyBySkuColorSize.get(
+            `${lot.sku.toUpperCase()}__${color.trim().toLowerCase()}__${size.trim()}`
+          ) || 0;
+        const variantWash =
+          washBySkuColor.get(`${lot.sku.toUpperCase()}__${color.trim().toLowerCase()}`) ||
+          lot.fabric ||
+          'Standard';
+
         newVariantsToInsert.push({
           product_id: productId,
           sku: candidateSku,
           size: size.trim(),
           fit: lot.fit || 'Regular',
           color: color.trim(),
-          wash: lot.fabric || 'Standard',
+          wash: variantWash,
           price: safeBase,
-          stock_qty: 0,
+          stock_qty: readyQty,
         });
       }
     }
 
+    let insertedVarsList: any[] = [];
     if (newVariantsToInsert.length > 0) {
       const { data: insertedVars } = await adminDb
         .from('product_variants')
         .insert(newVariantsToInsert)
-        .select('id, stock_qty');
-      summary.variants_created += (insertedVars || []).length;
+        .select('id, sku, size, stock_qty');
+      insertedVarsList = insertedVars || [];
+      summary.variants_created += insertedVarsList.length;
     }
 
-    const totalReadyPcs = existingVars.reduce((s: number, v: any) => s + Number(v.stock_qty || 0), 0);
+    const allProdVariants = [...existingVars, ...insertedVarsList];
+    const totalReadyPcs = allProdVariants.reduce(
+      (s: number, v: any) => s + Number(v.stock_qty || 0),
+      0
+    );
+    summary.ready_stock_pcs += totalReadyPcs;
+
+    // Publish on Storefront only when product has live ready stock (or cleanReset keeps 0-stock lots hidden)
+    if (cleanReset) {
+      await adminDb
+        .from('products')
+        .update({ is_active: !isDamage && totalReadyPcs > 0 })
+        .eq('id', productId);
+    }
     const consumptionPerPc = getFabricConsumptionPerPiece(lot);
 
     // Link BOM (product_id -> raw_material_id)
@@ -344,42 +474,83 @@ export async function runMasterCatalogSync(adminDb: any) {
       summary.costings_synced++;
     }
 
-    // Production Order record + 5 sequential stages
+    // Production Order record + 5 sequential stages + size allocations + QC/Ledger
     const poOrderNo = `PRD-${lot.sku}`;
     if (!existingPoNos.has(poOrderNo.toUpperCase())) {
       const isInProd = lot.flow === 'cutting se' || lot.status === 'In Production';
-      const planned = Math.max(totalReadyPcs, isInProd ? 50 : 1);
-      const completedQty = isInProd ? Math.min(totalReadyPcs, planned) : totalReadyPcs;
-      const nowIso = new Date().toISOString();
+      const shouldCreatePo = !cleanReset || totalReadyPcs > 0 || isInProd;
+      if (shouldCreatePo) {
+        const planned = Math.max(totalReadyPcs, isInProd ? 50 : 1);
+        const completedQty = isInProd ? Math.min(totalReadyPcs, planned) : totalReadyPcs;
+        const nowIso = new Date().toISOString();
 
-      const { data: insertedPo } = await adminDb
-        .from('production_orders')
-        .insert({
-          order_no: poOrderNo,
-          product_id: productId,
-          planned_qty: planned,
-          completed_qty: completedQty,
-          status: isInProd ? 'in_progress' : 'completed',
-          notes: `Synced from Master Lot ${lot.lot} · Fabric: ${lot.fabric || 'Unassigned'} (${consumptionPerPc}m/pc)`,
-        })
-        .select('id')
-        .single();
+        const readyVariants = allProdVariants.filter((v: any) => Number(v.stock_qty || 0) > 0);
+        const sizeAllocations = (readyVariants.length > 0 ? readyVariants : allProdVariants.slice(0, 5)).map(
+          (v: any) => ({
+            variant_id: v.id,
+            size: v.size,
+            sku: v.sku,
+            planned_qty: Number(v.stock_qty || 0) > 0 ? Number(v.stock_qty) : Math.max(1, Math.floor(planned / Math.max(1, Math.min(5, allProdVariants.length)))),
+            completed_qty: Number(v.stock_qty || 0),
+          })
+        );
 
-      if (insertedPo?.id) {
-        const stagesPayload = buildDefaultStagesPayload(
-          {
-            id: insertedPo.id,
-            status: isInProd ? 'in_progress' : 'completed',
+        const { data: insertedPo } = await adminDb
+          .from('production_orders')
+          .insert({
+            order_no: poOrderNo,
+            product_id: productId,
+            variant_id: sizeAllocations[0]?.variant_id || null,
             planned_qty: planned,
             completed_qty: completedQty,
-          },
-          nowIso
-        );
-        await adminDb.from('production_stages').insert(stagesPayload);
-      }
+            status: isInProd && totalReadyPcs === 0 ? 'in_progress' : 'completed',
+            size_allocations: sizeAllocations,
+            notes: `Synced from Master Lot ${lot.lot} · Fabric: ${lot.fabric || 'Unassigned'} (${consumptionPerPc}m/pc)`,
+          })
+          .select('id')
+          .single();
 
-      existingPoNos.add(poOrderNo.toUpperCase());
-      summary.production_orders_synced++;
+        if (insertedPo?.id) {
+          const stagesPayload = buildDefaultStagesPayload(
+            {
+              id: insertedPo.id,
+              status: isInProd && totalReadyPcs === 0 ? 'in_progress' : 'completed',
+              planned_qty: planned,
+              completed_qty: completedQty,
+            },
+            nowIso
+          );
+          await adminDb.from('production_stages').insert(stagesPayload);
+
+          if (cleanReset && readyVariants.length > 0) {
+            const ledgerRows = readyVariants.map((v: any) => ({
+              item_type: 'finished_variant',
+              item_id: v.id,
+              change: Number(v.stock_qty),
+              reason: 'production_in',
+              ref_id: insertedPo.id,
+            }));
+            await adminDb.from('stock_ledger').insert(ledgerRows);
+
+            await adminDb.from('erp_qc_inspections').insert({
+              qc_no: `QC-${lot.sku}`,
+              inspection_type: 'final_garment',
+              production_order_id: insertedPo.id,
+              product_id: productId,
+              sample_size: totalReadyPcs,
+              pass_qty: totalReadyPcs,
+              rework_qty: 0,
+              reject_qty: 0,
+              status: 'passed',
+              notes: `Final AQL pass for ${lot.lot} (${totalReadyPcs} pcs)`,
+            });
+            summary.qc_inspections_synced++;
+          }
+        }
+
+        existingPoNos.add(poOrderNo.toUpperCase());
+        summary.production_orders_synced++;
+      }
     }
   }
 

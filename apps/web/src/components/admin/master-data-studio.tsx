@@ -197,18 +197,26 @@ export function MasterDataStudio() {
     }
   };
 
-  const handleSyncMasterCatalog = async () => {
+  const handleSyncMasterCatalog = async (cleanReset = false) => {
     const ok = await askAppConfirm({
-      title: 'Sync 18 Fabrics & 89 Product Lots?',
-      message:
-        'This will sync all 18 Fabrics, live Fabric Rolls (1,189m), 89 Product Lots, BOM links, Costing sheets & Production batches without overwriting existing Variant stock.',
-      confirmLabel: 'Sync Master Catalog',
+      title: cleanReset
+        ? 'Erase Old Test Data & Rebuild Full Workflow?'
+        : 'Sync 18 Fabrics & 89 Product Lots?',
+      message: cleanReset
+        ? 'This will cleanly erase old duplicate fabrics, old production/QC/BOM/stock ledger test data, and rebuild Raw Materials (1,189m), BOMs, Costing, Production (with 5 stages & size allocations), QC, Stock Matrix (47 ready pcs), and Storefront cleanly. Customer orders are preserved.'
+        : 'This will sync all 18 Fabrics, live Fabric Rolls (1,189m), 89 Product Lots, BOM links, Costing sheets & Production batches without overwriting existing Variant stock.',
+      confirmLabel: cleanReset ? 'Clean Reset & Rebuild' : 'Sync Master Catalog',
+      danger: cleanReset,
     });
     if (!ok) return;
 
     setSyncingCatalog(true);
     try {
-      const res = await fetch('/api/admin/erp/sync-master-catalog', { method: 'POST' });
+      const res = await fetch('/api/admin/erp/sync-master-catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cleanReset }),
+      });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to sync catalog');
       showAppToast(data.message || '18 Fabrics & 89 Lots synced!', 'success');
@@ -325,11 +333,21 @@ export function MasterDataStudio() {
           <button
             type="button"
             disabled={syncingCatalog}
-            onClick={handleSyncMasterCatalog}
+            onClick={() => handleSyncMasterCatalog(false)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-black transition disabled:opacity-50"
           >
             {syncingCatalog ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
             {syncingCatalog ? 'Syncing 89 Lots...' : 'Sync 18 Fabrics & 89 Lots'}
+          </button>
+
+          <button
+            type="button"
+            disabled={syncingCatalog}
+            onClick={() => handleSyncMasterCatalog(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-black transition disabled:opacity-50"
+          >
+            {syncingCatalog ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+            Clean Reset &amp; Rebuild All
           </button>
 
           <button
