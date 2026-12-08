@@ -22,6 +22,7 @@ import {
   ExternalLink,
   ShieldCheck,
   Tag,
+  PlayCircle,
 } from 'lucide-react';
 import { PriceTagBarcodeModal } from '@/components/admin/erp/price-tag-barcode-modal';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
@@ -175,6 +176,7 @@ export function ProductionManager({
 
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
+  const [initStagesId, setInitStagesId] = useState<string | null>(null);
   const [cancelModalOrder, setCancelModalOrder] = useState<ProductionOrder | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -247,6 +249,34 @@ export function ProductionManager({
       showAppToast(err?.message || 'Error re-opening packing stage', 'error');
     } finally {
       setReopeningId(null);
+    }
+  };
+
+  const handleInitStages = async (order: ProductionOrder) => {
+    try {
+      setInitStagesId(order.id);
+      const res = await fetch('/api/admin/erp/production', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'init_stages',
+          production_order_id: order.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to initialize production stages');
+
+      showAppToast(`Initialized 5 production stages for ${order.order_no}.`, 'success');
+      if (Array.isArray(data.stages)) {
+        setOrdersState((prev) =>
+          prev.map((o) => (o.id === order.id ? { ...o, stages: data.stages } : o))
+        );
+      }
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error initializing production stages', 'error');
+    } finally {
+      setInitStagesId(null);
     }
   };
 
@@ -758,6 +788,32 @@ export function ProductionManager({
                 </div>
 
                 <div className="p-5">
+                  {!isCancelled && (!order.stages || order.stages.length === 0) && (
+                    <div className="mb-4 p-3.5 rounded-xl border border-amber-300 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 text-xs text-amber-900">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold">Production stage records missing for this batch</p>
+                          <p className="text-amber-800 mt-0.5">
+                            Initialize the 5 sequential stages (Cutting → Stitching → Washing → Finishing → Packing) to enable stage updates.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleInitStages(order)}
+                        disabled={initStagesId === order.id}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition disabled:opacity-50"
+                      >
+                        {initStagesId === order.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <PlayCircle className="w-3.5 h-3.5" />
+                        )}
+                        <span>Initialize 5 Stages</span>
+                      </button>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                     {STAGE_CONFIG.map((conf, idx) => {
                       const stageRecord = sortedStages.find((s) => s.stage === conf.key);

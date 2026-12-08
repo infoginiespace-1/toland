@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { logUserActivity } from '@/lib/activity-logger';
+import { buildDefaultStagesPayload } from '@/lib/production-stages-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -432,6 +433,46 @@ export async function PUT(request: NextRequest) {
       if (reopenErr) throw reopenErr;
 
       return NextResponse.json({ success: true, reopened: true });
+    }
+
+    // Initialize missing 5 production stages for synced/legacy batches
+    if (action === 'init_stages') {
+      const { data: order, error: ordErr } = (await supabase
+        .from('production_orders')
+        .select('id, status, planned_qty, completed_qty')
+        .eq('id', production_order_id)
+        .single()) as any;
+
+      if (ordErr || !order) {
+        return NextResponse.json({ error: 'Production order not found' }, { status: 404 });
+      }
+      if (order.status === 'cancelled') {
+        return NextResponse.json(
+          { error: 'Cannot initialize stages for a cancelled batch.' },
+          { status: 400 }
+        );
+      }
+
+      const { data: existingStages } = (await supabase
+        .from('production_stages')
+        .select('*')
+        .eq('production_order_id', production_order_id)) as any;
+
+      if (Array.isArray(existingStages) && existingStages.length > 0) {
+        return NextResponse.json({ success: true, stages: existingStages, already_initialized: true });
+      }
+
+      const stagesPayload = buildDefaultStagesPayload(order);
+
+      const { data: insertedStages, error: insertErr } = (await (
+        supabase.from('production_stages') as any
+      )
+        .insert(stagesPayload)
+        .select('*')) as any;
+
+      if (insertErr) throw insertErr;
+
+      return NextResponse.json({ success: true, stages: insertedStages || [] });
     }
 
     // Stage progress update

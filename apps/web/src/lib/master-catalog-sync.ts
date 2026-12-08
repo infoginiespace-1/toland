@@ -4,6 +4,7 @@ import {
   getFabricConsumptionPerPiece,
 } from '@/lib/master-catalog-data';
 import { buildTolandVariantSku } from '@/lib/sku-helper';
+import { buildDefaultStagesPayload } from '@/lib/production-stages-helper';
 
 function slugify(val: string): string {
   return String(val || '')
@@ -343,19 +344,40 @@ export async function runMasterCatalogSync(adminDb: any) {
       summary.costings_synced++;
     }
 
-    // Production Order record
+    // Production Order record + 5 sequential stages
     const poOrderNo = `PRD-${lot.sku}`;
     if (!existingPoNos.has(poOrderNo.toUpperCase())) {
       const isInProd = lot.flow === 'cutting se' || lot.status === 'In Production';
       const planned = Math.max(totalReadyPcs, isInProd ? 50 : 1);
-      await adminDb.from('production_orders').insert({
-        order_no: poOrderNo,
-        product_id: productId,
-        planned_qty: planned,
-        completed_qty: isInProd ? Math.min(totalReadyPcs, planned) : totalReadyPcs,
-        status: isInProd ? 'in_progress' : 'completed',
-        notes: `Synced from Master Lot ${lot.lot} · Fabric: ${lot.fabric || 'Unassigned'} (${consumptionPerPc}m/pc)`,
-      });
+      const completedQty = isInProd ? Math.min(totalReadyPcs, planned) : totalReadyPcs;
+      const nowIso = new Date().toISOString();
+
+      const { data: insertedPo } = await adminDb
+        .from('production_orders')
+        .insert({
+          order_no: poOrderNo,
+          product_id: productId,
+          planned_qty: planned,
+          completed_qty: completedQty,
+          status: isInProd ? 'in_progress' : 'completed',
+          notes: `Synced from Master Lot ${lot.lot} · Fabric: ${lot.fabric || 'Unassigned'} (${consumptionPerPc}m/pc)`,
+        })
+        .select('id')
+        .single();
+
+      if (insertedPo?.id) {
+        const stagesPayload = buildDefaultStagesPayload(
+          {
+            id: insertedPo.id,
+            status: isInProd ? 'in_progress' : 'completed',
+            planned_qty: planned,
+            completed_qty: completedQty,
+          },
+          nowIso
+        );
+        await adminDb.from('production_stages').insert(stagesPayload);
+      }
+
       existingPoNos.add(poOrderNo.toUpperCase());
       summary.production_orders_synced++;
     }

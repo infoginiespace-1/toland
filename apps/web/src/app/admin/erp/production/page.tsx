@@ -1,6 +1,8 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { ProductionManager } from '@/components/admin/erp/production-manager';
+import { buildDefaultStagesPayload } from '@/lib/production-stages-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,10 +47,40 @@ export default async function AdminProductionPage({
       .select('id, qc_no, status, pass_qty, rework_qty, reject_qty, production_order_id, inspection_type'),
   ]);
 
+  const hydratedOrders = (productionOrders || []) as any[];
+  const missingOrders = hydratedOrders.filter(
+    (o) => o.status !== 'cancelled' && (!Array.isArray(o.stages) || o.stages.length === 0)
+  );
+
+  if (missingOrders.length > 0) {
+    try {
+      const adminDb = createAdminClient();
+      const nowIso = new Date().toISOString();
+      const backfillPayload = missingOrders.flatMap((o) => buildDefaultStagesPayload(o, nowIso));
+      const { data: insertedStages } = await (adminDb.from('production_stages') as any)
+        .insert(backfillPayload)
+        .select('*');
+
+      if (Array.isArray(insertedStages)) {
+        const stagesByOrder = new Map<string, any[]>();
+        for (const st of insertedStages) {
+          const arr = stagesByOrder.get(st.production_order_id) || [];
+          arr.push(st);
+          stagesByOrder.set(st.production_order_id, arr);
+        }
+        for (const o of missingOrders) {
+          o.stages = stagesByOrder.get(o.id) || o.stages || [];
+        }
+      }
+    } catch (err) {
+      console.error('[AdminProductionPage] Auto-backfill missing stages failed:', err);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <ProductionManager
-        productionOrders={(productionOrders || []) as any[]}
+        productionOrders={hydratedOrders}
         products={(products || []) as any[]}
         variants={(variants || []) as any[]}
         boms={(boms || []) as any[]}
