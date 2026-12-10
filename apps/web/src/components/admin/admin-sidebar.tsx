@@ -137,13 +137,119 @@ interface SidebarSection {
 }
 
 const GROUP_ICON_MAP: Record<string, any> = {
-  command: TrendingUp,
-  storefront: ShoppingBag,
-  erp: Factory,
+  command: LayoutDashboard,
+  sales: ShoppingBag,
   crm: Contact,
-  whatsapp: MessageSquare,
-  access: ShieldCheck,
+  storefront: Store,
+  production: Factory,
+  hr: Users,
+  admin_ops: ShieldCheck,
 };
+
+interface DepartmentSpec {
+  id: string;
+  label: string;
+  directKeys?: string[];
+  subGroups?: Array<{
+    name: string;
+    stageNumber?: number;
+    keys: string[];
+  }>;
+}
+
+const SIDEBAR_DEPARTMENTS: DepartmentSpec[] = [
+  {
+    id: 'command',
+    label: 'Dashboard & Reports',
+    directKeys: ['dashboard', 'erp_overview', 'erp_sales_analytics'],
+  },
+  {
+    id: 'sales',
+    label: 'Sales & Orders',
+    subGroups: [
+      { name: 'Online Store (D2C)', keys: ['orders', 'returns', 'coupons'] },
+      {
+        name: 'Wholesale (B2B)',
+        keys: ['erp_wholesale', 'erp_b2b_tiers', 'erp_invoices', 'erp_transporters'],
+      },
+      { name: 'Marketplaces', keys: ['erp_marketplaces'] },
+    ],
+  },
+  {
+    id: 'crm',
+    label: 'CRM & Field Sales',
+    directKeys: [
+      'crm_overview',
+      'crm_leads',
+      'crm_field_sales',
+      'crm_followups',
+      'crm_customers',
+      'crm_activities',
+    ],
+  },
+  {
+    id: 'storefront',
+    label: 'Storefront & Catalog',
+    directKeys: ['products', 'categories', 'banners', 'reviews'],
+  },
+  {
+    id: 'production',
+    label: 'Production & Inventory',
+    subGroups: [
+      {
+        name: 'Materials & Stock',
+        stageNumber: 1,
+        keys: [
+          'erp_suppliers',
+          'erp_raw_materials',
+          'erp_purchase_orders',
+          'erp_fabric_rolls',
+          'erp_stock_ledger',
+          'erp_warehouse_bins',
+        ],
+      },
+      {
+        name: 'Design & Planning',
+        stageNumber: 2,
+        keys: ['erp_tech_packs', 'erp_boms', 'erp_washing_recipes', 'erp_machines'],
+      },
+      {
+        name: 'Manufacturing & QC',
+        stageNumber: 3,
+        keys: ['erp_production', 'erp_bundles', 'erp_qc', 'erp_costing'],
+      },
+    ],
+  },
+  {
+    id: 'hr',
+    label: 'HR, Staff & Karigars',
+    directKeys: ['erp_payroll', 'erp_job_work'],
+  },
+  {
+    id: 'admin_ops',
+    label: 'Accounts, WhatsApp & Admin',
+    subGroups: [
+      {
+        name: 'Accounts & GST',
+        keys: [
+          'erp_cash_bank',
+          'erp_expenses',
+          'erp_payables',
+          'erp_accounting',
+          'erp_gst_reports',
+        ],
+      },
+      {
+        name: 'WhatsApp & Toland AI',
+        keys: ['wa_inbox', 'wa_templates', 'wa_campaigns', 'wa_autoreplies', 'wa_settings'],
+      },
+      {
+        name: 'Admin Control',
+        keys: ['users', 'master_data'],
+      },
+    ],
+  },
+];
 
 interface AdminSidebarProps {
   userPhone?: string;
@@ -177,7 +283,7 @@ export function AdminSidebar({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
-  const [navMode, setNavMode] = useState<'daily' | 'all'>('daily');
+  const [navMode, setNavMode] = useState<'daily' | 'all'>('all');
 
   const currentRole = normalizeRoleValue(userRole);
   const roleLabel = isSuperAdmin
@@ -193,119 +299,86 @@ export function AdminSidebar({
   }, [permissions, currentRole]);
 
   const navSections: SidebarSection[] = useMemo(() => {
-    const sections: SidebarSection[] = PERMISSION_GROUPS.map((group) => {
-      const visibleItems: SidebarLinkItem[] = group.items
-        .filter((item) => isSuperAdmin || allowedSet.has(item.key))
-        .map((item) => ({
+    const itemByKey = new Map<string, SidebarLinkItem>();
+    let hasAnyCrm = false;
+
+    for (const group of PERMISSION_GROUPS) {
+      for (const item of group.items) {
+        if (!isSuperAdmin && !allowedSet.has(item.key)) continue;
+        if (group.id === 'crm') hasAnyCrm = true;
+        itemByKey.set(item.key, {
           key: item.key,
           label: item.label,
           href: item.href,
           icon: MODULE_ICON_MAP[item.key] || LayoutDashboard,
-          subGroup: item.subGroup,
-        }));
-
-      // Inject CRM Overview at the top of CRM when user has any CRM permission
-      if (group.id === 'crm' && visibleItems.length > 0) {
-        visibleItems.unshift({
-          key: 'crm_overview',
-          label: 'CRM Overview',
-          href: '/admin/crm',
-          icon: LayoutDashboard,
-        });
-      }
-
-      // Apply quick search filter if entered
-      const q = navSearch.trim().toLowerCase();
-      const filteredItems = q
-        ? visibleItems.filter(
-            (i) =>
-              i.label.toLowerCase().includes(q) ||
-              (i.subGroup && i.subGroup.toLowerCase().includes(q))
-          )
-        : visibleItems;
-
-      const directLinks: SidebarLinkItem[] = [];
-      const subMap = new Map<string, SidebarLinkItem[]>();
-
-      let directIdx = 0;
-      for (const item of filteredItems) {
-        if (item.subGroup) {
-          const existing = subMap.get(item.subGroup) || [];
-          existing.push(item);
-          subMap.set(item.subGroup, existing);
-        } else {
-          const showStepNum =
-            (group.id === 'crm' && item.key !== 'crm_overview') ||
-            group.id === 'whatsapp';
-          if (showStepNum) {
-            directIdx += 1;
-            directLinks.push({ ...item, stepCode: String(directIdx) });
-          } else {
-            directLinks.push(item);
-          }
-        }
-      }
-
-      const subGroups = Array.from(subMap.entries()).map(([name, links], sgIdx) => {
-        const stageNumMatch = name.match(/^(\d+)\.\s*(.+)$/);
-        const stageNumber = stageNumMatch ? Number(stageNumMatch[1]) : sgIdx + 1;
-        const cleanName = stageNumMatch ? stageNumMatch[2] : name;
-        const sequencedLinks =
-          group.id === 'erp'
-            ? links.map((lnk, lIdx) => ({
-                ...lnk,
-                stepCode: `${stageNumber}.${lIdx + 1}`,
-              }))
-            : links;
-
-        return {
-          name: cleanName,
-          stageNumber: group.id === 'erp' ? stageNumber : undefined,
-          links: sequencedLinks,
-        };
-      });
-
-      return {
-        id: group.id,
-        group: group.label,
-        icon: GROUP_ICON_MAP[group.id] || LayoutDashboard,
-        directLinks,
-        subGroups,
-        totalCount: filteredItems.length,
-      };
-    }).filter((sec) => sec.totalCount > 0);
-
-    // Super Admin Users & Roles section
-    if (isSuperAdmin) {
-      const q = navSearch.trim().toLowerCase();
-      const usersItem: SidebarLinkItem = {
-        key: 'users',
-        label: 'Users & Roles',
-        href: '/admin/users',
-        icon: ShieldCheck,
-      };
-      const masterDataItem: SidebarLinkItem = {
-        key: 'master_data',
-        label: 'Master Data Studio',
-        href: '/admin/master-data',
-        icon: Database,
-      };
-      const accessLinks = [usersItem, masterDataItem].filter(
-        (item) => !q || item.label.toLowerCase().includes(q) || 'access control'.includes(q)
-      );
-      if (accessLinks.length > 0) {
-        sections.push({
-          id: 'access',
-          group: 'Access Control',
-          icon: ShieldCheck,
-          directLinks: accessLinks,
-          subGroups: [],
-          totalCount: accessLinks.length,
         });
       }
     }
 
-    return sections;
+    if (hasAnyCrm || isSuperAdmin) {
+      itemByKey.set('crm_overview', {
+        key: 'crm_overview',
+        label: 'CRM Overview',
+        href: '/admin/crm',
+        icon: LayoutDashboard,
+      });
+    }
+
+    if (isSuperAdmin) {
+      itemByKey.set('users', {
+        key: 'users',
+        label: 'Team & Permissions',
+        href: '/admin/users',
+        icon: ShieldCheck,
+      });
+      itemByKey.set('master_data', {
+        key: 'master_data',
+        label: 'Data Reset & Sync',
+        href: '/admin/master-data',
+        icon: Database,
+      });
+    }
+
+    const q = navSearch.trim().toLowerCase();
+    const matchesQuery = (item: SidebarLinkItem, groupLabel: string, subName?: string) =>
+      !q ||
+      item.label.toLowerCase().includes(q) ||
+      groupLabel.toLowerCase().includes(q) ||
+      (subName ? subName.toLowerCase().includes(q) : false);
+
+    return SIDEBAR_DEPARTMENTS.map((dept) => {
+      const directLinks = (dept.directKeys || [])
+        .map((k) => itemByKey.get(k))
+        .filter((item): item is SidebarLinkItem => Boolean(item) && matchesQuery(item!, dept.label));
+
+      const subGroups = (dept.subGroups || [])
+        .map((sg) => {
+          const links = sg.keys
+            .map((k) => itemByKey.get(k))
+            .filter(
+              (item): item is SidebarLinkItem =>
+                Boolean(item) && matchesQuery(item!, dept.label, sg.name)
+            );
+          return {
+            name: sg.name,
+            stageNumber: sg.stageNumber,
+            links,
+          };
+        })
+        .filter((sg) => sg.links.length > 0);
+
+      const totalCount =
+        directLinks.length + subGroups.reduce((sum, sg) => sum + sg.links.length, 0);
+
+      return {
+        id: dept.id,
+        group: dept.label,
+        icon: GROUP_ICON_MAP[dept.id] || LayoutDashboard,
+        directLinks,
+        subGroups,
+        totalCount,
+      };
+    }).filter((sec) => sec.totalCount > 0);
   }, [allowedSet, isSuperAdmin, navSearch]);
 
   const isLinkActive = (href: string) => {
@@ -323,11 +396,12 @@ export function AdminSidebar({
   // Track expanded groups and nested cascade sub-groups
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     command: true,
-    storefront: true,
-    erp: true,
+    sales: false,
     crm: false,
-    whatsapp: false,
-    access: true,
+    storefront: false,
+    production: false,
+    hr: false,
+    admin_ops: false,
   });
 
   const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
@@ -443,17 +517,6 @@ export function AdminSidebar({
         <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold">
           <button
             type="button"
-            onClick={() => setNavMode('daily')}
-            className={`py-1 rounded-md transition-colors cursor-pointer ${
-              navMode === 'daily'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Daily Use
-          </button>
-          <button
-            type="button"
             onClick={() => setNavMode('all')}
             className={`py-1 rounded-md transition-colors cursor-pointer ${
               navMode === 'all'
@@ -461,7 +524,18 @@ export function AdminSidebar({
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            All Modules
+            Grouped Menus
+          </button>
+          <button
+            type="button"
+            onClick={() => setNavMode('daily')}
+            className={`py-1 rounded-md transition-colors cursor-pointer ${
+              navMode === 'daily'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Quick Access
           </button>
         </div>
       </div>
