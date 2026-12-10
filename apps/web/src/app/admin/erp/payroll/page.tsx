@@ -28,7 +28,7 @@ export default async function AdminErpPayrollPage() {
         .from('erp_employee_attendance')
         .select('*, employee:erp_employees(id, emp_code, name, department, designation)')
         .order('date', { ascending: false })
-        .limit(400)
+        .limit(2000)
     ),
     safeSupabaseQuery(
       supabase

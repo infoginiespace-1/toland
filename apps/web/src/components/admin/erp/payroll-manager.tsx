@@ -19,6 +19,9 @@ import {
   Edit2,
   AlertCircle,
   MessageSquare,
+  ChevronLeft,
+  ChevronRight,
+  History,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ErpOcrScanner } from '@/components/admin/erp/erp-ocr-scanner';
@@ -118,9 +121,13 @@ export function PayrollManager({
   });
 
   // Attendance Form State
-  const [attendanceDate, setAttendanceDate] = useState(
-    new Date().toISOString().split('T')[0]
-  );
+  const todayIso = new Date().toISOString().split('T')[0];
+  const shiftDateIso = (iso: string, delta: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().split('T')[0];
+  };
+  const [attendanceDate, setAttendanceDate] = useState(todayIso);
   const [attendanceRecords, setAttendanceRecords] = useState<
     Record<string, { status: 'present' | 'absent' | 'half_day' | 'overtime'; overtime_hours: number }>
   >({});
@@ -606,12 +613,56 @@ export function PayrollManager({
                 <label className="text-xs font-semibold text-gray-500 uppercase block">
                   Select Workshop Attendance Date
                 </label>
-                <input
-                  type="date"
-                  value={attendanceDate}
-                  onChange={(e) => setAttendanceDate(e.target.value)}
-                  className="mt-0.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold"
-                />
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setAttendanceDate(shiftDateIso(attendanceDate, -1))}
+                      title="Previous Day (Back-Date)"
+                      className="px-2 py-1.5 text-gray-600 hover:bg-gray-100 border-r border-gray-300"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <input
+                      type="date"
+                      max={todayIso}
+                      value={attendanceDate}
+                      onChange={(e) => setAttendanceDate(e.target.value || todayIso)}
+                      className="px-3 py-1.5 bg-white text-sm font-semibold focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={attendanceDate >= todayIso}
+                      onClick={() => setAttendanceDate(shiftDateIso(attendanceDate, 1))}
+                      title="Next Day"
+                      className="px-2 py-1.5 text-gray-600 hover:bg-gray-100 border-l border-gray-300 disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAttendanceDate(shiftDateIso(todayIso, -1))}
+                    className="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  >
+                    Yesterday
+                  </button>
+                  {attendanceDate !== todayIso && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setAttendanceDate(todayIso)}
+                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        Today
+                      </button>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                        <History className="w-3.5 h-3.5" />
+                        Back-Date Mode
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
             <div className="text-sm text-gray-500">

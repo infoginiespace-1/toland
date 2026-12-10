@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     const supabase = createClient() as any;
     const { searchParams } = new URL(request.url);
     const month = searchParams.get('month') || new Date().toISOString().slice(0, 7);
+    const attDateParam = searchParams.get('att_date');
     const employeeIdParam = searchParams.get('employee_id');
 
     let attQuery = supabase
@@ -51,7 +52,9 @@ export async function GET(request: NextRequest) {
     if (employeeIdParam) {
       attQuery = attQuery.eq('employee_id', employeeIdParam);
     }
-    if (searchParams.get('month') && /^\d{4}-\d{2}$/.test(month)) {
+    if (attDateParam && /^\d{4}-\d{2}-\d{2}$/.test(attDateParam)) {
+      attQuery = attQuery.eq('date', attDateParam).limit(500);
+    } else if (searchParams.get('month') && /^\d{4}-\d{2}$/.test(month)) {
       const [y, m] = month.split('-').map(Number);
       const lastDay = new Date(y, m, 0).getDate();
       attQuery = attQuery
@@ -59,7 +62,7 @@ export async function GET(request: NextRequest) {
         .lte('date', `${month}-${String(lastDay).padStart(2, '0')}`)
         .limit(1500);
     } else {
-      attQuery = attQuery.limit(600);
+      attQuery = attQuery.limit(2000);
     }
 
     const [
@@ -296,7 +299,16 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const todayIso = new Date().toISOString().split('T')[0];
+      if (String(date) > todayIso) {
+        return NextResponse.json(
+          { error: `Cannot mark attendance for future date (${date}).` },
+          { status: 400 }
+        );
+      }
+
       const nowIso = new Date().toISOString();
+      const attSource = String(date) < todayIso ? 'admin_backdate' : 'admin_bulk';
       const rows = entries
         .filter((e: any) => e?.employee_id)
         .map((e: any) => ({
@@ -304,7 +316,7 @@ export async function POST(request: NextRequest) {
           date,
           status: e.status || 'present',
           overtime_hours: Math.max(0, round2(e.overtime_hours || 0)),
-          source: 'admin_bulk',
+          source: attSource,
           notes: e.notes ? String(e.notes).trim() : null,
           updated_at: nowIso,
         }));
@@ -316,6 +328,99 @@ export async function POST(request: NextRequest) {
 
       if (error) throw error;
       return NextResponse.json({ success: true, count: rows.length, attendance: data || [] });
+    }
+
+    // -------------------------------------------------------------
+    // 2B. BACK-DATE MULTI-DAY RANGE ATTENDANCE
+    // -------------------------------------------------------------
+    if (action === 'backdate_range_attendance') {
+      const {
+        employee_ids,
+        from_date,
+        to_date,
+        status = 'present',
+        overtime_hours = 0,
+        skip_sundays = true,
+        reason,
+      } = body;
+
+      if (
+        !Array.isArray(employee_ids) ||
+        employee_ids.length === 0 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(from_date || '')) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(to_date || ''))
+      ) {
+        return NextResponse.json(
+          { error: 'Valid employees, from_date, and to_date (YYYY-MM-DD) are required.' },
+          { status: 400 }
+        );
+      }
+
+      const todayIso = new Date().toISOString().split('T')[0];
+      const fromStr = String(from_date);
+      const toStr = String(to_date);
+      if (fromStr > toStr) {
+        return NextResponse.json(
+          { error: 'From Date cannot be after To Date.' },
+          { status: 400 }
+        );
+      }
+      if (toStr > todayIso) {
+        return NextResponse.json(
+          { error: `Cannot mark back-date attendance for future date (${toStr}).` },
+          { status: 400 }
+        );
+      }
+
+      const dates: string[] = [];
+      const cur = new Date(`${fromStr}T00:00:00Z`);
+      const end = new Date(`${toStr}T00:00:00Z`);
+      while (cur <= end && dates.length < 62) {
+        if (!skip_sundays || cur.getUTCDay() !== 0) {
+          dates.push(cur.toISOString().split('T')[0]);
+        }
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+
+      if (dates.length === 0) {
+        return NextResponse.json(
+          { error: 'No eligible dates found in the selected range (all days skipped).' },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const cleanNote = reason ? `[Back-date] ${String(reason).trim()}` : '[Back-date entry]';
+      const ot = Math.max(0, round2(overtime_hours || 0));
+
+      const rows: any[] = [];
+      for (const empId of employee_ids) {
+        if (!empId) continue;
+        for (const d of dates) {
+          rows.push({
+            employee_id: empId,
+            date: d,
+            status,
+            overtime_hours: ot,
+            source: d < todayIso ? 'admin_backdate' : 'admin_bulk',
+            notes: cleanNote,
+            updated_at: nowIso,
+          });
+        }
+      }
+
+      const { data, error } = await supabase
+        .from('erp_employee_attendance')
+        .upsert(rows, { onConflict: 'employee_id, date' })
+        .select('*, employee:erp_employees(id, emp_code, name, department, designation)');
+
+      if (error) throw error;
+      return NextResponse.json({
+        success: true,
+        count: rows.length,
+        dates_count: dates.length,
+        attendance: data || [],
+      });
     }
 
     // -------------------------------------------------------------

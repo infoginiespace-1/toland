@@ -23,14 +23,23 @@ import {
   Camera,
   MapPin,
   ShieldCheck,
+  Trash2,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  History,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { LiveSelfieCapture } from '@/components/ui/live-selfie-capture';
-import { showAppToast } from '@/components/ui/toast-confirm-provider';
+import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { PayrollManager } from '@/components/admin/erp/payroll-manager';
 import { EmployeeListImportModal } from '@/components/admin/erp/employee-list-import-modal';
+import {
+  EmployeeAttendanceCalendarModal,
+  ATTENDANCE_STATUS_STYLE,
+} from '@/components/admin/erp/employee-attendance-calendar-modal';
 import { getDefaultAttendanceMode } from '@/lib/geofence';
 import {
   sortByLatest,
@@ -104,11 +113,35 @@ export function HrPayrollHub({
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
 
-  const [attDate, setAttDate] = useState(new Date().toISOString().split('T')[0]);
+  const todayIso = new Date().toISOString().split('T')[0];
+  const shiftDateIso = (iso: string, delta: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().split('T')[0];
+  };
+
+  const [attDate, setAttDate] = useState(todayIso);
+  const [loadingBackDate, setLoadingBackDate] = useState(false);
   const [bulkDraft, setBulkDraft] = useState<
     Record<string, { status: string; overtime_hours: string; notes: string }>
   >({});
   const [savingBulkAtt, setSavingBulkAtt] = useState(false);
+  const [attSearch, setAttSearch] = useState('');
+  const [attDeptFilter, setAttDeptFilter] = useState('all');
+  const [attStatusFilter, setAttStatusFilter] = useState('all');
+  const [selectedAttEmpIds, setSelectedAttEmpIds] = useState<string[]>([]);
+  const [calendarEmp, setCalendarEmp] = useState<any | null>(null);
+  const [backDateModalOpen, setBackDateModalOpen] = useState(false);
+  const [savingBackDateRange, setSavingBackDateRange] = useState(false);
+  const [backDateForm, setBackDateForm] = useState({
+    from_date: shiftDateIso(todayIso, -3),
+    to_date: shiftDateIso(todayIso, -1),
+    status: 'present',
+    overtime_hours: '0',
+    skip_sundays: true,
+    reason: '',
+    employee_ids: [] as string[],
+  });
 
   const [salaryMonth, setSalaryMonth] = useState(new Date().toISOString().slice(0, 7));
   const [generatingSlips, setGeneratingSlips] = useState(false);
@@ -222,6 +255,33 @@ export function HrPayrollHub({
       supabase.removeChannel(channel);
     };
   }, [refreshAll]);
+
+  // On-demand fetch for older back-dates not in initial 2000 rows
+  useEffect(() => {
+    const hasLocal = attendance.some((a) => a.date === attDate);
+    if (hasLocal || !attDate) return;
+    let cancelled = false;
+    setLoadingBackDate(true);
+    fetch(`/api/admin/erp/employees?att_date=${encodeURIComponent(attDate)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.attendance) || data.attendance.length === 0) return;
+        setAttendance((prev) => {
+          const seen = new Set(prev.map((x) => `${x.employee_id}__${x.date}`));
+          const additions = data.attendance.filter(
+            (x: any) => !seen.has(`${x.employee_id}__${x.date}`)
+          );
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingBackDate(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attDate, attendance]);
 
   // Seed Bulk Attendance draft whenever date or attendance/employees changes
   useEffect(() => {
@@ -407,6 +467,48 @@ export function HrPayrollHub({
     }
   };
 
+  const handleSaveBackDateRange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetIds =
+      backDateForm.employee_ids.length > 0
+        ? backDateForm.employee_ids
+        : activeEmployees.map((emp) => emp.id);
+    if (targetIds.length === 0) {
+      showAppToast('No active employees selected.', 'error');
+      return;
+    }
+    try {
+      setSavingBackDateRange(true);
+      const res = await fetch('/api/admin/erp/employees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'backdate_range_attendance',
+          employee_ids: targetIds,
+          from_date: backDateForm.from_date,
+          to_date: backDateForm.to_date,
+          status: backDateForm.status,
+          overtime_hours: Number(backDateForm.overtime_hours || 0),
+          skip_sundays: backDateForm.skip_sundays,
+          reason: backDateForm.reason,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save back-date range attendance');
+      showAppToast(
+        `Saved ${data.count} back-date attendance entries across ${data.dates_count} day(s)!`,
+        'success'
+      );
+      setBackDateModalOpen(false);
+      setAttDate(backDateForm.to_date);
+      await refreshAll();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Error saving back-date range', 'error');
+    } finally {
+      setSavingBackDateRange(false);
+    }
+  };
+
   const handleGenerateMonthlyPayroll = async () => {
     try {
       setGeneratingSlips(true);
@@ -521,21 +623,119 @@ export function HrPayrollHub({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleExportBar
-            moduleTitle="Employees & Salary Register"
-            filePrefix="toland-employees"
-            columns={[
-              { header: 'Code', key: 'emp_code' },
-              { header: 'Name', key: 'name' },
-              { header: 'Designation', key: 'designation' },
-              { header: 'Department', key: 'department' },
-              { header: 'Type', key: 'employment_type' },
-              { header: 'Monthly Salary', key: 'monthly_salary' },
-              { header: 'Advance Balance', key: 'advance_balance' },
-              { header: 'Phone', key: 'phone' },
-            ]}
-            rows={filteredEmployees}
-          />
+          {tab === 'attendance' ? (
+            <ModuleExportBar
+              moduleTitle={`Daily Attendance Register (${attDate})`}
+              filePrefix={`toland-attendance-${attDate}`}
+              columns={[
+                { header: 'Date', accessor: () => attDate },
+                { header: 'Code', key: 'emp_code' },
+                { header: 'Name', key: 'name' },
+                { header: 'Department', key: 'department' },
+                { header: 'Designation', key: 'designation' },
+                { header: 'Status', key: 'att_status' },
+                { header: 'OT Hrs', key: 'att_ot' },
+                { header: 'Check-In', key: 'att_checkin' },
+                { header: 'Notes', key: 'att_notes' },
+              ]}
+              rows={activeEmployees
+                .filter((emp) => {
+                  if (attDeptFilter !== 'all' && emp.department !== attDeptFilter) return false;
+                  const rowSt = bulkDraft[emp.id]?.status || 'present';
+                  if (attStatusFilter !== 'all' && rowSt !== attStatusFilter) return false;
+                  if (attSearch.trim()) {
+                    const q = attSearch.toLowerCase();
+                    if (!`${emp.name} ${emp.emp_code} ${emp.designation}`.toLowerCase().includes(q)) {
+                      return false;
+                    }
+                  }
+                  return true;
+                })
+                .map((emp) => {
+                  const rowDraft = bulkDraft[emp.id] || {
+                    status: 'present',
+                    overtime_hours: '0',
+                    notes: '',
+                  };
+                  const liveRec = attendance.find(
+                    (a) => a.employee_id === emp.id && a.date === attDate
+                  );
+                  return {
+                    ...emp,
+                    att_status: rowDraft.status.replace('_', ' '),
+                    att_ot: rowDraft.overtime_hours || '0',
+                    att_checkin: liveRec?.check_in_at
+                      ? new Date(liveRec.check_in_at).toLocaleTimeString('en-IN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : liveRec
+                      ? 'Marked'
+                      : 'Unsaved',
+                    att_notes: rowDraft.notes || liveRec?.notes || '',
+                  };
+                })}
+            />
+          ) : tab === 'salary' ? (
+            <ModuleExportBar
+              moduleTitle={`Monthly Salary Slips (${salaryMonth})`}
+              filePrefix={`toland-salary-slips-${salaryMonth}`}
+              columns={[
+                { header: 'Slip #', key: 'slip_no' },
+                { header: 'Month', key: 'salary_month' },
+                { header: 'Employee', accessor: (s) => s.employee?.name || '' },
+                { header: 'Present Days', key: 'present_days' },
+                { header: 'Gross (INR)', key: 'gross_salary' },
+                { header: 'Adv Deduct (INR)', key: 'advance_deducted' },
+                { header: 'Net Payable (INR)', key: 'net_payable' },
+                { header: 'Status', key: 'payment_status' },
+              ]}
+              rows={salarySlips}
+            />
+          ) : tab === 'advances' ? (
+            <ModuleExportBar
+              moduleTitle="Employee Advances & Khata"
+              filePrefix="toland-employee-advances"
+              columns={[
+                { header: 'Date', key: 'entry_date' },
+                { header: 'Employee', accessor: (a) => a.employee?.name || '' },
+                { header: 'Type', key: 'entry_type' },
+                { header: 'Amount (INR)', key: 'amount' },
+                { header: 'Notes', key: 'notes' },
+              ]}
+              rows={advances}
+            />
+          ) : tab === 'piece_rate' ? (
+            <ModuleExportBar
+              moduleTitle="Piece-Rate Karigar Wages"
+              filePrefix="toland-karigar-wages"
+              columns={[
+                { header: 'Karigar', accessor: (w) => w.karigar?.name || '' },
+                { header: 'Operation', key: 'operation_code' },
+                { header: 'Pieces', key: 'pieces_completed' },
+                { header: 'Gross (INR)', key: 'gross_amount' },
+                { header: 'Net Payable (INR)', key: 'net_payable' },
+                { header: 'Status', key: 'payment_status' },
+              ]}
+              rows={karigarWages}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Employees & Salary Register"
+              filePrefix="toland-employees"
+              columns={[
+                { header: 'Code', key: 'emp_code' },
+                { header: 'Name', key: 'name' },
+                { header: 'Designation', key: 'designation' },
+                { header: 'Department', key: 'department' },
+                { header: 'Type', key: 'employment_type' },
+                { header: 'Monthly Salary', key: 'monthly_salary' },
+                { header: 'Advance Balance', key: 'advance_balance' },
+                { header: 'Phone', key: 'phone' },
+              ]}
+              rows={filteredEmployees}
+            />
+          )}
           <button
             type="button"
             onClick={() => refreshAll()}
@@ -729,7 +929,16 @@ export function HrPayrollHub({
                     <td className="px-4 py-3 text-right font-mono font-bold text-rose-700">
                       ₹{Number(emp.advance_balance || 0).toLocaleString('en-IN')}
                     </td>
-                    <td className="px-4 py-3 text-right space-x-1.5">
+                    <td className="px-4 py-3 text-right space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => setCalendarEmp(emp)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] font-semibold hover:bg-[#E3EFE7]"
+                        title="View Monthly Attendance Calendar"
+                      >
+                        <CalendarDays className="w-3 h-3" />
+                        <span>Calendar</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditEmpModal(emp)}
@@ -756,6 +965,38 @@ export function HrPayrollHub({
                       >
                         <Power className="w-3 h-3" />
                       </button>
+                      <button
+                        type="button"
+                        disabled={busyId === emp.id}
+                        onClick={async () => {
+                          const ok = await askAppConfirm({
+                            title: 'Delete Employee?',
+                            message: `${emp.name} (${emp.emp_code}) ko delete karna hai? (Agar salary/attendance linked hoga to safely Inactive ho jayega.)`,
+                            confirmLabel: 'Delete',
+                            cancelLabel: 'Cancel',
+                          });
+                          if (!ok) return;
+                          setBusyId(emp.id);
+                          try {
+                            const res = await fetch(
+                              `/api/admin/erp/employees?target=employee&id=${encodeURIComponent(emp.id)}`,
+                              { method: 'DELETE' }
+                            );
+                            const data = await res.json();
+                            if (!res.ok) throw new Error(data.error || 'Failed to delete employee');
+                            showAppToast(data.message || 'Employee deleted.', 'success');
+                            await refreshAll();
+                          } catch (err: any) {
+                            showAppToast(err?.message || 'Delete failed', 'error');
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                        title="Delete Employee"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -776,12 +1017,69 @@ export function HrPayrollHub({
                 <p className="text-xs text-slate-500">Mark Present / Half-Day / Paid Leave / Absent + Overtime for all active staff together.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="date"
-                  value={attDate}
-                  onChange={(e) => setAttDate(e.target.value)}
-                  className="px-3 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-semibold"
-                />
+                <div className="inline-flex items-center rounded-lg border border-[#CFE0D5] bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setAttDate(shiftDateIso(attDate, -1))}
+                    title="Previous Day (Back-Date)"
+                    className="px-2 py-1.5 text-slate-600 hover:bg-[#F0F7F2] border-r border-[#CFE0D5]"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="date"
+                    max={todayIso}
+                    value={attDate}
+                    onChange={(e) => setAttDate(e.target.value || todayIso)}
+                    className="px-2.5 py-1.5 text-xs bg-white font-semibold focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={attDate >= todayIso}
+                    onClick={() => setAttDate(shiftDateIso(attDate, 1))}
+                    title="Next Day"
+                    className="px-2 py-1.5 text-slate-600 hover:bg-[#F0F7F2] border-l border-[#CFE0D5] disabled:opacity-40"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAttDate(shiftDateIso(todayIso, -1))}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
+                    attDate === shiftDateIso(todayIso, -1)
+                      ? 'bg-amber-100 border-amber-300 text-amber-900'
+                      : 'border-[#CFE0D5] bg-white text-slate-700 hover:bg-[#F0F7F2]'
+                  }`}
+                >
+                  Yesterday
+                </button>
+                {attDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => setAttDate(todayIso)}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Today
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackDateForm((prev) => ({
+                      ...prev,
+                      employee_ids:
+                        selectedAttEmpIds.length > 0
+                          ? selectedAttEmpIds
+                          : activeEmployees.map((emp) => emp.id),
+                    }));
+                    setBackDateModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Back-Date Range</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -849,18 +1147,133 @@ export function HrPayrollHub({
               </div>
             </div>
 
+            {attDate < todayIso && (
+              <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                <div className="flex items-center gap-2 font-semibold">
+                  <History className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    Back-Date Attendance Mode: Viewing / editing <strong>{attDate}</strong>
+                    {loadingBackDate ? ' (Loading records...)' : ''}
+                  </span>
+                </div>
+                <span className="text-[11px] text-amber-700">
+                  Changes saved here will be tagged as Back-Date Entry and reflected in monthly payroll.
+                </span>
+              </div>
+            )}
+
+            <div className="px-4 py-3 border-b border-[#CFE0D5] bg-white flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <div className="relative min-w-[180px] flex-1 max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={attSearch}
+                    onChange={(e) => setAttSearch(e.target.value)}
+                    placeholder="Search employee name, code..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                  />
+                </div>
+                <select
+                  value={attDeptFilter}
+                  onChange={(e) => setAttDeptFilter(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] font-semibold"
+                >
+                  <option value="all">All Departments</option>
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={attStatusFilter}
+                  onChange={(e) => setAttStatusFilter(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] font-semibold"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="present">Present (Green)</option>
+                  <option value="half_day">Half Day (Amber)</option>
+                  <option value="paid_leave">Paid Leave (Blue)</option>
+                  <option value="week_off">Week Off (Slate)</option>
+                  <option value="absent">Absent (Red)</option>
+                </select>
+              </div>
+
+              {selectedAttEmpIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] bg-[#F0F7F2] px-3 py-1.5 rounded-lg border border-[#CFE0D5]">
+                  <span className="font-bold text-[#14532D] mr-1">
+                    {selectedAttEmpIds.length} Selected →
+                  </span>
+                  {(['present', 'half_day', 'paid_leave', 'week_off', 'absent'] as const).map((stKey) => (
+                    <button
+                      key={stKey}
+                      type="button"
+                      onClick={() => {
+                        setBulkDraft((prev) => {
+                          const next = { ...prev };
+                          for (const eid of selectedAttEmpIds) {
+                            next[eid] = {
+                              status: stKey,
+                              overtime_hours: prev[eid]?.overtime_hours || '0',
+                              notes: prev[eid]?.notes || '',
+                            };
+                          }
+                          return next;
+                        });
+                        showAppToast(
+                          `Marked ${selectedAttEmpIds.length} selected as ${stKey.replace('_', ' ')} (click Save Day Attendance to commit)`,
+                          'success'
+                        );
+                      }}
+                      className={`px-2 py-0.5 rounded-full border font-bold ${ATTENDANCE_STATUS_STYLE[stKey].pillBg}`}
+                    >
+                      {ATTENDANCE_STATUS_STYLE[stKey].short}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
                   <tr>
+                    <th className="px-3 py-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={
+                          activeEmployees.length > 0 &&
+                          selectedAttEmpIds.length === activeEmployees.length
+                        }
+                        onChange={(e) =>
+                          setSelectedAttEmpIds(
+                            e.target.checked ? activeEmployees.map((emp) => emp.id) : []
+                          )
+                        }
+                      />
+                    </th>
                     <th className="px-4 py-3">Employee</th>
-                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Status (Color)</th>
                     <th className="px-4 py-3">Overtime (Hrs)</th>
                     <th className="px-4 py-3">Self Punch / Notes</th>
+                    <th className="px-4 py-3 text-right">Month View</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {activeEmployees.map((emp) => {
+                  {activeEmployees
+                    .filter((emp) => {
+                      if (attDeptFilter !== 'all' && emp.department !== attDeptFilter) return false;
+                      const rowSt = bulkDraft[emp.id]?.status || 'present';
+                      if (attStatusFilter !== 'all' && rowSt !== attStatusFilter) return false;
+                      if (attSearch.trim()) {
+                        const q = attSearch.toLowerCase();
+                        const hay = `${emp.name} ${emp.emp_code} ${emp.designation}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                      }
+                      return true;
+                    })
+                    .map((emp) => {
                     const rowDraft = bulkDraft[emp.id] || {
                       status: 'present',
                       overtime_hours: '0',
@@ -869,31 +1282,63 @@ export function HrPayrollHub({
                     const liveRec = attendance.find(
                       (a) => a.employee_id === emp.id && a.date === attDate
                     );
+                    const stStyle =
+                      ATTENDANCE_STATUS_STYLE[rowDraft.status] || ATTENDANCE_STATUS_STYLE.present;
+                    const isChecked = selectedAttEmpIds.includes(emp.id);
                     return (
-                      <tr key={emp.id}>
-                        <td className="px-4 py-2.5">
-                          <span className="font-bold text-slate-900">{emp.name}</span>
-                          <span className="block text-[11px] text-slate-500">
-                            {emp.emp_code} · {emp.designation}
-                          </span>
+                      <tr key={emp.id} className={isChecked ? 'bg-[#F0F7F2]/60' : 'hover:bg-slate-50/70'}>
+                        <td className="px-3 py-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) =>
+                              setSelectedAttEmpIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, emp.id]
+                                  : prev.filter((id) => id !== emp.id)
+                              )
+                            }
+                          />
                         </td>
                         <td className="px-4 py-2.5">
-                          <select
-                            value={rowDraft.status}
-                            onChange={(e) =>
-                              setBulkDraft((p) => ({
-                                ...p,
-                                [emp.id]: { ...rowDraft, status: e.target.value },
-                              }))
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] bg-white font-semibold"
-                          >
-                            <option value="present">Present (Full)</option>
-                            <option value="half_day">Half Day (0.5)</option>
-                            <option value="paid_leave">Paid Leave</option>
-                            <option value="week_off">Week Off</option>
-                            <option value="absent">Absent (0)</option>
-                          </select>
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${stStyle.dot}`} />
+                            <div>
+                              <span className="font-bold text-slate-900">{emp.name}</span>
+                              <span className="block text-[11px] text-slate-500">
+                                {emp.emp_code} · {emp.designation}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={rowDraft.status}
+                              onChange={(e) =>
+                                setBulkDraft((p) => ({
+                                  ...p,
+                                  [emp.id]: { ...rowDraft, status: e.target.value },
+                                }))
+                              }
+                              className={`px-2.5 py-1.5 rounded-lg border font-bold ${stStyle.pillBg}`}
+                            >
+                              <option value="present">Present (Full)</option>
+                              <option value="half_day">Half Day (0.5)</option>
+                              <option value="paid_leave">Paid Leave</option>
+                              <option value="week_off">Week Off</option>
+                              <option value="absent">Absent (0)</option>
+                            </select>
+                            {liveRec ? (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                Saved ✓
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">
+                                Unsaved
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-2.5">
                           <input
@@ -1010,6 +1455,17 @@ export function HrPayrollHub({
                               className="px-2.5 py-1 rounded border border-slate-200 text-xs flex-1 min-w-[140px]"
                             />
                           </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarEmp(emp)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] font-bold hover:bg-[#E3EFE7]"
+                            title="View Monthly Calendar"
+                          >
+                            <CalendarDays className="w-3.5 h-3.5" />
+                            <span>Calendar</span>
+                          </button>
                         </td>
                       </tr>
                     );
@@ -2042,6 +2498,180 @@ export function HrPayrollHub({
         onClose={() => setEmpImportOpen(false)}
         onImported={() => refreshAll()}
       />
+
+      <EmployeeAttendanceCalendarModal
+        employee={calendarEmp}
+        initialMonth={attDate.slice(0, 7)}
+        onClose={() => setCalendarEmp(null)}
+        onAttendanceUpdated={() => refreshAll()}
+      />
+
+      {/* MODAL: BACK-DATE MULTI-DAY RANGE ATTENDANCE */}
+      <ModalDialog
+        open={backDateModalOpen}
+        onClose={() => setBackDateModalOpen(false)}
+        title="Mark Back-Date Attendance (Multi-Day Range)"
+      >
+        <form onSubmit={handleSaveBackDateRange} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">From Date</label>
+              <input
+                type="date"
+                required
+                max={todayIso}
+                value={backDateForm.from_date}
+                onChange={(e) =>
+                  setBackDateForm((f) => ({ ...f, from_date: e.target.value }))
+                }
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">To Date</label>
+              <input
+                type="date"
+                required
+                max={todayIso}
+                value={backDateForm.to_date}
+                onChange={(e) =>
+                  setBackDateForm((f) => ({ ...f, to_date: e.target.value }))
+                }
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white font-semibold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Status</label>
+              <select
+                value={backDateForm.status}
+                onChange={(e) => setBackDateForm((f) => ({ ...f, status: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white font-semibold"
+              >
+                <option value="present">Present</option>
+                <option value="half_day">Half Day</option>
+                <option value="paid_leave">Paid Leave</option>
+                <option value="week_off">Week Off</option>
+                <option value="absent">Absent</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Overtime (Hrs / Day)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={backDateForm.overtime_hours}
+                onChange={(e) =>
+                  setBackDateForm((f) => ({ ...f, overtime_hours: e.target.value }))
+                }
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white font-semibold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-700">
+                Staff Members ({backDateForm.employee_ids.length} selected)
+              </label>
+              <div className="flex gap-2 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBackDateForm((f) => ({
+                      ...f,
+                      employee_ids: activeEmployees.map((emp) => emp.id),
+                    }))
+                  }
+                  className="text-[#14532D] hover:underline"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBackDateForm((f) => ({ ...f, employee_ids: [] }))}
+                  className="text-slate-500 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="max-h-36 overflow-y-auto rounded-lg border border-[#CFE0D5] p-2 space-y-1 bg-[#F8FAFC]">
+              {activeEmployees.map((emp) => {
+                const checked = backDateForm.employee_ids.includes(emp.id);
+                return (
+                  <label
+                    key={emp.id}
+                    className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer hover:bg-white px-1.5 py-1 rounded"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        setBackDateForm((f) => ({
+                          ...f,
+                          employee_ids: e.target.checked
+                            ? [...f.employee_ids, emp.id]
+                            : f.employee_ids.filter((id) => id !== emp.id),
+                        }));
+                      }}
+                    />
+                    <span className="font-semibold">{emp.name}</span>
+                    <span className="text-[11px] text-slate-400">({emp.department})</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={backDateForm.skip_sundays}
+              onChange={(e) =>
+                setBackDateForm((f) => ({ ...f, skip_sundays: e.target.checked }))
+              }
+            />
+            <span>Skip Sundays automatically</span>
+          </label>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Back-Date Reason / Note (Optional)
+            </label>
+            <input
+              type="text"
+              value={backDateForm.reason}
+              onChange={(e) => setBackDateForm((f) => ({ ...f, reason: e.target.value }))}
+              placeholder="e.g. Missed biometric punch / Register entry sync"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setBackDateModalOpen(false)}
+              className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingBackDateRange}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 disabled:opacity-50"
+            >
+              {savingBackDateRange && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Save Back-Date Range</span>
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }
