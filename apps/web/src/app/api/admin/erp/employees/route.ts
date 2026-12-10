@@ -308,18 +308,28 @@ export async function POST(request: NextRequest) {
       }
 
       const nowIso = new Date().toISOString();
-      const attSource = String(date) < todayIso ? 'admin_backdate' : 'admin_bulk';
+      const isBackDate = String(date) < todayIso;
       const rows = entries
         .filter((e: any) => e?.employee_id)
-        .map((e: any) => ({
-          employee_id: e.employee_id,
-          date,
-          status: e.status || 'present',
-          overtime_hours: Math.max(0, round2(e.overtime_hours || 0)),
-          source: attSource,
-          notes: e.notes ? String(e.notes).trim() : null,
-          updated_at: nowIso,
-        }));
+        .map((e: any) => {
+          const rawNote = e.notes ? String(e.notes).trim() : '';
+          const taggedNote = isBackDate
+            ? rawNote.startsWith('[Back-date]')
+              ? rawNote
+              : rawNote
+              ? `[Back-date] ${rawNote}`
+              : '[Back-date]'
+            : rawNote || null;
+          return {
+            employee_id: e.employee_id,
+            date,
+            status: e.status || 'present',
+            overtime_hours: Math.max(0, round2(e.overtime_hours || 0)),
+            source: 'admin_bulk',
+            notes: taggedNote,
+            updated_at: nowIso,
+          };
+        });
 
       const { data, error } = await supabase
         .from('erp_employee_attendance')
@@ -402,7 +412,7 @@ export async function POST(request: NextRequest) {
             date: d,
             status,
             overtime_hours: ot,
-            source: d < todayIso ? 'admin_backdate' : 'admin_bulk',
+            source: 'admin_bulk',
             notes: cleanNote,
             updated_at: nowIso,
           });
