@@ -57,7 +57,10 @@ export function DevicePairingCard({ initialSession }: DevicePairingCardProps) {
     };
 
     checkStatus();
-    const interval = setInterval(checkStatus, 4000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      checkStatus();
+    }, 30000);
 
     const channel = supabase
       .channel('wa_sessions_realtime')
