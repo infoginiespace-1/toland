@@ -49,7 +49,7 @@ export function normalizeLotCode(
     combinedHint.includes('half pant') ||
     combinedHint.includes('halfpant') ||
     combinedHint.includes('half-pant') ||
-    /\bhp\b/i.test(combinedHint) ||
+    /\bhp(?:\b|\d+)/i.test(combinedHint) ||
     combinedHint.includes('short');
 
   // Remove "lot", "design", and "(Half Pant)" words before cleaning token
@@ -60,7 +60,7 @@ export function normalizeLotCode(
     .trim();
 
   let token = normalizeSkuToken(core, 'GEN');
-  if (isHalfPant && !token.endsWith('HP')) {
+  if (isHalfPant && !token.endsWith('HP') && !token.startsWith('HP')) {
     token = `${token}HP`;
   }
   return token;
@@ -75,10 +75,12 @@ export function parseLotMetadata(
 ): ParsedLotMeta {
   const rawStr = String(lotRaw ?? '').trim() || '01';
   const lotCode = normalizeLotCode(rawStr, garmentTypeHint);
-  const isHalfPant = lotCode.endsWith('HP');
+  const isHalfPant = lotCode.endsWith('HP') || lotCode.startsWith('HP');
   const displayLotNum = rawStr
     .replace(/\(\s*half\s*pant\s*\)/gi, '')
     .replace(/half\s*pant/gi, '')
+    .replace(/\b(lot|design|no\.?|#)\b/gi, '')
+    .replace(/\s+/g, ' ')
     .trim() || lotCode;
 
   const garmentType: 'half_pant' | 'jeans' = isHalfPant ? 'half_pant' : 'jeans';
@@ -99,9 +101,27 @@ export function parseLotMetadata(
     defaultProductName,
     defaultSlug: slugSuffix.replace(/[^a-z0-9-]+/g, '-').replace(/(^-|-$)/g, ''),
     categoryKeywords: isHalfPant
-      ? ['half pant', 'half-pant', 'shorts', 'short', 'capri', 'denim']
-      : ['jeans', 'denim', 'regular', 'slim', 'baggy', 'straight'],
+      ? ['half pant', 'half-pant', 'shorts', 'half']
+      : ['mens-jeans', "men's jeans", 'jeans', 'denim'],
   };
+}
+
+/**
+ * Returns category matching keywords based on garment fit & garment type.
+ */
+export function inferCategoryKeywordsFromFit(
+  fit: string | null | undefined,
+  garmentType: 'half_pant' | 'jeans' = 'jeans'
+): string[] {
+  if (garmentType === 'half_pant') {
+    return ['half pant', 'half-pant', 'shorts', 'half'];
+  }
+  const f = String(fit || '').toLowerCase();
+  if (f.includes('cargo')) return ['cargo', 'utility'];
+  if (f.includes('baggy') || f.includes('relaxed')) return ['baggy', 'relaxed'];
+  if (f.includes('straight')) return ['regular straight', 'straight'];
+  if (f.includes('slim')) return ['slim fit', 'slim'];
+  return ['mens-jeans', "men's jeans", 'jeans'];
 }
 
 /**
