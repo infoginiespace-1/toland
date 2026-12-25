@@ -21,3 +21,28 @@ services:
         sync: false
       - key: SELF_URL
         value: https://toland-whatsapp-bridge.onrender.com
+
+  - type: web
+    name: toland-web
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeploy: true
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @toland/web build
+    startCommand: pnpm --filter @toland/web start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WHATSAPP_BRIDGE_URL
+        value: https://toland-whatsapp-bridge.onrender.com
+      - key: WHATSAPP_BRIDGE_SECRET
+        value: toland_bridge_secret_dev
