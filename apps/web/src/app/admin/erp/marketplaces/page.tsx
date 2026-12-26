@@ -11,6 +11,7 @@ export default async function AdminErpMarketplacesPage() {
     { data: orders },
     { data: settlements },
     { data: discrepancies },
+    { data: skuMappings },
   ] = await Promise.all([
     supabase
       .from('erp_marketplace_orders')
@@ -29,6 +30,12 @@ export default async function AdminErpMarketplacesPage() {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(50),
+    supabase
+      .from('erp_ec_sku_mappings')
+      .select('*')
+      .order('account_code', { ascending: true })
+      .order('platform_sku', { ascending: true })
+      .limit(500),
   ]);
 
   let totalGrossSales = 0;
@@ -93,6 +100,7 @@ export default async function AdminErpMarketplacesPage() {
         initialOrders={orders || []}
         initialSettlements={settlements || []}
         initialDiscrepancies={discrepancies || []}
+        initialSkuMappings={skuMappings || []}
         initialStats={{
           totalGrossSales,
           totalNetPayout,

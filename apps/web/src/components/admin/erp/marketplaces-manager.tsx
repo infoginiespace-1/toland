@@ -87,10 +87,25 @@ export interface MarketplaceDiscrepancy {
   notes?: string;
 }
 
+export interface EcSkuMapping {
+  id: string;
+  account_code: string;
+  platform: string;
+  platform_sku: string;
+  asin_fsn?: string | null;
+  lot_no?: string | null;
+  color?: string | null;
+  size?: string | null;
+  selling_price: number;
+  listing_status: string;
+  remarks?: string | null;
+}
+
 export interface MarketplacesManagerProps {
   initialOrders: MarketplaceOrder[];
   initialSettlements: MarketplaceSettlement[];
   initialDiscrepancies: MarketplaceDiscrepancy[];
+  initialSkuMappings?: EcSkuMapping[];
   initialStats: any;
 }
 
@@ -98,12 +113,15 @@ export default function MarketplacesManager({
   initialOrders,
   initialSettlements,
   initialDiscrepancies,
+  initialSkuMappings = [],
   initialStats,
 }: MarketplacesManagerProps) {
   const router = useRouter();
   const [orders, setOrders] = useState<MarketplaceOrder[]>(initialOrders || []);
   const [settlements, setSettlements] = useState<MarketplaceSettlement[]>(initialSettlements || []);
   const [discrepancies, setDiscrepancies] = useState<MarketplaceDiscrepancy[]>(initialDiscrepancies || []);
+  const [skuMappings, setSkuMappings] = useState<EcSkuMapping[]>(initialSkuMappings || []);
+  const [skuSearch, setSkuSearch] = useState('');
   const [stats, setStats] = useState(initialStats);
 
   useEffect(() => {
@@ -119,9 +137,13 @@ export default function MarketplacesManager({
   }, [initialDiscrepancies]);
 
   useEffect(() => {
+    setSkuMappings(initialSkuMappings || []);
+  }, [initialSkuMappings]);
+
+  useEffect(() => {
     setStats(initialStats);
   }, [initialStats]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies' | 'sku_master'>('overview');
   const [selectedChannel, setSelectedChannel] = useState<'all' | 'amazon' | 'flipkart'>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -754,6 +776,16 @@ Seller: Toland Denim Unit`;
             </span>
           )}
         </button>
+        <button
+          onClick={() => setActiveTab('sku_master')}
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition ${
+            activeTab === 'sku_master'
+              ? 'border-[#14532D] text-[#14532D]'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          EC SKU Master ({skuMappings.length})
+        </button>
       </div>
 
       {/* TAB 1: Overview & Channel Radar */}
@@ -1137,6 +1169,80 @@ Seller: Toland Denim Unit`;
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'sku_master' && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-gray-900">E-Commerce SKU Master ({skuMappings.length} Listings)</h3>
+              <p className="text-xs text-gray-500">
+                Amazon &amp; Flipkart Seller SKU to Toland Lot / Colour / Size mapping (`erp_ec_sku_mappings`).
+              </p>
+            </div>
+            <input
+              type="text"
+              placeholder="Search SKU, ASIN/FSN, Lot, Account..."
+              value={skuSearch}
+              onChange={(e) => setSkuSearch(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-gray-200 text-sm w-full sm:w-72 focus:outline-none focus:border-[#14532D]"
+            />
+          </div>
+          <div className="overflow-x-auto max-h-[540px]">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500 sticky top-0">
+                <tr>
+                  <th className="px-4 py-3">Account</th>
+                  <th className="px-4 py-3">Platform</th>
+                  <th className="px-4 py-3">Platform SKU</th>
+                  <th className="px-4 py-3">ASIN / FSN</th>
+                  <th className="px-4 py-3">Lot</th>
+                  <th className="px-4 py-3">Colour / Size</th>
+                  <th className="px-4 py-3 text-right">Price</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {skuMappings
+                  .filter((s) => {
+                    const q = skuSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      s.platform_sku.toLowerCase().includes(q) ||
+                      (s.asin_fsn || '').toLowerCase().includes(q) ||
+                      (s.lot_no || '').toLowerCase().includes(q) ||
+                      s.account_code.toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 150)
+                  .map((s) => (
+                    <tr key={s.id} className="hover:bg-gray-50/70">
+                      <td className="px-4 py-2.5 font-mono text-xs font-bold text-gray-700">{s.account_code}</td>
+                      <td className="px-4 py-2.5 text-xs">{s.platform}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-gray-900">{s.platform_sku}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-gray-500">{s.asin_fsn || '—'}</td>
+                      <td className="px-4 py-2.5 font-bold text-[#14532D]">{s.lot_no ? `Lot ${s.lot_no}` : '—'}</td>
+                      <td className="px-4 py-2.5 text-xs text-gray-700">
+                        {[s.color, s.size].filter(Boolean).join(' · ') || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono font-semibold">₹{Number(s.selling_price || 0)}</td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            s.listing_status.toLowerCase() === 'live'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {s.listing_status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
