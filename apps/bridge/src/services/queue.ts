@@ -1,6 +1,6 @@
 import { BufferJSON } from '@whiskeysockets/baileys';
 import { query } from '../db/pool';
-import { whatsappService } from './whatsapp';
+import { getActiveWhatsAppService } from './active-provider';
 import { cloudApiProvider } from '../providers/cloud-api';
 import { WhatsAppProvider } from '../providers/types';
 
@@ -193,14 +193,13 @@ export class WhatsAppQueueWorker {
     if (settingsRes.rows.length === 0) return;
     const settings = settingsRes.rows[0];
 
-    // Check if queue is paused
-    if (settings.queue_paused) {
-      return;
-    }
+    // Check if queue is paused (Priority 1 OTPs ALWAYS bypass queue_paused!)
+    const isPaused = Boolean(settings.queue_paused);
 
-    // Determine provider to use (Baileys or Cloud API fallback)
-    let provider: WhatsAppProvider = whatsappService;
-    if (!whatsappService.isConnected()) {
+    // Determine provider to use (Evolution API v2 / Baileys, or Cloud API fallback)
+    const activeService = getActiveWhatsAppService();
+    let provider: WhatsAppProvider = activeService;
+    if (!activeService.isConnected()) {
       if (settings.fallback_to_cloud_api && cloudApiProvider.isConnected()) {
         provider = cloudApiProvider;
       } else {
@@ -236,8 +235,8 @@ export class WhatsAppQueueWorker {
     // Priority 1: OTP, Priority 2: Order/Transactional, Priority 3: Promotional
     // If capped or quiet hours, only allow priority 1 & 2
     let priorityFilter = '';
-    if (isDailyCapped || isHourlyCapped) {
-      // When caps reached, allow ONLY Priority 1 (OTP)
+    if (isPaused || isDailyCapped || isHourlyCapped) {
+      // When paused or caps reached, allow ONLY Priority 1 (OTP)
       priorityFilter = 'AND priority = 1';
     } else if (inQuietHours) {
       // During quiet hours, allow Priority 1 (OTP) and Priority 2 (Order updates), suppress Priority 3 (Promotions)
