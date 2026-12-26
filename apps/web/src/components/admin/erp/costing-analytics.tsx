@@ -33,7 +33,7 @@ interface LotCostingRow {
   product?: {
     id: string;
     name: string;
-    price?: number;
+    base_price?: number;
     mrp?: number;
   } | null;
 }
@@ -449,7 +449,7 @@ export function CostingAnalytics({
                     const statusMatch = c.style_name.match(/\[(.*?)\]/);
                     const statusTag = statusMatch ? statusMatch[1] : 'SAVED';
                     const cleanName = c.style_name.replace(/\s*\[.*?\]/, '');
-                    const mrp = Number(c.product?.mrp || c.product?.price || 0);
+                    const mrp = Number(c.product?.mrp || c.product?.base_price || 0);
                     return (
                       <tr key={c.id} className="hover:bg-gray-50/70">
                         <td className="px-4 py-3 font-semibold text-gray-900">{cleanName}</td>

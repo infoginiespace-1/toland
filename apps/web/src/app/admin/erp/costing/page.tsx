@@ -30,7 +30,7 @@ export default async function AdminErpCostingPage() {
       .order('sequence_order', { ascending: true }),
     (supabase as any)
       .from('erp_costings')
-      .select('*, product:products(id, name, price, mrp)')
+      .select('*, product:products(id, name, base_price, mrp)')
       .order('target_cost_per_piece', { ascending: false }),
     (supabase as any)
       .from('erp_operation_rates')
