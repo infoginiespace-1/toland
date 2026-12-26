@@ -200,6 +200,8 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
         return 'bg-indigo-100 text-indigo-800 border-indigo-200';
       case 'packaging':
         return 'bg-orange-100 text-orange-800 border-orange-200';
+      case 'chemical':
+        return 'bg-cyan-100 text-cyan-800 border-cyan-200';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
     }
@@ -325,6 +327,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
             { key: 'zip', label: 'Zippers' },
             { key: 'label', label: 'Labels & Patches' },
             { key: 'packaging', label: 'Packaging' },
+            { key: 'chemical', label: 'Chemicals & Dyes' },
           ].map((tab) => {
             const active = selectedType === tab.key;
             return (
@@ -527,6 +530,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
                     <option value="zip">Zipper</option>
                     <option value="label">Label / Leather Patch</option>
                     <option value="packaging">Packaging Box / Bag</option>
+                    <option value="chemical">Chemical / Dye (Washing)</option>
                   </select>
                 </div>
 
@@ -543,6 +547,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
                     <option value="pieces">Pieces (Buttons, Zippers, Labels)</option>
                     <option value="cones">Cones (Sewing Thread)</option>
                     <option value="kg">Kilograms (kg)</option>
+                    <option value="liters">Liters (L)</option>
                   </select>
                 </div>
               </div>
