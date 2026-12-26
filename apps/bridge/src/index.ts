@@ -1,16 +1,16 @@
 import express from 'express';
 import { config } from './config';
 import { router } from './routes';
-import { whatsappService } from './services/whatsapp';
+import { getActiveWhatsAppService, isEvolutionMode } from './services/active-provider';
 import { queueWorker } from './services/queue';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Secret authorization middleware enforcing x-bridge-secret header
 app.use((req, res, next) => {
-  // Allow health check without auth header for container monitoring
-  if (req.path === '/health') return next();
+  // Allow health check and Evolution webhook without x-bridge-secret header
+  if (req.path === '/health' || req.path === '/webhooks/evolution') return next();
 
   const authHeader = req.headers['x-bridge-secret'];
   if (!authHeader || authHeader !== config.WHATSAPP_BRIDGE_SECRET) {
@@ -31,8 +31,9 @@ const server = app.listen(config.PORT, async () => {
   console.log(`[TOLAND Bridge] WhatsApp service listening on port ${config.PORT}`);
 
   try {
-    // 1. Start Baileys WhatsApp client with Postgres auth state
-    await whatsappService.start();
+    // 1. Start active WhatsApp provider (Evolution API v2 or Baileys fallback)
+    console.log(`[TOLAND Bridge] Active WhatsApp provider: ${isEvolutionMode() ? 'evolution' : 'baileys'}`);
+    await getActiveWhatsAppService().start();
 
     // 2. Start background anti-ban queue worker
     queueWorker.start();
