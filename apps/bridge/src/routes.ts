@@ -1,19 +1,27 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { query } from './db/pool';
-import { whatsappService } from './services/whatsapp';
+import { getActiveWhatsAppService, isEvolutionMode } from './services/active-provider';
+import { evolutionProvider } from './providers/evolution';
 import { queueWorker } from './services/queue';
 
 export const router = Router();
 
 // 1. GET /health (unauthenticated health check for Docker/VPS monitoring)
 router.get('/health', (req: Request, res: Response) => {
-  res.status(200).json({ status: 'ok', uptime: process.uptime() });
+  res.status(200).json({
+    status: 'ok',
+    provider: isEvolutionMode() ? 'evolution' : 'baileys',
+    uptime: process.uptime(),
+  });
 });
 
 // 2. GET /status (Bridge & WhatsApp Connection status)
 router.get('/status', async (req: Request, res: Response) => {
   try {
+    if (isEvolutionMode()) {
+      await evolutionProvider.syncStatus();
+    }
     const sessionRes = await query('SELECT * FROM public.wa_sessions LIMIT 1');
     const settingsRes = await query('SELECT * FROM public.wa_settings LIMIT 1');
     const queueStatsRes = await query(`
@@ -28,6 +36,7 @@ router.get('/status', async (req: Request, res: Response) => {
     const stats = queueStatsRes.rows[0] || {};
 
     res.json({
+      provider: isEvolutionMode() ? 'evolution' : 'baileys',
       status: session.status || 'disconnected',
       connected_phone: session.connected_phone || null,
       last_seen: session.last_seen || null,
@@ -49,6 +58,21 @@ router.get('/status', async (req: Request, res: Response) => {
 // 3. GET /qr (Current QR code data URL for pairing)
 router.get('/qr', async (req: Request, res: Response) => {
   try {
+    if (isEvolutionMode()) {
+      const evoQr = await evolutionProvider.getQr();
+      if (!evoQr.qr) {
+        return res.json({
+          status: evoQr.status,
+          qr: null,
+          message: evoQr.status === 'connected' ? 'Already connected' : 'No QR code available at this moment',
+        });
+      }
+      return res.json({
+        status: evoQr.status,
+        qr: evoQr.qr,
+      });
+    }
+
     const resDb = await query('SELECT status, qr FROM public.wa_sessions LIMIT 1');
     const row = resDb.rows[0];
 
@@ -76,20 +100,31 @@ router.post('/pair-code', async (req: Request, res: Response) => {
     if (!phone) {
       return res.status(400).json({ error: 'Phone number is required' });
     }
-    const code = await (whatsappService as any).requestPairingCode(phone);
+    const code = await (getActiveWhatsAppService() as any).requestPairingCode(phone);
     res.json({ success: true, code });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to request pairing code' });
   }
 });
 
-// 3.2. POST /reconnect (Force fresh QR generation & Baileys socket reload)
+// 3.2. POST /reconnect (Force fresh QR generation & socket reload)
 router.post('/reconnect', async (req: Request, res: Response) => {
   try {
-    await (whatsappService as any).reconnect();
+    await (getActiveWhatsAppService() as any).reconnect();
     res.json({ success: true, message: 'WhatsApp bridge reconnecting with fresh QR' });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to reconnect bridge' });
+  }
+});
+
+// 3.3. POST /webhooks/evolution (Evolution API v2 event webhook)
+router.post('/webhooks/evolution', async (req: Request, res: Response) => {
+  try {
+    await evolutionProvider.handleWebhook(req.body);
+    res.status(200).json({ received: true });
+  } catch (err: any) {
+    console.error('[Webhook] Evolution webhook error:', err);
+    res.status(200).json({ received: true });
   }
 });
 
@@ -117,9 +152,10 @@ router.post('/send-otp', async (req: Request, res: Response) => {
     let rawMsg: any = null;
     let lastError: string | null = null;
 
-    if (whatsappService.isConnected()) {
+    const activeService = getActiveWhatsAppService();
+    if (activeService.isConnected()) {
       try {
-        const sendResult = await whatsappService.sendMessage(cleanPhone, body);
+        const sendResult = await activeService.sendMessage(cleanPhone, body);
         if (sendResult.success) {
           status = 'sent';
           sentAt = new Date();
@@ -219,7 +255,7 @@ router.post('/send', async (req: Request, res: Response) => {
 // 6. POST /logout (Disconnect session and clear credentials)
 router.post('/logout', async (req: Request, res: Response) => {
   try {
-    await whatsappService.logout();
+    await getActiveWhatsAppService().logout();
     res.json({ success: true, message: 'Logged out successfully' });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to logout' });
