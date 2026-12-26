@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Calculator,
   TrendingUp,
@@ -17,6 +18,32 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { OperationRatesModal } from './operation-rates-modal';
+
+interface LotCostingRow {
+  id: string;
+  style_name: string;
+  product_id?: string | null;
+  target_cost_per_piece: number;
+  fabric_cost: number;
+  trims_cost: number;
+  labor_cost: number;
+  washing_cost: number;
+  overhead_cost: number;
+  product?: {
+    id: string;
+    name: string;
+    price?: number;
+    mrp?: number;
+  } | null;
+}
+
+interface RateMasterRow {
+  id: string;
+  operation_name: string;
+  rate_per_piece: number;
+  remarks?: string | null;
+}
 
 interface Product {
   id: string;
@@ -47,18 +74,37 @@ interface ProductionOrder {
   completed_qty: number;
 }
 
+interface ProductionOperationRate {
+  id: string;
+  code: string;
+  name: string;
+  section: string;
+  piece_rate: number;
+  sequence_order: number;
+}
+
 interface CostingAnalyticsProps {
   products: Product[];
   boms: Bom[];
   productionOrders: ProductionOrder[];
+  operations?: ProductionOperationRate[];
+  lotCostings?: LotCostingRow[];
+  rateMaster?: RateMasterRow[];
 }
 
 export function CostingAnalytics({
   products = [],
   boms = [],
   productionOrders = [],
+  operations = [],
+  lotCostings = [],
+  rateMaster = [],
 }: CostingAnalyticsProps) {
-  const [activeTab, setActiveTab] = useState<'costing' | 'marker' | 'throughput'>('costing');
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<'net_costing' | 'rate_master' | 'costing' | 'marker' | 'throughput'>('net_costing');
+  const [costingSearch, setCostingSearch] = useState('');
+  const [costingStatusFilter, setCostingStatusFilter] = useState<'ALL' | 'DIRECTOR' | 'ADHOORA'>('ALL');
+  const [ratesModalOpen, setRatesModalOpen] = useState(false);
 
   // Selected product for costing
   const [selectedProductId, setSelectedProductId] = useState<string>(products[0]?.id || '');
@@ -75,6 +121,40 @@ export function CostingAnalytics({
     wholesaleSellPrice: 550,
     retailSellPrice: 1499,
   });
+
+  const liveOpRates = useMemo(() => {
+    const cutting = operations
+      .filter((o) => String(o.section).toLowerCase() === 'cutting')
+      .reduce((s, o) => s + Number(o.piece_rate || 0), 0);
+    const fullPiece = operations
+      .filter(
+        (o) =>
+          String(o.section).toLowerCase() === 'stitching' &&
+          o.name.toLowerCase().includes('full')
+      )
+      .reduce((s, o) => s + Number(o.piece_rate || 0), 0);
+    const sectional = operations
+      .filter(
+        (o) =>
+          String(o.section).toLowerCase() === 'stitching' &&
+          !o.name.toLowerCase().includes('full')
+      )
+      .reduce((s, o) => s + Number(o.piece_rate || 0), 0);
+    const finishingAndPacking = operations
+      .filter(
+        (o) =>
+          String(o.section).toLowerCase() === 'finishing' ||
+          String(o.section).toLowerCase() === 'packing'
+      )
+      .reduce((s, o) => s + Number(o.piece_rate || 0), 0);
+
+    return {
+      cutting: Math.round(cutting * 100) / 100,
+      fullPiece: Math.round(fullPiece * 100) / 100,
+      sectional: Math.round(sectional * 100) / 100,
+      finishingAndPacking: Math.round(finishingAndPacking * 100) / 100,
+    };
+  }, [operations]);
 
   // Size Ratio Calculator State
   const [markerOrderQty, setMarkerOrderQty] = useState<number>(1200);
@@ -224,7 +304,31 @@ export function CostingAnalytics({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200">
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200">
+        <button
+          onClick={() => setActiveTab('net_costing')}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
+            activeTab === 'net_costing'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />
+          Lot Net Costing ({lotCostings.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab('rate_master')}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
+            activeTab === 'rate_master'
+              ? 'border-[#14532D] text-[#14532D] font-semibold'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          Rate Master ({rateMaster.length})
+        </button>
+
         <button
           onClick={() => setActiveTab('costing')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${
@@ -262,15 +366,219 @@ export function CostingAnalytics({
         </button>
       </div>
 
+      {/* Tab 0A: Lot-wise Net Costing (from Tracker Net Costing / erp_costings) */}
+      {activeTab === 'net_costing' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+              <span className="text-xs font-semibold text-gray-400 uppercase">Costed Lots</span>
+              <p className="text-2xl font-bold text-gray-900 mt-1">{lotCostings.length}</p>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-sm">
+              <span className="text-xs font-semibold text-emerald-700 uppercase">Director Real Avg / Jeans</span>
+              <p className="text-2xl font-bold text-[#14532D] mt-1">
+                ₹{(() => {
+                  const dir = lotCostings.filter((c) => c.style_name.includes('[DIRECTOR'));
+                  return dir.length > 0
+                    ? Math.round((dir.reduce((s, c) => s + Number(c.target_cost_per_piece || 0), 0) / dir.length) * 100) / 100
+                    : 0;
+                })()}
+              </p>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+              <span className="text-xs font-semibold text-gray-400 uppercase">Director Verified Lots</span>
+              <p className="text-2xl font-bold text-gray-900 mt-1">
+                {lotCostings.filter((c) => c.style_name.includes('[DIRECTOR')).length}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="text"
+              placeholder="Search Lot No or Style (e.g. Lot 62, Baggie)..."
+              value={costingSearch}
+              onChange={(e) => setCostingSearch(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm w-full sm:w-72 focus:outline-none focus:border-[#14532D]"
+            />
+            <div className="flex items-center gap-2">
+              {(['ALL', 'DIRECTOR', 'ADHOORA'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setCostingStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                    costingStatusFilter === st
+                      ? 'bg-[#14532D] text-white'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {st === 'ALL' ? 'All Lots' : st === 'DIRECTOR' ? 'Director Verified' : 'Adhoora (Partial)'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
+                <tr>
+                  <th className="px-4 py-3">Lot / Style</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Fabric</th>
+                  <th className="px-4 py-3 text-right">Trims</th>
+                  <th className="px-4 py-3 text-right">Labour</th>
+                  <th className="px-4 py-3 text-right">Washing</th>
+                  <th className="px-4 py-3 text-right">Overhead</th>
+                  <th className="px-4 py-3 text-right">Net Cost / Pc</th>
+                  <th className="px-4 py-3 text-right">MRP</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {lotCostings
+                  .filter((c) => {
+                    const q = costingSearch.trim().toLowerCase();
+                    const matchQ = !q || c.style_name.toLowerCase().includes(q);
+                    const matchSt =
+                      costingStatusFilter === 'ALL' ||
+                      (costingStatusFilter === 'DIRECTOR' && c.style_name.includes('[DIRECTOR')) ||
+                      (costingStatusFilter === 'ADHOORA' && c.style_name.includes('[ADHOORA'));
+                    return matchQ && matchSt;
+                  })
+                  .map((c) => {
+                    const statusMatch = c.style_name.match(/\[(.*?)\]/);
+                    const statusTag = statusMatch ? statusMatch[1] : 'SAVED';
+                    const cleanName = c.style_name.replace(/\s*\[.*?\]/, '');
+                    const mrp = Number(c.product?.mrp || c.product?.price || 0);
+                    return (
+                      <tr key={c.id} className="hover:bg-gray-50/70">
+                        <td className="px-4 py-3 font-semibold text-gray-900">{cleanName}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              statusTag.startsWith('DIRECTOR')
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : statusTag === 'PAKKA'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {statusTag}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono">₹{Number(c.fabric_cost || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-mono">₹{Number(c.trims_cost || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-mono">₹{Number(c.labor_cost || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-mono">₹{Number(c.washing_cost || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-mono">₹{Number(c.overhead_cost || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-[#14532D]">
+                          ₹{Number(c.target_cost_per_piece || 0).toFixed(2)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-600">
+                          {mrp > 0 ? `₹${mrp}` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 0B: Rate Master (erp_operation_rates) */}
+      {activeTab === 'rate_master' && (
+        <div className="space-y-4">
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-gray-900">Rate Master — Operation Piece Rates (₹ / Jeans)</h3>
+              <p className="text-xs text-gray-500">
+                Synced from Tracker Rate Master sheet (`erp_operation_rates`). Edit rates directly below.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRatesModalOpen(true)}
+              className="px-4 py-2 rounded-lg bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition"
+            >
+              Edit Operation Rates
+            </button>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
+                <tr>
+                  <th className="px-4 py-3">Work / Operation</th>
+                  <th className="px-4 py-3 text-right">Rate (₹ / pc)</th>
+                  <th className="px-4 py-3">Remarks</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {rateMaster.map((r) => (
+                  <tr key={r.id} className="hover:bg-gray-50/70">
+                    <td className="px-4 py-2.5 font-semibold text-gray-900">{r.operation_name}</td>
+                    <td className="px-4 py-2.5 text-right font-mono font-bold text-[#14532D]">
+                      {Number(r.rate_per_piece || 0) > 0 ? `₹${Number(r.rate_per_piece).toFixed(2)}` : '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-gray-500">{r.remarks || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <OperationRatesModal
+            isOpen={ratesModalOpen}
+            onClose={() => setRatesModalOpen(false)}
+            onImported={() => router.refresh()}
+          />
+        </div>
+      )}
+
       {/* Tab 1: Unit Economics Simulator */}
       {activeTab === 'costing' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Controls Column */}
           <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-emerald-600" />
-              Direct Cost Component Parameters
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-emerald-600" />
+                Direct Cost Component Parameters
+              </h3>
+              {operations.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {liveOpRates.fullPiece > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCostParams((p) => ({
+                          ...p,
+                          cmtStitchingLabor: Math.round((liveOpRates.cutting + liveOpRates.fullPiece) * 100) / 100,
+                          finishingAndPacking: liveOpRates.finishingAndPacking || p.finishingAndPacking,
+                        }))
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold hover:bg-emerald-100 transition"
+                    >
+                      Sync Full-Piece Ops (₹{Math.round((liveOpRates.cutting + liveOpRates.fullPiece + liveOpRates.finishingAndPacking) * 100) / 100})
+                    </button>
+                  )}
+                  {liveOpRates.sectional > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCostParams((p) => ({
+                          ...p,
+                          cmtStitchingLabor: Math.round((liveOpRates.cutting + liveOpRates.sectional) * 100) / 100,
+                          finishingAndPacking: liveOpRates.finishingAndPacking || p.finishingAndPacking,
+                        }))
+                      }
+                      className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-100 transition"
+                    >
+                      Sync Sectional Ops (₹{Math.round((liveOpRates.cutting + liveOpRates.sectional + liveOpRates.finishingAndPacking) * 100) / 100})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="space-y-3.5 text-xs">
               {/* Fabric Cost */}
