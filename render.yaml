@@ -29,11 +29,13 @@ services:
     region: singapore
     autoDeploy: true
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter @toland/web build
-    startCommand: pnpm --filter @toland/web start
-    healthCheckPath: /
+    startCommand: node apps/web/node_modules/next/dist/bin/next start apps/web -H 0.0.0.0 -p ${PORT:-10000}
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
