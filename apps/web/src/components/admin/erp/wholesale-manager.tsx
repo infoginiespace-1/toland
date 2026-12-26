@@ -13,6 +13,7 @@ import {
   Loader2,
   Trash2,
   Sparkles,
+  FileText,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { OrderSlipImporterModal } from './order-slip-importer-modal';
@@ -115,6 +116,14 @@ export function WholesaleManager({
   const [payOrder, setPayOrder] = useState<WholesaleOrder | null>(null);
   const [paidInput, setPaidInput] = useState('');
   const [printOrder, setPrintOrder] = useState<WholesaleOrder | null>(null);
+  const [challanOrder, setChallanOrder] = useState<WholesaleOrder | null>(null);
+  const [challanBales, setChallanBales] = useState('1');
+  const [challanVehicle, setChallanVehicle] = useState('');
+
+  const buildDcNo = (quoteNo: string) => {
+    const clean = String(quoteNo || '').replace(/^TLD-WQ-/i, '');
+    return clean.toUpperCase().startsWith('DC-') ? clean : `DC-${clean}`;
+  };
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -482,6 +491,19 @@ export function WholesaleManager({
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChallanOrder(o);
+                              setChallanBales('1');
+                              setChallanVehicle('');
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] text-3xs font-bold hover:bg-[#E2EFE6]"
+                            title="Print B2B Delivery Challan"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>Challan</span>
+                          </button>
                           {o.status === 'quote' && (
                             <button
                               type="button"
@@ -797,6 +819,143 @@ export function WholesaleManager({
                 </tr>
               </tfoot>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Printable B2B Delivery Challan */}
+      {challanOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto print:bg-white print:p-0">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-8 shadow-2xl space-y-5 print:shadow-none print:max-w-full">
+            <div className="flex flex-wrap justify-between items-center gap-2 pb-3 border-b print:hidden">
+              <span className="text-xs font-bold uppercase text-[#14532D]">
+                B2B Delivery Challan &amp; Packing Slip
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {challanOrder.status !== 'dispatched' && challanOrder.status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleStatusChange(challanOrder, 'dispatched');
+                      setChallanOrder({ ...challanOrder, status: 'dispatched', stock_deducted: true });
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Dispatch &amp; Deduct Stock</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold"
+                >
+                  Print Challan / PDF
+                </button>
+                <button type="button" onClick={() => setChallanOrder(null)} className="p-1">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs print:hidden">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Bales / Cartons Count</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={challanBales}
+                  onChange={(e) => setChallanBales(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] bg-white font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Transporter / Vehicle / LR #</label>
+                <input
+                  type="text"
+                  placeholder="e.g. VRL / BR-21-G-1234"
+                  value={challanVehicle}
+                  onChange={(e) => setChallanVehicle(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#CFE0D5] bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-between border-b-2 border-slate-900 pb-4">
+              <div>
+                <h2 className="text-xl font-black">TOLAND</h2>
+                <p className="text-xs text-slate-600">
+                  Nalanda, Bihar &middot; Factory Dispatch Desk
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-[11px] font-bold uppercase text-slate-500">
+                  DELIVERY CHALLAN (DISPATCH MEMO)
+                </span>
+                <div className="font-mono font-black text-lg text-[#14532D]">
+                  {buildDcNo(challanOrder.quote_no)}
+                </div>
+                <div className="text-xs text-slate-500">
+                  Order Ref: {challanOrder.quote_no} &middot; Status:{' '}
+                  <strong className="uppercase">{challanOrder.status}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border text-xs">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Consignee / Buyer</span>
+                <p className="font-bold text-sm">{challanOrder.buyer_company || challanOrder.buyer_name}</p>
+                <p>Contact: {challanOrder.buyer_name} ({challanOrder.buyer_phone})</p>
+                {challanOrder.buyer_gst && <p className="font-mono">GSTIN: {challanOrder.buyer_gst}</p>}
+                {challanOrder.buyer_address && <p>{challanOrder.buyer_address}</p>}
+              </div>
+              <div className="sm:text-right space-y-1">
+                <p><strong>Date:</strong> {new Date(challanOrder.created_at).toLocaleDateString('en-IN')}</p>
+                <p><strong>Packages / Bales:</strong> {challanBales || '1'}</p>
+                {challanVehicle && <p><strong>Transport / Vehicle:</strong> {challanVehicle}</p>}
+                <p><strong>Stock Deducted:</strong> {challanOrder.stock_deducted ? 'Yes (Ledger Synced)' : 'Pending Dispatch'}</p>
+              </div>
+            </div>
+
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b-2 border-slate-900 uppercase text-[11px]">
+                  <th className="py-2">#</th>
+                  <th className="py-2">Style / Lot</th>
+                  <th className="py-2">SKU</th>
+                  <th className="py-2">Size</th>
+                  <th className="py-2 text-right">Qty (Pcs)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {challanOrder.items.map((it, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2 text-slate-500">{idx + 1}</td>
+                    <td className="py-2 font-semibold">{it.product_name}</td>
+                    <td className="py-2 font-mono text-[11px] text-slate-600">{it.sku || '—'}</td>
+                    <td className="py-2 font-mono">{it.size}</td>
+                    <td className="py-2 text-right font-mono font-bold">{it.qty}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-slate-900">
+                  <td colSpan={4} className="py-2.5 text-right font-bold uppercase">
+                    Total Dispatched Pieces:
+                  </td>
+                  <td className="py-2.5 text-right font-mono font-black text-base text-[#14532D]">
+                    {challanOrder.items.reduce((s, it) => s + Number(it.qty || 0), 0)} pcs
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <div className="flex justify-between pt-10 text-xs font-bold text-slate-700 border-t border-dashed">
+              <span>Storekeeper / Packer Sign</span>
+              <span>Driver / Transporter Sign</span>
+              <span>Buyer Receiver Sign</span>
+            </div>
           </div>
         </div>
       )}

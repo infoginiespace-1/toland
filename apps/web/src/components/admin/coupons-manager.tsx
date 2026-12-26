@@ -13,6 +13,7 @@ import {
   X,
   Percent,
   Calendar,
+  Search,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
@@ -38,6 +39,7 @@ interface CouponsManagerProps {
 export function CouponsManager({ coupons }: CouponsManagerProps) {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<CouponItem | null>(null);
   const [loading, setLoading] = useState(false);
@@ -182,8 +184,9 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
         </div>
       </div>
 
-      {/* Status Filter + Coupons Table */}
-      <div className="flex items-center gap-1.5 flex-wrap">
+      {/* Status Filter + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
         {(
           [
             { key: 'all', label: `All (${coupons.length})` },
@@ -212,6 +215,17 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
             {t.label}
           </button>
         ))}
+        </div>
+        <div className="relative min-w-[200px] max-w-xs flex-1">
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search coupon code..."
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-white"
+          />
+        </div>
       </div>
 
       {/* Coupons Table */}
@@ -231,6 +245,9 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
             <tbody className="divide-y divide-[#CFE0D5]">
               {sortByPriorityAndLatest(
                 coupons.filter((c) => {
+                  if (searchTerm.trim() && !c.code.toLowerCase().includes(searchTerm.toLowerCase())) {
+                    return false;
+                  }
                   const expired = Boolean(c.valid_to && new Date(c.valid_to) < new Date());
                   const live = c.is_active && !expired;
                   if (statusFilter === 'active') return live;

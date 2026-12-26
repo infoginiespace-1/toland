@@ -14,6 +14,7 @@ import {
   Loader2,
   X,
   ExternalLink,
+  Search,
 } from 'lucide-react';
 import Link from 'next/link';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
@@ -39,6 +40,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
   const router = useRouter();
   const supabase = createClient();
   const [sortMode, setSortMode] = useState<'latest' | 'display'>('latest');
+  const [searchTerm, setSearchTerm] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
   const [loading, setLoading] = useState(false);
@@ -213,6 +215,18 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
 
       {/* Categories Grid Table */}
       <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm overflow-hidden">
+        <div className="p-3.5 border-b border-[#CFE0D5] bg-[#F0F7F2]/40">
+          <div className="relative max-w-sm">
+            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search category name or slug..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-white"
+            />
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -228,7 +242,13 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
               {(sortMode === 'latest'
                 ? sortByLatest(categories)
                 : [...categories].sort((a, b) => a.sort - b.sort)
-              ).map((cat) => {
+              )
+                .filter(
+                  (cat) =>
+                    !searchTerm.trim() ||
+                    `${cat.name} ${cat.slug}`.toLowerCase().includes(searchTerm.toLowerCase())
+                )
+                .map((cat) => {
                 const imgUrl = getImageUrl(cat.image_path);
 
                 return (

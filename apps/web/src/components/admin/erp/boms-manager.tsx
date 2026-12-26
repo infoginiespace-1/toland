@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Save,
   IndianRupee,
+  Search,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
@@ -245,21 +246,37 @@ export function BOMsManager({
       {/* Product Selector & Landed Cost KPIs */}
       <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex-1">
-            <label className="block text-3xs font-mono font-bold uppercase tracking-wider text-muted mb-1">
+          <div className="flex-1 space-y-1.5">
+            <label className="block text-3xs font-mono font-bold uppercase tracking-wider text-muted">
               Select Finished Denim Style
             </label>
-            <select
-              value={selectedProductId}
-              onChange={(e) => setSelectedProductId(e.target.value)}
-              className="w-full sm:max-w-md px-3.5 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/60 text-xs font-bold text-text focus:outline-none focus:border-primary"
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} (Selling: ₹{p.base_price})
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[180px] flex-1 max-w-xs">
+                <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Filter Lot / Style..."
+                  onChange={(e) => {
+                    const q = e.target.value.toLowerCase().trim();
+                    if (!q) return;
+                    const match = products.find((p) => p.name.toLowerCase().includes(q));
+                    if (match) setSelectedProductId(match.id);
+                  }}
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#CFE0D5] bg-white text-xs"
+                />
+              </div>
+              <select
+                value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                className="w-full sm:max-w-md px-3.5 py-2 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/60 text-xs font-bold text-text focus:outline-none focus:border-primary"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} (Selling: ₹{p.base_price})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap text-xs">

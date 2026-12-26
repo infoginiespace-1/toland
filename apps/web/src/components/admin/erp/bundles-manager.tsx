@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { BarcodeSvg } from '@/lib/barcode';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { OperationRatesModal } from './operation-rates-modal';
 import { sortByPriorityAndLatest, BUNDLE_STATUS_PRIORITY } from '@/lib/admin-sort';
 
 export interface ProductionOperation {
@@ -199,6 +200,7 @@ export function BundlesManager({
   // Modals
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [printTicketsModalOpen, setPrintTicketsModalOpen] = useState(false);
+  const [rateCardOpen, setRateCardOpen] = useState(false);
   const [selectedBundleForPrint, setSelectedBundleForPrint] = useState<ProductionBundle | null>(null);
 
   // Form: Generate Bundles
@@ -396,21 +398,39 @@ export function BundlesManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <ModuleExportBar
-            moduleTitle="Bundle QR Tracking"
-            filePrefix="TOLAND-Bundles"
-            columns={[
-              { header: 'Bundle #', key: 'bundle_no' },
-              { header: 'Batch #', accessor: (b) => b.production_order?.order_no || '' },
-              { header: 'Product', accessor: (b) => b.production_order?.product?.name || '' },
-              { header: 'Size', key: 'size' },
-              { header: 'Qty', key: 'piece_qty' },
-              { header: 'Station', key: 'current_station' },
-              { header: 'Status', key: 'status' },
-            ]}
-            rows={filteredBundles}
-            summaryPairs={[{ label: 'Bundles', value: filteredBundles.length }]}
-          />
+          {activeTab === 'scan_history' ? (
+            <ModuleExportBar
+              moduleTitle="Bundle Floor Scan History"
+              filePrefix="TOLAND-Bundle-Scans"
+              columns={[
+                { header: 'Scanned At', accessor: (s) => new Date(s.scanned_at).toLocaleString('en-IN') },
+                { header: 'Bundle #', accessor: (s) => s.bundle?.bundle_no || '' },
+                { header: 'Operation', accessor: (s) => s.operation?.name || '' },
+                { header: 'Station', key: 'station_name' },
+                { header: 'Karigar', key: 'karigar_name' },
+                { header: 'Pass Qty', key: 'pass_qty' },
+                { header: 'Defect Qty', key: 'defect_qty' },
+              ]}
+              rows={scans}
+              summaryPairs={[{ label: 'Scans', value: scans.length }]}
+            />
+          ) : (
+            <ModuleExportBar
+              moduleTitle="Bundle QR Tracking"
+              filePrefix="TOLAND-Bundles"
+              columns={[
+                { header: 'Bundle #', key: 'bundle_no' },
+                { header: 'Batch #', accessor: (b) => b.production_order?.order_no || '' },
+                { header: 'Product', accessor: (b) => b.production_order?.product?.name || '' },
+                { header: 'Size', key: 'size' },
+                { header: 'Qty', key: 'piece_qty' },
+                { header: 'Station', key: 'current_station' },
+                { header: 'Status', key: 'status' },
+              ]}
+              rows={filteredBundles}
+              summaryPairs={[{ label: 'Bundles', value: filteredBundles.length }]}
+            />
+          )}
           <button
             onClick={() => refreshData()}
             disabled={loading}
@@ -419,6 +439,15 @@ export function BundlesManager({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Sync</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRateCardOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-bold text-[#14532D] bg-white hover:bg-[#F0F7F2] transition shadow-subtle"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Import Rate Card</span>
           </button>
 
           <button
@@ -1429,6 +1458,15 @@ export function BundlesManager({
           </div>
         </div>
       )}
+
+      <OperationRatesModal
+        isOpen={rateCardOpen}
+        onClose={() => setRateCardOpen(false)}
+        onImported={() => {
+          router.refresh();
+          refreshData();
+        }}
+      />
     </div>
   );
 }

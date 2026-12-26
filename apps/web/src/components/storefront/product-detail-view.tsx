@@ -197,11 +197,17 @@ export function ProductDetailView({
       setActiveImageIndex(imgIdx);
     }
   };
-  const discountPercent = product.mrp
-    ? Math.round(((product.mrp - (selectedVariant?.price || product.base_price)) / product.mrp) * 100)
-    : 0;
+  const rawVariantPrice = Number(selectedVariant?.price || 0);
+  const basePrice = Number(product?.base_price || 0);
+  const currentPrice =
+    basePrice > 0 && (rawVariantPrice <= 0 || (rawVariantPrice === 999 && basePrice !== 999))
+      ? basePrice
+      : rawVariantPrice || basePrice;
 
-  const currentPrice = selectedVariant?.price || product.base_price;
+  const discountPercent =
+    product.mrp && currentPrice < product.mrp
+      ? Math.round(((product.mrp - currentPrice) / product.mrp) * 100)
+      : 0;
 
   const verifyPincode = (pin: string) => {
     const clean = pin.trim();
@@ -300,10 +306,13 @@ export function ProductDetailView({
 
   const isCurrentVideo = isVideoUrl(currentImage, currentImgObj?.media_type);
 
-  // Clean description string to remove internal tag
-  const displayDescription = (product?.description || '')
+  // Clean description string to remove internal tags & stock-chart import notes
+  const rawDesc = (product?.description || '')
     .replace(/\[DISABLE_AUTO_SLIDE\]/g, '')
     .trim();
+  const displayDescription = /bulk registered from/i.test(rawDesc)
+    ? `Crafted in-house at TOLAND Nalanda — authentic heavyweight ${selectedVariant?.fit || 'Regular'} fit denim with reinforced bartacks & enzyme wash.`
+    : rawDesc;
 
   // Auto-Slide Timer: advances every 3.8s when allowed & active
   useEffect(() => {

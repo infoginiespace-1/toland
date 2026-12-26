@@ -43,11 +43,33 @@ function normalizeDateIso(raw: unknown): string {
 
 function inferProcessStage(workType: string): string {
   const w = String(workType || '').toLowerCase();
-  if (w.includes('cut')) return 'cutting';
+  if (w.includes('cut') && !w.includes('thread')) return 'cutting';
   if (w.includes('stitch') || w.includes('silai')) return 'stitching';
   if (w.includes('wash')) return 'washing';
-  if (w.includes('finish') || w.includes('check') || w.includes('thread')) return 'finishing';
-  return 'packing'; // Tag attaching, press & pack, etc.
+  if (w.includes('finish') || w.includes('check') || w.includes('thread') || w.includes('tag') || w.includes('press')) return 'finishing';
+  return 'packing';
+}
+
+function inferOperationRateFromList(workType: string, stage: string, ops: Array<{ name: string; section: string; piece_rate: number }>): number {
+  const w = String(workType || '').toLowerCase();
+  const findRate = (kw: string) => {
+    const m = ops.find((o) => String(o.name || '').toLowerCase().includes(kw));
+    return m ? Number(m.piece_rate || 0) : 0;
+  };
+  if (w.includes('press') && w.includes('pack')) {
+    const sum = findRate('press') + findRate('pack');
+    if (sum > 0) return Math.round(sum * 100) / 100;
+  }
+  if (w.includes('tag')) return findRate('tag') || 1;
+  if (w.includes('thread')) return findRate('thread') || 1;
+  if (w.includes('press') || w.includes('iron')) return findRate('press') || 2;
+  if (w.includes('pack')) return findRate('pack') || 1.5;
+  if (w.includes('cut')) return findRate('cutting') || 2;
+  if (w.includes('stitch') || w.includes('silai')) return findRate('full piece') || 28;
+  const directMatch = ops.find((o) => w.includes(String(o.name || '').toLowerCase()));
+  if (directMatch) return Number(directMatch.piece_rate || 0);
+  const secMatch = ops.find((o) => String(o.section || '').toLowerCase() === stage);
+  return secMatch ? Number(secMatch.piece_rate || 0) : 0;
 }
 
 function buildWorkSlipChallanNo(workerName: string, dateIso: string, lotNo: string, qty: number): string {
@@ -278,14 +300,16 @@ Return JSON with this exact schema:
       );
     }
 
-    const [{ data: karigars }, { data: products }, { data: existingChallans }] = await Promise.all([
+    const [{ data: karigars }, { data: products }, { data: existingChallans }, { data: operations }] = await Promise.all([
       supabase.from('erp_karigars').select('id, name, department, rate_per_piece').order('name'),
       supabase.from('products').select('id, name'),
       supabase.from('erp_job_work_challans').select('challan_no'),
+      supabase.from('erp_production_operations').select('name, section, piece_rate').eq('is_active', true),
     ]);
 
     const kList: any[] = karigars || [];
     const pList: any[] = products || [];
+    const opList: any[] = operations || [];
     const existingNoSet = new Set((existingChallans || []).map((c: any) => c.challan_no));
 
     const enriched = (Array.isArray(parsed.slips) ? parsed.slips : []).map((s: any, idx: number) => {
@@ -295,6 +319,7 @@ Return JSON with this exact schema:
       const lotDigits = lotNo.replace(/\D/g, '');
       const workType = String(s.work_type || 'Piece Work').trim();
       const qty = parseQtyInt(s.qty);
+      const stage = inferProcessStage(workType);
 
       const matchedK = kList.find((k) => norm(k.name) === norm(workerName));
       const matchedP = lotDigits
@@ -305,7 +330,10 @@ Return JSON with this exact schema:
         : null;
 
       const slipChallanNo = buildWorkSlipChallanNo(workerName, workDate, lotNo, qty);
-      const rate = Number(s.rate_per_piece || 0) || Number(matchedK?.rate_per_piece || 0);
+      const rate =
+        Number(s.rate_per_piece || 0) ||
+        inferOperationRateFromList(workType, stage, opList) ||
+        Number(matchedK?.rate_per_piece || 0);
 
       return {
         row_id: idx + 1,
@@ -315,7 +343,7 @@ Return JSON with this exact schema:
         lot_no: lotNo,
         matched_lot_name: matchedP?.name || '',
         work_type: workType,
-        process_stage: inferProcessStage(workType),
+        process_stage: stage,
         qty,
         rate_per_piece: rate,
         karigar_id: matchedK?.id || '__CREATE_NEW__',

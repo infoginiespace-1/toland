@@ -34,19 +34,34 @@ const CATEGORY_LINKS = [
     href: '/products',
   },
   {
+    name: "Men's Jeans",
+    desc: 'Classic everyday denim staples',
+    href: '/products?category=mens-jeans',
+  },
+  {
     name: 'Slim Fit Denim',
     desc: 'Tailored modern tapered silhouette',
     href: '/products?category=slim-fit-denim',
   },
   {
-    name: 'Regular Straight Fit',
+    name: 'Regular Straight',
     desc: 'Classic comfort everyday wear',
     href: '/products?category=regular-straight',
   },
   {
-    name: 'Jackets & Tops',
-    desc: 'Heavyweight selvedge outerwear',
-    href: '/products?category=casual-jackets-shirts',
+    name: 'Baggy & Relaxed Jeans',
+    desc: 'Wide-leg streetwear denim fits',
+    href: '/products?category=baggy-jeans',
+  },
+  {
+    name: 'Cargo & Utility Jeans',
+    desc: 'Multi-pocket heavy twill & denim',
+    href: '/products?category=cargo-jeans',
+  },
+  {
+    name: 'Denim Half Pants & Shorts',
+    desc: 'Summer-ready washed denim shorts',
+    href: '/products?category=half-pants',
   },
 ];
 

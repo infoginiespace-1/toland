@@ -11,6 +11,7 @@ export default async function AdminErpTransportersPage() {
     { data: transporters },
     { data: bilties },
     { data: invoices },
+    { data: wholesaleOrders },
   ] = await Promise.all([
     supabase.from('erp_transporters').select('*').order('name', { ascending: true }),
     supabase
@@ -27,6 +28,11 @@ export default async function AdminErpTransportersPage() {
       .select('id, invoice_no, party_name, grand_total, party_state')
       .order('created_at', { ascending: false })
       .limit(100),
+    supabase
+      .from('erp_wholesale_orders')
+      .select('id, quote_no, buyer_name, buyer_company, buyer_phone, buyer_address, status')
+      .order('created_at', { ascending: false })
+      .limit(100),
   ]);
 
   return (
@@ -35,6 +41,7 @@ export default async function AdminErpTransportersPage() {
         initialTransporters={(transporters || []) as any[]}
         initialBilties={(bilties || []) as any[]}
         initialInvoices={(invoices || []) as any[]}
+        initialWholesaleOrders={(wholesaleOrders || []) as any[]}
       />
     </div>
   );

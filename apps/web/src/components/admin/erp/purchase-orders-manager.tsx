@@ -101,6 +101,7 @@ export function PurchaseOrdersManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printPo, setPrintPo] = useState<PurchaseOrder | null>(null);
+  const [printGrnPo, setPrintGrnPo] = useState<PurchaseOrder | null>(null);
 
   // Partial / Full GRN Modal State
   const [grnPo, setGrnPo] = useState<PurchaseOrder | null>(null);
@@ -607,6 +608,18 @@ export function PurchaseOrdersManager({
                             <Printer className="w-3.5 h-3.5" />
                             <span>Print</span>
                           </button>
+
+                          {!isCancelled && (
+                            <button
+                              type="button"
+                              onClick={() => setPrintGrnPo(po)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D] text-3xs font-bold hover:bg-[#E2EFE6] transition-colors cursor-pointer"
+                              title="Print Inward GRN / Supplier Challan"
+                            >
+                              <ClipboardList className="w-3.5 h-3.5" />
+                              <span>GRN Challan</span>
+                            </button>
+                          )}
 
                           {!isReceived && !isCancelled && (
                             <button
@@ -1190,6 +1203,93 @@ export function PurchaseOrdersManager({
                   Authorized Signatory
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Printable Inward GRN / Supplier Challan */}
+      {printGrnPo && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto print:bg-white print:p-0">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-8 shadow-2xl space-y-5 print:shadow-none print:max-w-full">
+            <div className="flex justify-between items-center pb-3 border-b print:hidden">
+              <span className="text-xs font-bold uppercase text-[#14532D]">
+                Inward Goods Receipt Note (GRN / Supplier Challan)
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold"
+                >
+                  Print GRN / PDF
+                </button>
+                <button type="button" onClick={() => setPrintGrnPo(null)} className="p-1">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-between border-b-2 border-slate-900 pb-4">
+              <div>
+                <h2 className="text-xl font-black">TOLAND</h2>
+                <p className="text-xs text-slate-600">Nalanda Manufacturing Floor &middot; Raw Material Inward</p>
+              </div>
+              <div className="text-right">
+                <span className="text-[11px] font-bold uppercase text-slate-500">INWARD GRN CHALLAN</span>
+                <div className="font-mono font-black text-lg text-[#14532D]">
+                  GRN-{printGrnPo.po_no.replace(/^TLD-PO-/i, '')}
+                </div>
+                <div className="text-xs text-slate-500">
+                  PO Ref: {printGrnPo.po_no} &middot; Date: {new Date(printGrnPo.created_at).toLocaleDateString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border text-xs">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Supplier / Mill</span>
+                <p className="font-bold text-sm">{printGrnPo.supplier?.name || 'Supplier'}</p>
+                {printGrnPo.supplier?.gst_number && <p className="font-mono">GSTIN: {printGrnPo.supplier.gst_number}</p>}
+                {printGrnPo.supplier?.phone && <p>Phone: {printGrnPo.supplier.phone}</p>}
+              </div>
+              <div className="sm:text-right space-y-1">
+                <p><strong>Supplier Challan / Bill #:</strong> {printGrnPo.supplier_invoice_no || 'Pending'}</p>
+                <p><strong>GRN Status:</strong> <span className="uppercase font-bold">{printGrnPo.status}</span></p>
+                <p><strong>Total Value:</strong> ₹{Number(printGrnPo.total_amount).toLocaleString('en-IN')}</p>
+              </div>
+            </div>
+
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b-2 border-slate-900 uppercase text-[11px]">
+                  <th className="py-2">#</th>
+                  <th className="py-2">Raw Material / Fabric / Trim</th>
+                  <th className="py-2 text-right">Ordered</th>
+                  <th className="py-2 text-right">Received</th>
+                  <th className="py-2 text-right">Rate</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {(printGrnPo.items || []).map((it, idx) => (
+                  <tr key={it.id || idx}>
+                    <td className="py-2 text-slate-500">{idx + 1}</td>
+                    <td className="py-2 font-semibold">
+                      {it.raw_material?.name || 'Material'} ({it.raw_material?.unit || 'unit'})
+                    </td>
+                    <td className="py-2 text-right font-mono">{it.qty}</td>
+                    <td className="py-2 text-right font-mono font-bold text-[#14532D]">
+                      {it.received_qty ?? (printGrnPo.status === 'received' ? it.qty : 0)}
+                    </td>
+                    <td className="py-2 text-right font-mono">₹{Number(it.unit_price).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="flex justify-between pt-10 text-xs font-bold text-slate-700 border-t border-dashed">
+              <span>Gatekeeper / Inward Sign</span>
+              <span>Fabric / Trim QC Sign</span>
+              <span>Storekeeper Sign</span>
             </div>
           </div>
         </div>

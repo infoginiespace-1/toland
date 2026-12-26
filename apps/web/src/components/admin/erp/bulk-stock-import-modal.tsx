@@ -27,7 +27,11 @@ export interface BulkMatrixRow {
   lot_raw: string;
   lot_code: string;
   garment_type: 'half_pant' | 'jeans';
+  fit?: string;
   color: string;
+  location?: string;
+  unit_cost?: number;
+  unit_mrp?: number;
   sizes: Record<string, number>;
   reported_row_total: number;
 }
@@ -74,6 +78,7 @@ export function BulkStockImportModal({
   const [reviewTab, setReviewTab] = useState<'matrix' | 'lots'>('matrix');
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [extractingClosingPdf, setExtractingClosingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [commitResult, setCommitResult] = useState<any | null>(null);
   const [clientBatchId, setClientBatchId] = useState<string>(() =>
@@ -197,7 +202,11 @@ export function BulkStockImportModal({
           lot_raw: lotRaw,
           lot_code: meta.lotCode,
           garment_type: meta.garmentType,
+          fit: String(r?.fit || 'Regular').trim(),
           color: String(r?.color || 'Indigo').trim(),
+          location: String(r?.location || locationName || 'Room 1').trim(),
+          unit_cost: Number(r?.unit_cost || 0) || 0,
+          unit_mrp: Number(r?.unit_mrp || 0) || 0,
           sizes: sizesObj,
           reported_row_total:
             r?.reported_row_total !== undefined ? Number(r.reported_row_total) : calcSum,
@@ -216,7 +225,36 @@ export function BulkStockImportModal({
     }
   };
 
-  const updateRowField = (rowIdx: number, field: 'lot_raw' | 'color', value: string) => {
+  const handleClosingStockPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setCommitResult(null);
+    setExtractingClosingPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/erp/stock-ledger/bulk-import/extract', {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to extract closing stock PDF');
+      handleOcrExtracted(data);
+      showAppToast(`Extracted ${data.rows?.length || 0} rows across PDF/image!`, 'success');
+    } catch (err: any) {
+      setError(err?.message || 'Closing stock PDF extraction failed');
+    } finally {
+      setExtractingClosingPdf(false);
+      e.target.value = '';
+    }
+  };
+
+  const updateRowField = (
+    rowIdx: number,
+    field: 'lot_raw' | 'color' | 'fit' | 'location',
+    value: string
+  ) => {
     setRows((prev) =>
       prev.map((row, i) => {
         if (i !== rowIdx) return row;
@@ -278,7 +316,18 @@ export function BulkStockImportModal({
     let mismatchRows = 0;
     let totalSkus = 0;
     let existingSkuMatches = 0;
-    const lotsSummary = new Map<string, { lotRaw: string; lotCode: string; garmentType: 'half_pant' | 'jeans'; pcs: number; colors: Set<string> }>();
+    const lotsSummary = new Map<
+      string,
+      {
+        lotRaw: string;
+        lotCode: string;
+        garmentType: 'half_pant' | 'jeans';
+        pcs: number;
+        colors: Set<string>;
+        pdfMrp: number;
+        pdfCost: number;
+      }
+    >();
 
     for (const r of rows) {
       const meta = parseLotMetadata(r.lot_raw, r.garment_type);
@@ -307,6 +356,8 @@ export function BulkStockImportModal({
       if (existingLot) {
         existingLot.pcs += rowCalc;
         existingLot.colors.add(r.color);
+        if (!existingLot.pdfMrp && Number(r.unit_mrp || 0) > 0) existingLot.pdfMrp = Number(r.unit_mrp);
+        if (!existingLot.pdfCost && Number(r.unit_cost || 0) > 0) existingLot.pdfCost = Number(r.unit_cost);
       } else {
         lotsSummary.set(meta.lotCode, {
           lotRaw: r.lot_raw,
@@ -314,6 +365,8 @@ export function BulkStockImportModal({
           garmentType: meta.garmentType,
           pcs: rowCalc,
           colors: new Set([r.color]),
+          pdfMrp: Number(r.unit_mrp || 0) || 0,
+          pdfCost: Number(r.unit_cost || 0) || 0,
         });
       }
     }
@@ -349,12 +402,17 @@ export function BulkStockImportModal({
           default_product_status: defaultStatus,
           default_base_price: Number(defaultPrice) || 999,
           default_mrp: Number(defaultMrp) || 1599,
+          sync_prices_to_existing: true,
           lot_mappings: lotMappings,
           rows: rows.map((r) => ({
             lot_raw: r.lot_raw,
             lot_code: r.lot_code,
             garment_type: r.garment_type,
+            fit: r.fit || 'Regular',
             color: r.color,
+            location: r.location || locationName.trim() || 'Room 1',
+            unit_cost: Number(r.unit_cost || 0) || 0,
+            unit_mrp: Number(r.unit_mrp || 0) || 0,
             sizes: r.sizes,
           })),
         }),
@@ -473,7 +531,33 @@ export function BulkStockImportModal({
             </div>
           )}
 
-          {/* Step 1: AI Document Upload */}
+          {/* Step 1: Multi-Page Closing Stock PDF / Photo Extractor */}
+          <div className="p-4 rounded-xl border border-dashed border-[#14532D]/40 bg-[#F0F7F2]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-[#14532D]">
+                Multi-Page Closing Stock PDF / Photo (All Locations, Fit, Cost &amp; MRP)
+              </p>
+              <p className="text-[11px] text-gray-600">
+                Best for 1–10+ page Closing Stock PDFs (e.g. Outlet Store, Room 1, Room 2 with DM/HP Lots &amp; 503 auto-retry).
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#14532D] text-white text-xs font-bold cursor-pointer hover:bg-[#14532D]/90 shrink-0">
+              {extractingClosingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <UploadCloud className="w-4 h-4" />
+              )}
+              <span>{extractingClosingPdf ? 'Reading All Pages...' : 'Upload Closing Stock PDF / Photo'}</span>
+              <input
+                type="file"
+                accept="application/pdf,image/*"
+                className="hidden"
+                onChange={handleClosingStockPdfUpload}
+                disabled={extractingClosingPdf || submitting}
+              />
+            </label>
+          </div>
+
           <ErpOcrScanner
             documentType="stock_register_matrix"
             title="Step 1: Upload Stock Chart PDF or Register Photo"
@@ -704,7 +788,9 @@ export function BulkStockImportModal({
                       <tr>
                         <th className="py-2.5 px-2.5 text-left border-b border-gray-200">#</th>
                         <th className="py-2.5 px-2.5 text-left border-b border-gray-200 min-w-[130px]">Design / Lot</th>
-                        <th className="py-2.5 px-2.5 text-left border-b border-gray-200 min-w-[120px]">Color</th>
+                        <th className="py-2.5 px-2.5 text-left border-b border-gray-200 min-w-[95px]">Fit</th>
+                        <th className="py-2.5 px-2.5 text-left border-b border-gray-200 min-w-[115px]">Color</th>
+                        <th className="py-2.5 px-2.5 text-left border-b border-gray-200 min-w-[105px]">Location</th>
                         {sizeColumns.map((col) => (
                           <th key={col} className="py-2.5 px-1.5 text-center border-b border-gray-200 w-16">
                             Sz {col}
@@ -755,9 +841,25 @@ export function BulkStockImportModal({
                               <td className="py-1.5 px-2">
                                 <input
                                   type="text"
+                                  value={row.fit || 'Regular'}
+                                  onChange={(e) => updateRowField(idx, 'fit', e.target.value)}
+                                  className="w-full px-2 py-1 rounded border border-gray-200 text-xs text-gray-800 bg-white"
+                                />
+                              </td>
+                              <td className="py-1.5 px-2">
+                                <input
+                                  type="text"
                                   value={row.color}
                                   onChange={(e) => updateRowField(idx, 'color', e.target.value)}
                                   className="w-full px-2 py-1 rounded border border-gray-200 text-xs font-semibold text-gray-800 bg-white"
+                                />
+                              </td>
+                              <td className="py-1.5 px-2">
+                                <input
+                                  type="text"
+                                  value={row.location || locationName}
+                                  onChange={(e) => updateRowField(idx, 'location', e.target.value)}
+                                  className="w-full px-2 py-1 rounded border border-gray-200 text-xs text-gray-700 bg-white"
                                 />
                               </td>
                               {sizeColumns.map((col) => (
@@ -825,7 +927,7 @@ export function BulkStockImportModal({
                     </tbody>
                     <tfoot className="bg-gray-50 font-black text-gray-900 border-t-2 border-gray-200">
                       <tr>
-                        <td colSpan={3} className="py-2.5 px-3 text-right uppercase text-[11px]">
+                        <td colSpan={5} className="py-2.5 px-3 text-right uppercase text-[11px]">
                           Total Pcs
                         </td>
                         {sizeColumns.map((col) => (
@@ -851,6 +953,7 @@ export function BulkStockImportModal({
                       <tr>
                         <th className="py-2.5 px-3 text-left">Lot Code</th>
                         <th className="py-2.5 px-3 text-left">Colors / Stock</th>
+                        <th className="py-2.5 px-3 text-left">Price Sync (DB vs PDF)</th>
                         <th className="py-2.5 px-3 text-left">Action</th>
                         <th className="py-2.5 px-3 text-left">Target Product Name / Catalog Link</th>
                         <th className="py-2.5 px-3 text-left">Category (For New)</th>
@@ -865,6 +968,10 @@ export function BulkStockImportModal({
                           category_id: categories[0]?.id || '',
                           is_active: defaultStatus === 'active',
                         };
+                        const matchedProd = products.find((p) => p.id === mapping.product_id);
+                        const dbMrp = Number(matchedProd?.mrp || 0);
+                        const pdfMrp = Math.round(lot.pdfMrp || 0);
+                        const isMrpSynced = matchedProd && pdfMrp > 0 && Math.round(dbMrp) === pdfMrp;
 
                         return (
                           <tr key={lot.lotCode} className="hover:bg-gray-50/60">
@@ -879,6 +986,34 @@ export function BulkStockImportModal({
                               <span className="block text-[11px] text-gray-500">
                                 {Array.from(lot.colors).join(', ')}
                               </span>
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              {matchedProd ? (
+                                pdfMrp > 0 ? (
+                                  isMrpSynced ? (
+                                    <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                      MRP Synced ✓ (₹{pdfMrp})
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                      MRP: ₹{dbMrp} → ₹{pdfMrp}
+                                    </span>
+                                  )
+                                ) : (
+                                  <span className="inline-flex px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold">
+                                    DB MRP: ₹{dbMrp} (PDF ₹0)
+                                  </span>
+                                )
+                              ) : (
+                                <span className="inline-flex px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
+                                  New MRP: ₹{pdfMrp || defaultMrp}
+                                </span>
+                              )}
+                              {lot.pdfCost > 0 && (
+                                <span className="block text-[10px] text-gray-500 mt-0.5 font-mono">
+                                  Cost: ₹{lot.pdfCost}/pc
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <select
