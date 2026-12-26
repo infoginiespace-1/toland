@@ -827,7 +827,57 @@ Instructions:
     }
   }
 
+  private isSessionBadRequestError(err: any): boolean {
+    const msg = String(err?.message || '').toLowerCase();
+    const code = Number(err?.data ?? err?.output?.statusCode ?? 0);
+    return (
+      msg.includes('bad-request') ||
+      msg.includes('not-acceptable') ||
+      msg.includes('precondition') ||
+      msg.includes('session') ||
+      code === 400
+    );
+  }
+
+  private async resolveAndRefreshSession(phone: string, jid: string): Promise<{ jid: string; exists: boolean }> {
+    if (!this.sock) return { jid, exists: false };
+    const bareUser = jid.split('@')[0];
+    try {
+      this.userDevicesCache.del(bareUser);
+      this.userDevicesCache.del(jid);
+    } catch {
+      // ignore cache eviction errors
+    }
+
+    let resolvedJid = jid;
+    try {
+      const checkPhone = phone.includes('@') ? bareUser : phone.replace(/[^0-9]/g, '');
+      const normalized = checkPhone.length === 10 ? `91${checkPhone}` : checkPhone;
+      const onWa = await this.sock.onWhatsApp(normalized);
+      if (Array.isArray(onWa) && onWa.length > 0) {
+        if (!onWa[0].exists) {
+          return { jid: resolvedJid, exists: false };
+        }
+        if (onWa[0].jid) {
+          resolvedJid = onWa[0].jid;
+        }
+      }
+    } catch (e) {
+      console.warn(`[Baileys] onWhatsApp lookup warning for ${phone}:`, e);
+    }
+
+    try {
+      await this.sock.assertSessions([resolvedJid], true);
+      console.log(`[Baileys] Force-refreshed Signal session for ${resolvedJid}`);
+    } catch (e) {
+      console.warn(`[Baileys] assertSessions refresh warning for ${resolvedJid}:`, e);
+    }
+
+    return { jid: resolvedJid, exists: true };
+  }
+
   // Send message implementation with optional quoted message for @lid context
+  // and automatic Signal session recovery on Baileys assertSessions bad-request (400)
   public async sendMessage(
     phone: string,
     text: string,
@@ -837,9 +887,10 @@ Instructions:
       return { success: false, error: 'WhatsApp service not connected' };
     }
 
+    const jid = this.formatJid(phone);
+    const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
+
     try {
-      const jid = this.formatJid(phone);
-      const safeQuoted = quoted?.key?.remoteJid === jid ? { quoted } : undefined;
       const res = await this.sock.sendMessage(jid, { text }, safeQuoted);
 
       if (res?.key?.id) {
@@ -857,6 +908,8 @@ Instructions:
         ? JSON.parse(JSON.stringify(res.message, BufferJSON.replacer))
         : undefined;
 
+      void query(`UPDATE public.wa_sessions SET last_seen = NOW(), updated_at = NOW() WHERE id = '00000000-0000-0000-0000-000000000001'`).catch(() => {});
+
       return {
         success: true,
         messageId: res?.key?.id ?? undefined,
@@ -864,6 +917,52 @@ Instructions:
       };
     } catch (err: any) {
       console.error(`[Baileys] Error sending message to ${phone}:`, err);
+
+      if (this.isSessionBadRequestError(err) && this.sock) {
+        console.warn(`[Baileys] Attempting session refresh & retry for ${phone} after bad-request...`);
+        try {
+          const { jid: refreshedJid, exists } = await this.resolveAndRefreshSession(phone, jid);
+          if (!exists) {
+            return {
+              success: false,
+              error: `Phone number ${phone} is not registered on WhatsApp`,
+            };
+          }
+          const retryQuoted = quoted?.key?.remoteJid === refreshedJid ? { quoted } : undefined;
+          const retryRes = await this.sock.sendMessage(refreshedJid, { text }, retryQuoted);
+
+          if (retryRes?.key?.id) {
+            this.sentBotMessageIds.set(retryRes.key.id, true);
+          }
+          if (retryRes?.key?.id && retryRes.message) {
+            this.messageStore.set(retryRes.key.id, retryRes.message);
+            if (this.messageStore.size > 1000) {
+              const firstKey = this.messageStore.keys().next().value;
+              if (firstKey) this.messageStore.delete(firstKey);
+            }
+          }
+
+          const retryRaw = retryRes?.message
+            ? JSON.parse(JSON.stringify(retryRes.message, BufferJSON.replacer))
+            : undefined;
+
+          void query(`UPDATE public.wa_sessions SET last_seen = NOW(), updated_at = NOW() WHERE id = '00000000-0000-0000-0000-000000000001'`).catch(() => {});
+          console.log(`[Baileys] Retry succeeded after session refresh for ${refreshedJid}`);
+
+          return {
+            success: true,
+            messageId: retryRes?.key?.id ?? undefined,
+            rawMessage: retryRaw,
+          };
+        } catch (retryErr: any) {
+          console.error(`[Baileys] Retry failed for ${phone}:`, retryErr);
+          return {
+            success: false,
+            error: retryErr?.message || err?.message || 'Unknown send error after retry',
+          };
+        }
+      }
+
       return {
         success: false,
         error: err?.message || 'Unknown send error',
