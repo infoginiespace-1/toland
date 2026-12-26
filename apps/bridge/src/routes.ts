@@ -115,6 +115,7 @@ router.post('/send-otp', async (req: Request, res: Response) => {
     let sentAt: Date | null = null;
     let providerMsgId: string | null = null;
     let rawMsg: any = null;
+    let lastError: string | null = null;
 
     if (whatsappService.isConnected()) {
       try {
@@ -125,10 +126,16 @@ router.post('/send-otp', async (req: Request, res: Response) => {
           providerMsgId = sendResult.messageId || null;
           rawMsg = sendResult.rawMessage || null;
           console.log(`[Bridge API] Instant OTP delivered to ${cleanPhone} via WhatsApp socket!`);
+        } else {
+          lastError = sendResult.error || 'Direct OTP send failed';
+          console.warn(`[Bridge API] Direct OTP send failed for ${cleanPhone}: ${lastError} — falling back to queue worker`);
         }
-      } catch (err) {
+      } catch (err: any) {
+        lastError = err?.message || String(err);
         console.warn('[Bridge API] Direct OTP send error, falling back to queue worker:', err);
       }
+    } else {
+      lastError = 'WhatsApp socket not connected';
     }
 
     // Insert with Priority 1 (OTP - Highest Priority), template_key = NULL to avoid FK constraint
@@ -136,16 +143,17 @@ router.post('/send-otp', async (req: Request, res: Response) => {
       provider_message_id: providerMsgId,
       raw_message: rawMsg,
       type: 'otp',
+      direct_error: lastError,
     });
     const insertRes = await query(
-      `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, metadata, created_at)
-       VALUES ('outbound', $1, $2, 1, NULL, $3, $4, $5::jsonb, NOW())
+      `INSERT INTO public.wa_messages (direction, phone, body, priority, template_key, status, sent_at, error, metadata, created_at)
+       VALUES ('outbound', $1, $2, 1, NULL, $3, $4, $5, $6::jsonb, NOW())
        RETURNING id`,
-      [cleanPhone, body, status, sentAt, metadataJson]
+      [cleanPhone, body, status, sentAt, lastError, metadataJson]
     );
 
     const messageId = insertRes.rows[0]?.id;
-    console.log(`[Bridge API] Handled OTP verification for ${cleanPhone} (Message ID: ${messageId}, Status: ${status})`);
+    console.log(`[Bridge API] Handled OTP verification for ${cleanPhone} (Message ID: ${messageId}, Status: ${status}${lastError ? `, Error: ${lastError}` : ''})`);
 
     // Trigger immediate queue worker processing if still queued
     if (status === 'queued') {
@@ -155,8 +163,13 @@ router.post('/send-otp', async (req: Request, res: Response) => {
     res.json({
       success: true,
       delivered_instantly: status === 'sent',
+      status,
+      error: lastError,
       message_id: messageId,
-      message: `OTP delivered to WhatsApp for ${phone}`,
+      message:
+        status === 'sent'
+          ? `OTP delivered to WhatsApp for ${phone}`
+          : `OTP queued for WhatsApp delivery to ${phone}`,
     });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Failed to queue OTP' });
