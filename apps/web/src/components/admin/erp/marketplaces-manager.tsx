@@ -111,6 +111,7 @@ export interface MarketplacesManagerProps {
     campaigns?: any[];
     offers?: any[];
     ads?: any[];
+    orderAccounts?: Record<string, string>;
   };
   initialStats: any;
 }
@@ -152,7 +153,39 @@ export default function MarketplacesManager({
   }, [initialStats]);
   const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies' | 'sku_master' | 'ec_ops'>('overview');
   const [selectedChannel, setSelectedChannel] = useState<'all' | 'amazon' | 'flipkart'>('all');
+  const [selectedAccount, setSelectedAccount] = useState<string>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const accountByCode = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const a of initialEcOps?.accounts || []) {
+      if (a?.account_code) map.set(String(a.account_code).trim(), a);
+    }
+    return map;
+  }, [initialEcOps]);
+
+  const skuAccountMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of skuMappings || []) {
+      if (m?.platform_sku && m?.account_code && !map.has(m.platform_sku)) {
+        map.set(String(m.platform_sku).trim(), String(m.account_code).trim());
+      }
+    }
+    return map;
+  }, [skuMappings]);
+
+  const resolveOrderSeller = (ord: MarketplaceOrder) => {
+    const orderMap = initialEcOps?.orderAccounts || {};
+    const code =
+      orderMap[ord.marketplace_order_id] ||
+      skuAccountMap.get(String(ord.sku || '').trim()) ||
+      '';
+    const acct = code ? accountByCode.get(code) : null;
+    return {
+      code,
+      sellerName: acct?.seller_name || '',
+    };
+  };
 
   // Search & Filter
   const [search, setSearch] = useState('');
@@ -474,13 +507,17 @@ Seller: Toland Denim Unit`;
     return sortByPriorityAndLatest(
       orders.filter((o) => {
         if (selectedChannel !== 'all' && o.channel !== selectedChannel) return false;
+        const seller = resolveOrderSeller(o);
+        if (selectedAccount !== 'all' && seller.code !== selectedAccount) return false;
         if (search.trim()) {
           const q = search.toLowerCase();
           return (
             o.marketplace_order_id.toLowerCase().includes(q) ||
             o.sku.toLowerCase().includes(q) ||
             o.title.toLowerCase().includes(q) ||
-            (o.tracking_id || '').toLowerCase().includes(q)
+            (o.tracking_id || '').toLowerCase().includes(q) ||
+            seller.code.toLowerCase().includes(q) ||
+            seller.sellerName.toLowerCase().includes(q)
           );
         }
         return true;
@@ -491,7 +528,8 @@ Seller: Toland Denim Unit`;
         getDate: (o) => o.created_at || o.order_date,
       }
     );
-  }, [orders, selectedChannel, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, selectedChannel, selectedAccount, search, initialEcOps, skuAccountMap]);
 
   const handleDeleteMarketplaceItem = async (
     target: 'order' | 'settlement' | 'discrepancy',
@@ -931,7 +969,19 @@ Seller: Toland Denim Unit`;
                 className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#14532D]/20 focus:border-[#14532D]"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={selectedAccount}
+                onChange={(e) => setSelectedAccount(e.target.value)}
+                className="px-3 py-2 text-sm rounded-xl border border-gray-200 bg-white font-semibold text-[#14532D]"
+              >
+                <option value="all">All Seller Accounts</option>
+                {(initialEcOps?.accounts || []).map((a: any) => (
+                  <option key={a.account_code} value={a.account_code}>
+                    {a.account_code} ({a.seller_name})
+                  </option>
+                ))}
+              </select>
               <select
                 value={selectedChannel}
                 onChange={(e) => setSelectedChannel(e.target.value as any)}
@@ -966,18 +1016,27 @@ Seller: Toland Denim Unit`;
                     </td>
                   </tr>
                 ) : (
-                  filteredOrders.map((ord) => (
+                  filteredOrders.map((ord) => {
+                    const seller = resolveOrderSeller(ord);
+                    return (
                     <tr key={ord.id} className="hover:bg-gray-50/80 transition">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold uppercase mb-1 ${
-                            ord.channel === 'amazon'
-                              ? 'bg-[#FF9900]/10 text-[#FF9900]'
-                              : 'bg-[#2874F0]/10 text-[#2874F0]'
-                          }`}
-                        >
-                          {ord.channel}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
+                              ord.channel === 'amazon'
+                                ? 'bg-[#FF9900]/10 text-[#FF9900]'
+                                : 'bg-[#2874F0]/10 text-[#2874F0]'
+                            }`}
+                          >
+                            {ord.channel}
+                          </span>
+                          {seller.code && (
+                            <span className="inline-block px-2 py-0.5 rounded bg-[#F0F7F2] border border-[#CFE0D5] text-[#14532D] text-[10px] font-mono font-bold">
+                              {seller.code}{seller.sellerName ? ` • ${seller.sellerName}` : ''}
+                            </span>
+                          )}
+                        </div>
                         <div className="font-mono font-medium text-gray-900 text-xs">
                           {ord.marketplace_order_id}
                         </div>
@@ -1029,7 +1088,8 @@ Seller: Toland Denim Unit`;
                         </button>
                       </td>
                     </tr>
-                  ))
+                  );
+                  })
                 )}
               </tbody>
             </table>
