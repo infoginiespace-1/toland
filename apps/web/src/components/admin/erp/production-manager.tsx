@@ -117,7 +117,8 @@ interface KarigarOption {
 interface WashingRecipeOption {
   id: string;
   recipe_code?: string;
-  name: string;
+  name?: string;
+  recipe_name?: string;
   wash_type?: string;
 }
 
@@ -566,7 +567,7 @@ export function ProductionManager({
         const chosenRecipe = washingRecipes.find((r) => r.id === selectedRecipeId);
         if (chosenRecipe) {
           stageMetadata.recipe_id = chosenRecipe.id;
-          stageMetadata.recipe_name = chosenRecipe.name;
+          stageMetadata.recipe_name = chosenRecipe.recipe_name || chosenRecipe.name || chosenRecipe.recipe_code;
           stageMetadata.wash_type = chosenRecipe.wash_type;
         }
         if (chemicalNotes.trim()) stageMetadata.chemical_notes = chemicalNotes.trim();
@@ -1923,9 +1924,17 @@ export function ProductionManager({
               {activeStage.stage === 'washing' && (
                 <div className="p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                      Washing Recipe
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-semibold text-gray-700">
+                        Washing Recipe
+                      </label>
+                      <Link
+                        href="/admin/erp/washing-recipes"
+                        className="text-[11px] font-semibold text-[#14532D] hover:underline"
+                      >
+                        + Manage Recipes
+                      </Link>
+                    </div>
                     <select
                       value={selectedRecipeId}
                       onChange={(e) => setSelectedRecipeId(e.target.value)}
@@ -1934,7 +1943,7 @@ export function ProductionManager({
                       <option value="">-- Select Washing Recipe (Optional) --</option>
                       {washingRecipes.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.name} {r.wash_type ? `(${r.wash_type})` : ''}
+                          {r.recipe_name || r.name || r.recipe_code} {r.wash_type ? `(${r.wash_type})` : ''}
                         </option>
                       ))}
                     </select>

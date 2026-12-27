@@ -62,8 +62,8 @@ export default async function AdminProductionPage({
       .order('name', { ascending: true }),
     (supabase as any)
       .from('erp_washing_recipes')
-      .select('id, recipe_code, name, wash_type')
-      .order('name', { ascending: true }),
+      .select('id, recipe_code, recipe_name, wash_type')
+      .order('recipe_name', { ascending: true }),
     (supabase as any)
       .from('erp_warehouse_bins')
       .select('id, zone_code, bin_code, aisle, rack, description')
@@ -110,7 +110,10 @@ export default async function AdminProductionPage({
         qcInspections={(qcInspections || []) as any[]}
         fabricRolls={(fabricRolls || []) as any[]}
         karigars={(karigars || []) as any[]}
-        washingRecipes={(washingRecipes || []) as any[]}
+        washingRecipes={((washingRecipes || []) as any[]).map((r: any) => ({
+          ...r,
+          name: r.recipe_name || r.name || r.recipe_code || 'Wash Recipe',
+        }))}
         warehouseBins={(warehouseBins || []) as any[]}
         initialProductId={searchParams?.product}
         initialVariantId={searchParams?.variant}
