@@ -14,6 +14,7 @@ export class EvolutionApiProvider implements WhatsAppProvider {
   private lastQr: string | null = null;
   private connectedPhone: string | null = null;
   private statusPollTimer: NodeJS.Timeout | null = null;
+  private processedIds = new Set<string>();
 
   private get baseUrl(): string {
     return (config.EVOLUTION_API_URL || '').replace(/\/+$/, '');
@@ -398,6 +399,37 @@ export class EvolutionApiProvider implements WhatsAppProvider {
     }
   }
 
+  public async sendImage(phone: string, media: string, caption?: string): Promise<SendResult> {
+    if (!this.isConfigured()) {
+      return { success: false, error: 'Evolution API is not configured' };
+    }
+    const number = normalizePhone(phone);
+    try {
+      const res = await this.request(
+        `/message/sendMedia/${this.instanceName}`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            number,
+            mediatype: 'image',
+            caption: caption || '',
+            media,
+          }),
+        },
+        30000
+      );
+      if (!res.ok) {
+        return { success: false, error: res.data?.message || `Evolution API HTTP ${res.status}` };
+      }
+      return {
+        success: true,
+        messageId: res.data?.key?.id || undefined,
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Evolution API sendImage error' };
+    }
+  }
+
   public async sendPresence(
     phone: string,
     presence: 'composing' | 'paused' | 'available' | 'unavailable'
@@ -446,23 +478,71 @@ export class EvolutionApiProvider implements WhatsAppProvider {
 
     if (event === 'MESSAGES_UPSERT') {
       const msg = Array.isArray(data) ? data[0] : data;
-      if (!msg || msg?.key?.fromMe) return;
+      if (!msg) return;
+      const msgId = String(msg?.key?.id || '');
+      if (msgId) {
+        if (this.processedIds.has(msgId)) return;
+        this.processedIds.add(msgId);
+        if (this.processedIds.size > 500) {
+          const first = this.processedIds.values().next().value;
+          if (first) this.processedIds.delete(first);
+        }
+      }
+
       const remoteJid = String(msg?.key?.remoteJid || '');
       if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') return;
-      const phone = remoteJid.split('@')[0];
-      const text =
+
+      const pnJid = String(
+        msg?.key?.senderPn || msg?.key?.participantPn || msg?.key?.remoteJidAlt || ''
+      );
+      const preferredJid = pnJid.includes('@s.whatsapp.net') ? pnJid : remoteJid;
+      const rawDigits = preferredJid.replace(/\D/g, '');
+      const senderLast10 = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
+      const replyNumber = rawDigits.length >= 10 ? rawDigits : remoteJid.split('@')[0];
+
+      const text = (
         msg?.message?.conversation ||
         msg?.message?.extendedTextMessage?.text ||
         msg?.message?.imageMessage?.caption ||
-        '';
-      if (!phone || !text.trim()) return;
+        ''
+      ).trim();
+      if (!senderLast10 || !text) return;
+
+      // Anti-loop guard for bot's own outgoing Copilot messages
+      if (text.startsWith('🤖 *TOLAND Admin Copilot*')) return;
+
+      const authorizedCopilotPhones = new Set([
+        ...config.SUPER_ADMIN_LAST10.split(',')
+          .map((s) => s.replace(/\D/g, '').slice(-10))
+          .filter(Boolean),
+        '8797186001',
+        '9798380676',
+        '7061525545',
+        '9162068721',
+      ]);
+
+      const isAuthorizedCopilot = authorizedCopilotPhones.has(senderLast10);
+
+      const connectedLast10 = String(this.connectedPhone || '').replace(/\D/g, '').slice(-10);
+      const isSelfChat = Boolean(msg?.key?.fromMe && connectedLast10 && senderLast10 === connectedLast10);
+
+      // Ignore regular outbound messages; allow fromMe only if self-chat on authorized number
+      if (msg?.key?.fromMe && !(isAuthorizedCopilot && isSelfChat)) return;
+
+      if (isAuthorizedCopilot) {
+        console.log(`[Evolution Copilot] Query from ${senderLast10}: "${text.slice(0, 60)}"`);
+        await this.processSuperAdminCopilot(replyNumber, senderLast10, text);
+        return;
+      }
+
+      if (msg?.key?.fromMe) return;
 
       await query(
         `INSERT INTO public.wa_messages (direction, phone, body, priority, status, metadata, created_at)
          VALUES ('inbound', $1, $2, 2, 'received', $3::jsonb, NOW())`,
         [
-          phone,
-          text.trim(),
+          replyNumber,
+          text,
           JSON.stringify({
             provider: 'evolution',
             provider_message_id: msg?.key?.id || null,
@@ -470,6 +550,67 @@ export class EvolutionApiProvider implements WhatsAppProvider {
           }),
         ]
       ).catch((err) => console.error('[Evolution Webhook] Failed to log inbound message:', err));
+    }
+  }
+
+  private async processSuperAdminCopilot(
+    replyPhone: string,
+    senderLast10: string,
+    text: string
+  ): Promise<void> {
+    try {
+      await this.sendPresence(replyPhone, 'composing');
+      const apiUrl = `${config.WEB_APP_URL.replace(/\/$/, '')}/api/admin/whatsapp/super-admin-copilot`;
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-bridge-secret': config.WHATSAPP_BRIDGE_SECRET,
+        },
+        body: JSON.stringify({
+          sender_phone: senderLast10,
+          message: text,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as any;
+      console.log(
+        `[Evolution Copilot] status=${res.status} engine=${data?.engine || 'unknown'} model=${data?.gemini_model || 'none'}`
+      );
+      const replyBody =
+        res.ok && data?.reply
+          ? String(data.reply)
+          : `🤖 *TOLAND Admin Copilot*\n\nLive data fetch error: ${data?.error || `HTTP ${res.status}`}`;
+
+      await this.sendMessage(replyPhone, replyBody);
+
+      if (res.ok && Array.isArray(data?.media_images)) {
+        for (const img of data.media_images.slice(0, 3)) {
+          if (img?.url) {
+            await this.sendImage(replyPhone, String(img.url), img.caption ? String(img.caption) : undefined);
+          }
+        }
+      }
+
+      if (res.ok && Array.isArray(data?.media_documents)) {
+        for (const doc of data.media_documents.slice(0, 3)) {
+          if (!doc?.base64 || !doc?.fileName) continue;
+          const mime = String(doc.mimetype || 'application/octet-stream');
+          const caption = doc.caption ? String(doc.caption) : undefined;
+          if (mime.startsWith('image/')) {
+            await this.sendImage(replyPhone, String(doc.base64), caption);
+          } else {
+            const buf = Buffer.from(String(doc.base64), 'base64');
+            await this.sendDocument(replyPhone, buf, String(doc.fileName), mime, caption);
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error('[Evolution Copilot] Error:', err);
+      await this.sendMessage(
+        replyPhone,
+        `🤖 *TOLAND Admin Copilot*\n\nError processing query: ${err?.message || 'Unknown error'}`
+      );
     }
   }
 }

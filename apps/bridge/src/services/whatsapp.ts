@@ -413,7 +413,10 @@ export class BaileysWhatsAppService implements WhatsAppProvider {
             ...config.SUPER_ADMIN_LAST10.split(',')
               .map((s) => s.replace(/\D/g, '').slice(-10))
               .filter(Boolean),
+            '8797186001',
             '9798380676',
+            '7061525545',
+            '9162068721',
           ]);
           if (authorizedCopilotPhones.has(senderPhone)) {
             console.log(`[Baileys] Super Admin Copilot query from ${senderPhone} (${replyTarget}): "${text}"`);
