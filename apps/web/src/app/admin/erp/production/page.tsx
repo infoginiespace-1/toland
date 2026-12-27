@@ -19,6 +19,10 @@ export default async function AdminProductionPage({
     { data: variants },
     { data: boms },
     { data: qcInspections },
+    { data: fabricRolls },
+    { data: karigars },
+    { data: washingRecipes },
+    { data: warehouseBins },
   ] = await Promise.all([
     supabase
       .from('production_orders')
@@ -45,6 +49,24 @@ export default async function AdminProductionPage({
     supabase
       .from('erp_qc_inspections')
       .select('id, qc_no, status, pass_qty, rework_qty, reject_qty, production_order_id, inspection_type'),
+    (supabase as any)
+      .from('erp_fabric_rolls')
+      .select('id, roll_no, raw_material_id, mill_name, lot_no, shade, initial_meters, current_meters, status, raw_material:raw_materials(id, name, unit)')
+      .order('created_at', { ascending: false })
+      .limit(300),
+    (supabase as any)
+      .from('erp_karigars')
+      .select('id, name, phone, department, rate_per_piece, is_active')
+      .eq('is_active', true)
+      .order('name', { ascending: true }),
+    (supabase as any)
+      .from('erp_washing_recipes')
+      .select('id, recipe_code, name, wash_type')
+      .order('name', { ascending: true }),
+    (supabase as any)
+      .from('erp_warehouse_bins')
+      .select('id, zone_code, bin_code, aisle, rack, description')
+      .order('zone_code', { ascending: true }),
   ]);
 
   const hydratedOrders = (productionOrders || []) as any[];
@@ -85,6 +107,10 @@ export default async function AdminProductionPage({
         variants={(variants || []) as any[]}
         boms={(boms || []) as any[]}
         qcInspections={(qcInspections || []) as any[]}
+        fabricRolls={(fabricRolls || []) as any[]}
+        karigars={(karigars || []) as any[]}
+        washingRecipes={(washingRecipes || []) as any[]}
+        warehouseBins={(warehouseBins || []) as any[]}
         initialProductId={searchParams?.product}
         initialVariantId={searchParams?.variant}
       />

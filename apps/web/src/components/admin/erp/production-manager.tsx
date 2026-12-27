@@ -29,6 +29,11 @@ import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, PRODUCTION_STATUS_PRIORITY } from '@/lib/admin-sort';
+import {
+  computeCuttingFabricMetrics,
+  decodeStageMeta,
+  StageMetadata,
+} from '@/lib/production-stages-helper';
 
 interface Product {
   id: string;
@@ -83,8 +88,46 @@ interface ProductionStage {
   qty_out: number;
   wastage: number;
   assigned_to: string | null;
+  stage_metadata?: StageMetadata | null;
   started_at: string | null;
   ended_at: string | null;
+}
+
+interface FabricRollOption {
+  id: string;
+  roll_no: string;
+  raw_material_id?: string;
+  mill_name?: string;
+  lot_no?: string;
+  shade?: string;
+  initial_meters?: number;
+  current_meters: number;
+  status?: string;
+  raw_material?: { id: string; name: string; unit?: string } | null;
+}
+
+interface KarigarOption {
+  id: string;
+  name: string;
+  phone?: string | null;
+  department: string;
+  rate_per_piece?: number;
+}
+
+interface WashingRecipeOption {
+  id: string;
+  recipe_code?: string;
+  name: string;
+  wash_type?: string;
+}
+
+interface WarehouseBinOption {
+  id: string;
+  zone_code?: string;
+  bin_code?: string;
+  aisle?: string;
+  rack?: string;
+  description?: string;
 }
 
 interface SizeAllocation {
@@ -131,6 +174,10 @@ export function ProductionManager({
   variants,
   boms = [],
   qcInspections = [],
+  fabricRolls = [],
+  karigars = [],
+  washingRecipes = [],
+  warehouseBins = [],
   initialProductId,
   initialVariantId,
 }: {
@@ -139,6 +186,10 @@ export function ProductionManager({
   variants: Variant[];
   boms?: BomRequirement[];
   qcInspections?: QcInspectionRecord[];
+  fabricRolls?: FabricRollOption[];
+  karigars?: KarigarOption[];
+  washingRecipes?: WashingRecipeOption[];
+  warehouseBins?: WarehouseBinOption[];
   initialProductId?: string;
   initialVariantId?: string;
 }) {
@@ -168,6 +219,18 @@ export function ProductionManager({
   const [qtyOut, setQtyOut] = useState('');
   const [wastage, setWastage] = useState('0');
   const [assignedTo, setAssignedTo] = useState('');
+  const [selectedMasterId, setSelectedMasterId] = useState('');
+  const [selectedRollId, setSelectedRollId] = useState('');
+  const [issuedMeters, setIssuedMeters] = useState('');
+  const [unusedMeters, setUnusedMeters] = useState('0');
+  const [wastageMeters, setWastageMeters] = useState('0');
+  const [alterQty, setAlterQty] = useState('0');
+  const [rejectQty, setRejectQty] = useState('0');
+  const [selectedRecipeId, setSelectedRecipeId] = useState('');
+  const [chemicalNotes, setChemicalNotes] = useState('');
+  const [finishingChecklist, setFinishingChecklist] = useState('');
+  const [selectedBinId, setSelectedBinId] = useState('');
+  const [cartonsCount, setCartonsCount] = useState('');
   const [markComplete, setMarkComplete] = useState(true);
   const [completedSizeMap, setCompletedSizeMap] = useState<Record<string, string>>({});
   const [stageLoading, setStageLoading] = useState(false);
@@ -400,9 +463,30 @@ export function ProductionManager({
     setOverrideQcGate(false);
     setActiveOrder(order);
     setActiveStage(stage);
+    const { masterName, meta } = decodeStageMeta(stage);
     setQtyOut(String(stage.qty_out > 0 ? stage.qty_out : stage.qty_in || 0));
     setWastage(String(stage.wastage || 0));
-    setAssignedTo(stage.assigned_to || '');
+    setAssignedTo(masterName || '');
+    setSelectedMasterId(meta.master_id || '');
+    setSelectedRollId(meta.roll_id || '');
+    setIssuedMeters(
+      meta.issued_meters !== undefined ? String(meta.issued_meters) : ''
+    );
+    setUnusedMeters(
+      meta.unused_meters !== undefined ? String(meta.unused_meters) : '0'
+    );
+    setWastageMeters(
+      meta.wastage_meters !== undefined ? String(meta.wastage_meters) : '0'
+    );
+    setAlterQty(meta.alter_qty !== undefined ? String(meta.alter_qty) : '0');
+    setRejectQty(meta.reject_qty !== undefined ? String(meta.reject_qty) : '0');
+    setSelectedRecipeId(meta.recipe_id || '');
+    setChemicalNotes(meta.chemical_notes || '');
+    setFinishingChecklist(meta.finishing_checklist || '');
+    setSelectedBinId(meta.bin_id || '');
+    setCartonsCount(
+      meta.cartons_count !== undefined ? String(meta.cartons_count) : ''
+    );
     setMarkComplete(true);
 
     if (stage.stage === 'packing' && order.size_allocations && order.size_allocations.length > 0) {
@@ -444,6 +528,59 @@ export function ProductionManager({
         ? completedSizeAllocs.reduce((s, a) => s + a.completed_qty, 0)
         : Number(qtyOut || 0);
 
+      const stageMetadata: StageMetadata = {
+        ...(selectedMasterId ? { master_id: selectedMasterId } : {}),
+        ...(assignedTo.trim() ? { master_name: assignedTo.trim() } : {}),
+      };
+
+      if (activeStage.stage === 'cutting') {
+        const chosenRoll = fabricRolls.find((r) => r.id === selectedRollId);
+        const metrics = computeCuttingFabricMetrics({
+          issuedMeters: Number(issuedMeters || 0),
+          unusedMeters: Number(unusedMeters || 0),
+          wastageMeters: Number(wastageMeters || 0),
+          cutPcs: finalOut,
+        });
+        if (chosenRoll) {
+          stageMetadata.roll_id = chosenRoll.id;
+          stageMetadata.roll_no = chosenRoll.roll_no;
+          stageMetadata.fabric_id = chosenRoll.raw_material_id || undefined;
+          stageMetadata.fabric_name = chosenRoll.raw_material?.name || undefined;
+          stageMetadata.shade = chosenRoll.shade || undefined;
+        }
+        if (issuedMeters !== '' || Number(unusedMeters || 0) > 0 || Number(wastageMeters || 0) > 0) {
+          stageMetadata.issued_meters = metrics.issuedMeters;
+          stageMetadata.unused_meters = metrics.unusedMeters;
+          stageMetadata.wastage_meters = metrics.wastageMeters;
+          stageMetadata.net_used_meters = metrics.netUsedMeters;
+          stageMetadata.meters_per_piece = metrics.metersPerPiece;
+        }
+      } else if (activeStage.stage === 'stitching') {
+        stageMetadata.alter_qty = Number(alterQty || 0);
+        stageMetadata.reject_qty = Number(rejectQty || 0);
+      } else if (activeStage.stage === 'washing') {
+        const chosenRecipe = washingRecipes.find((r) => r.id === selectedRecipeId);
+        if (chosenRecipe) {
+          stageMetadata.recipe_id = chosenRecipe.id;
+          stageMetadata.recipe_name = chosenRecipe.name;
+          stageMetadata.wash_type = chosenRecipe.wash_type;
+        }
+        if (chemicalNotes.trim()) stageMetadata.chemical_notes = chemicalNotes.trim();
+      } else if (activeStage.stage === 'finishing') {
+        if (finishingChecklist.trim()) {
+          stageMetadata.finishing_checklist = finishingChecklist.trim();
+        }
+      } else if (activeStage.stage === 'packing') {
+        const chosenBin = warehouseBins.find((b) => b.id === selectedBinId);
+        if (chosenBin) {
+          stageMetadata.bin_id = chosenBin.id;
+          stageMetadata.bin_label = chosenBin.zone_code || chosenBin.bin_code || 'Bin';
+        }
+        if (cartonsCount) {
+          stageMetadata.cartons_count = Math.max(0, Math.round(Number(cartonsCount)));
+        }
+      }
+
       const res = await fetch('/api/admin/erp/production', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -453,6 +590,7 @@ export function ProductionManager({
           qty_out: finalOut,
           wastage: Number(wastage || 0),
           assigned_to: assignedTo,
+          stage_metadata: stageMetadata,
           mark_stage_complete: markComplete,
           completed_size_allocations: completedSizeAllocs,
           override_qc_gate: overrideQcGate,
@@ -905,11 +1043,36 @@ export function ProductionManager({
                                 <span>Scrap / Waste:</span>
                                 <span>{stageRecord?.wastage || 0}</span>
                               </div>
-                              {stageRecord?.assigned_to && (
-                                <p className="text-[11px] text-gray-500 pt-1 truncate">
-                                  Op: {stageRecord.assigned_to}
-                                </p>
-                              )}
+                              {(() => {
+                                if (!stageRecord) return null;
+                                const { masterName, meta } = decodeStageMeta(stageRecord);
+                                return (
+                                  <div className="pt-1 space-y-0.5 text-[10px] text-gray-600">
+                                    {masterName && (
+                                      <p className="truncate font-semibold text-gray-700">
+                                        Master: {masterName}
+                                      </p>
+                                    )}
+                                    {conf.key === 'cutting' && (meta.roll_no || meta.net_used_meters !== undefined) && (
+                                      <p className="truncate text-[#14532D] font-mono">
+                                        {meta.roll_no ? `${meta.roll_no} · ` : ''}
+                                        {meta.net_used_meters ?? 0}m ({meta.meters_per_piece ?? 0}m/pc)
+                                      </p>
+                                    )}
+                                    {conf.key === 'cutting' && (Number(meta.wastage_meters || 0) > 0 || Number(meta.unused_meters || 0) > 0) && (
+                                      <p className="truncate text-amber-700 font-mono">
+                                        Waste: {meta.wastage_meters || 0}m · Unused: {meta.unused_meters || 0}m
+                                      </p>
+                                    )}
+                                    {conf.key === 'washing' && meta.recipe_name && (
+                                      <p className="truncate text-blue-700">Wash: {meta.recipe_name}</p>
+                                    )}
+                                    {conf.key === 'packing' && meta.bin_label && (
+                                      <p className="truncate text-emerald-700">Bin: {meta.bin_label}</p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -1363,16 +1526,290 @@ export function ProductionManager({
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Assigned Line / Operator / Department
+                  {activeStage.stage === 'cutting'
+                    ? 'Cutting Master / Incharge'
+                    : activeStage.stage === 'stitching'
+                    ? 'Stitching Master / Karigar'
+                    : activeStage.stage === 'washing'
+                    ? 'Washing Master / Vendor'
+                    : activeStage.stage === 'finishing'
+                    ? 'Finishing Master / Checker'
+                    : 'Packing Supervisor'}
                 </label>
+                {karigars.length > 0 && (
+                  <select
+                    value={selectedMasterId}
+                    onChange={(e) => {
+                      const kId = e.target.value;
+                      setSelectedMasterId(kId);
+                      const k = karigars.find((x) => x.id === kId);
+                      if (k) setAssignedTo(k.name);
+                    }}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-[#F7FAF8] mb-2"
+                  >
+                    <option value="">-- Select Master / Karigar (or type below) --</option>
+                    {karigars.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.department})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="text"
                   value={assignedTo}
-                  onChange={(e) => setAssignedTo(e.target.value)}
-                  placeholder="e.g. Masterji Cutting Dept, Stitching Line B"
+                  onChange={(e) => {
+                    setAssignedTo(e.target.value);
+                    setSelectedMasterId('');
+                  }}
+                  placeholder="e.g. Masterji Cutting Dept, Akram, Stitching Line B"
                   className="w-full px-3 py-2 text-sm rounded-lg border border-[#CFE0D5]"
                 />
               </div>
+
+              {activeStage.stage === 'cutting' && (() => {
+                const chosenRoll = fabricRolls.find((r) => r.id === selectedRollId);
+                const previewMetrics = computeCuttingFabricMetrics({
+                  issuedMeters: Number(issuedMeters || 0),
+                  unusedMeters: Number(unusedMeters || 0),
+                  wastageMeters: Number(wastageMeters || 0),
+                  cutPcs: Number(qtyOut || 0),
+                });
+                const fabricBom = boms.find(
+                  (b) =>
+                    b.product_id === activeOrder.product_id &&
+                    String(b.raw_material?.unit || '').toLowerCase().includes('m')
+                );
+                const rollRemainingAfter = chosenRoll
+                  ? Math.max(
+                      0,
+                      Math.round(
+                        (Number(chosenRoll.current_meters || 0) - previewMetrics.netUsedMeters) * 100
+                      ) / 100
+                    )
+                  : null;
+
+                return (
+                  <div className="p-3.5 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] space-y-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#14532D] uppercase tracking-wider text-[11px]">
+                        Fabric Roll &amp; Meter Accounting
+                      </span>
+                      <span className="font-mono text-[11px] text-gray-600">
+                        Lot: {activeOrder.order_no}
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                        Select Fabric Roll (from Roll Inventory)
+                      </label>
+                      <select
+                        value={selectedRollId}
+                        onChange={(e) => {
+                          const rId = e.target.value;
+                          setSelectedRollId(rId);
+                          const roll = fabricRolls.find((x) => x.id === rId);
+                          if (roll && !issuedMeters) {
+                            setIssuedMeters(String(roll.current_meters || 0));
+                          }
+                        }}
+                        className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                      >
+                        <option value="">-- Optional: Select Fabric Roll --</option>
+                        {fabricRolls.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.roll_no} • {r.raw_material?.name || 'Fabric'}{' '}
+                            {r.shade ? `(${r.shade})` : ''} — {Number(r.current_meters || 0).toFixed(1)}m left
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-700 mb-1">
+                          Issued (m)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={issuedMeters}
+                          onChange={(e) => setIssuedMeters(e.target.value)}
+                          placeholder="e.g. 125"
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-700 mb-1">
+                          Unused / Left (m)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={unusedMeters}
+                          onChange={(e) => setUnusedMeters(e.target.value)}
+                          placeholder="0"
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-rose-700 mb-1">
+                          Waste / Chindi (m)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={wastageMeters}
+                          onChange={(e) => setWastageMeters(e.target.value)}
+                          placeholder="0"
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#CFE0D5] font-mono text-[11px]">
+                      <div>
+                        <span className="text-gray-500 block text-[10px]">Net Used</span>
+                        <strong className="text-[#14532D]">{previewMetrics.netUsedMeters} m</strong>
+                      </div>
+                      <div>
+                        <span className="text-gray-500 block text-[10px]">Per-Pc Avg</span>
+                        <strong className="text-gray-900">
+                          {previewMetrics.metersPerPiece} m/pc
+                        </strong>
+                        {fabricBom && (
+                          <span className="block text-[9px] text-gray-500">
+                            BOM: {fabricBom.qty_per_piece} m/pc
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-gray-500 block text-[10px]">Roll Balance</span>
+                        <strong className="text-blue-700">
+                          {rollRemainingAfter !== null ? `${rollRemainingAfter} m` : '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {activeStage.stage === 'stitching' && (
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Alter / Rework Pcs
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={alterQty}
+                      onChange={(e) => setAlterQty(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-rose-700 mb-1">
+                      Stitching Reject Pcs
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={rejectQty}
+                      onChange={(e) => setRejectQty(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {activeStage.stage === 'washing' && (
+                <div className="p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Washing Recipe
+                    </label>
+                    <select
+                      value={selectedRecipeId}
+                      onChange={(e) => setSelectedRecipeId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                    >
+                      <option value="">-- Select Washing Recipe (Optional) --</option>
+                      {washingRecipes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} {r.wash_type ? `(${r.wash_type})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Chemical / Wash Notes
+                    </label>
+                    <input
+                      type="text"
+                      value={chemicalNotes}
+                      onChange={(e) => setChemicalNotes(e.target.value)}
+                      placeholder="e.g. Enzyme + Stone wash, PP spray"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {activeStage.stage === 'finishing' && (
+                <div className="p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
+                  <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                    Finishing Operations Done
+                  </label>
+                  <input
+                    type="text"
+                    value={finishingChecklist}
+                    onChange={(e) => setFinishingChecklist(e.target.value)}
+                    placeholder="e.g. Thread cutting, Bartack, Button/Rivet, Steam Press"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                  />
+                </div>
+              )}
+
+              {activeStage.stage === 'packing' && (
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Target Warehouse Bin
+                    </label>
+                    <select
+                      value={selectedBinId}
+                      onChange={(e) => setSelectedBinId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white"
+                    >
+                      <option value="">-- Select Bin --</option>
+                      {warehouseBins.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.zone_code || b.bin_code} {b.description ? `(${b.description})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                      Cartons / Boxes
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={cartonsCount}
+                      onChange={(e) => setCartonsCount(e.target.value)}
+                      placeholder="e.g. 2"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                    />
+                  </div>
+                </div>
+              )}
 
               {activeStage.stage === 'packing' && (() => {
                 const batchQcs = qcInspections.filter(

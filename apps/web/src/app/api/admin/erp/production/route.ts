@@ -5,7 +5,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { logUserActivity } from '@/lib/activity-logger';
-import { buildDefaultStagesPayload } from '@/lib/production-stages-helper';
+import {
+  buildDefaultStagesPayload,
+  computeCuttingFabricMetrics,
+  decodeStageMeta,
+  encodeStageAssignedWithMeta,
+  StageMetadata,
+} from '@/lib/production-stages-helper';
 
 export const dynamic = 'force-dynamic';
 
@@ -520,6 +526,12 @@ export async function PUT(request: NextRequest) {
     const stageIndex = STAGES_SEQUENCE.indexOf(currentStage.stage as any);
     const outQty = Number(qty_out || 0);
     const scrapQty = Number(wastage || 0);
+    const incomingMeta: StageMetadata =
+      body.stage_metadata && typeof body.stage_metadata === 'object' ? body.stage_metadata : {};
+    const { masterName: prevMaster, meta: prevMeta } = decodeStageMeta(currentStage);
+    const resolvedMaster = String(
+      incomingMeta.master_name || assigned_to || prevMaster || ''
+    ).trim();
 
     if (mark_stage_complete && Number(currentStage.qty_in || 0) > 0 && outQty <= 0 && scrapQty <= 0) {
       return NextResponse.json(
@@ -531,15 +543,107 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    await (supabase.from('production_stages') as any)
-      .update({
-        qty_out: outQty,
-        wastage: scrapQty,
-        assigned_to: assigned_to || currentStage.assigned_to,
-        ended_at: mark_stage_complete ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString(),
-      })
+    const nextMeta: StageMetadata = {
+      ...prevMeta,
+      ...incomingMeta,
+      ...(resolvedMaster ? { master_name: resolvedMaster } : {}),
+    };
+
+    // Cutting Stage: compute fabric meter metrics & sync roll balance by delta (avoiding double deduction)
+    if (currentStage.stage === 'cutting') {
+      const hasMeterInput =
+        incomingMeta.issued_meters !== undefined ||
+        incomingMeta.unused_meters !== undefined ||
+        incomingMeta.wastage_meters !== undefined;
+
+      if (hasMeterInput) {
+        const metrics = computeCuttingFabricMetrics({
+          issuedMeters: Number(incomingMeta.issued_meters ?? prevMeta.issued_meters ?? 0),
+          unusedMeters: Number(incomingMeta.unused_meters ?? prevMeta.unused_meters ?? 0),
+          wastageMeters: Number(incomingMeta.wastage_meters ?? prevMeta.wastage_meters ?? 0),
+          cutPcs: outQty,
+        });
+        nextMeta.issued_meters = metrics.issuedMeters;
+        nextMeta.unused_meters = metrics.unusedMeters;
+        nextMeta.wastage_meters = metrics.wastageMeters;
+        nextMeta.net_used_meters = metrics.netUsedMeters;
+        nextMeta.meters_per_piece = metrics.metersPerPiece;
+
+        if (nextMeta.roll_id) {
+          const prevDeducted =
+            prevMeta.roll_id === nextMeta.roll_id
+              ? Number(prevMeta.roll_deducted_meters || 0)
+              : 0;
+          const deltaMeters = Math.round((metrics.netUsedMeters - prevDeducted) * 1000) / 1000;
+          if (Math.abs(deltaMeters) >= 0.001) {
+            const { data: rollRow } = (await (supabase.from('erp_fabric_rolls') as any)
+              .select('id, current_meters, raw_material_id, status')
+              .eq('id', nextMeta.roll_id)
+              .single()) as any;
+            if (rollRow) {
+              const nextRollMeters = Math.max(
+                0,
+                Math.round((Number(rollRow.current_meters || 0) - deltaMeters) * 1000) / 1000
+              );
+              const nextRollStatus =
+                nextRollMeters <= 0.05
+                  ? 'consumed'
+                  : mark_stage_complete
+                  ? 'in_stock'
+                  : 'on_cutting_table';
+              await (supabase.from('erp_fabric_rolls') as any)
+                .update({
+                  current_meters: nextRollMeters,
+                  status: nextRollStatus,
+                  allocated_cutting_order_id: production_order_id,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', nextMeta.roll_id);
+
+              if (rollRow.raw_material_id) {
+                await (supabase.from('stock_ledger') as any).insert({
+                  item_type: 'raw_material',
+                  item_id: rollRow.raw_material_id,
+                  change: -deltaMeters,
+                  reason: 'cutting_roll_consumption',
+                  ref_id: production_order_id,
+                });
+              }
+            }
+          }
+          nextMeta.roll_deducted_meters = metrics.netUsedMeters;
+        }
+      }
+    }
+
+    const baseStageUpdate: Record<string, any> = {
+      qty_out: outQty,
+      wastage: scrapQty,
+      assigned_to: resolvedMaster || currentStage.assigned_to,
+      ended_at: mark_stage_complete ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const hasMetaKeys = Object.keys(nextMeta).length > 0;
+    const { error: stageUpdErr } = await (supabase.from('production_stages') as any)
+      .update(hasMetaKeys ? { ...baseStageUpdate, stage_metadata: nextMeta } : baseStageUpdate)
       .eq('id', stage_id);
+
+    if (stageUpdErr) {
+      // Fallback when stage_metadata column is not yet present on remote DB
+      const errMsg = String(stageUpdErr.message || '').toLowerCase();
+      if (errMsg.includes('stage_metadata')) {
+        const { error: fallbackErr } = await (supabase.from('production_stages') as any)
+          .update({
+            ...baseStageUpdate,
+            assigned_to: encodeStageAssignedWithMeta(resolvedMaster, nextMeta),
+          })
+          .eq('id', stage_id);
+        if (fallbackErr) throw fallbackErr;
+      } else {
+        throw stageUpdErr;
+      }
+    }
 
     if (mark_stage_complete && stageIndex < STAGES_SEQUENCE.length - 1) {
       const nextStageName = STAGES_SEQUENCE[stageIndex + 1];
