@@ -333,22 +333,22 @@ export function TechPacksManager({
       )}
 
       {/* Top Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
+      <div className="flex flex-col gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center shrink-0">
             <Ruler className="w-5 h-5" />
           </span>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
               Tech Pack &amp; Garment Spec Measurement Sheet
             </h1>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-gray-500 mt-0.5">
               Graded points of measure (POM), shrinkage calculations, pattern balance &amp; sampling gold seal approvals
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#CFE0D5]/60">
           <ModuleExportBar
             moduleTitle="Tech Packs & Garment Specs"
             filePrefix="TOLAND-Tech-Packs"

@@ -302,14 +302,14 @@ export function MasterDataStudio() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-[#CFE0D5] p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+      <div className="bg-white rounded-2xl border border-[#CFE0D5] p-4 sm:p-6 shadow-sm flex flex-col gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-black text-[#14532D] uppercase tracking-wider">
-            <ShieldAlert className="w-4 h-4" />
+            <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>Sole Super Admin · Master Data Control</span>
           </div>
-          <h1 className="text-2xl font-black text-gray-900 mt-1 flex items-center gap-2">
-            <Database className="w-6 h-6 text-[#14532D]" />
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 mt-1 flex items-center gap-2">
+            <Database className="w-6 h-6 text-[#14532D] shrink-0" />
             Master Data Studio
           </h1>
           <p className="text-xs text-gray-600 mt-1">
@@ -317,7 +317,7 @@ export function MasterDataStudio() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#CFE0D5]/60">
           <button
             type="button"
             onClick={() => {
