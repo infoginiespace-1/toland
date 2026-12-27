@@ -12,6 +12,7 @@ export default async function AdminErpMarketplacesPage() {
     { data: settlements },
     { data: discrepancies },
     { data: skuMappings },
+    { data: ecOpsRows },
   ] = await Promise.all([
     supabase
       .from('erp_marketplace_orders')
@@ -36,7 +37,20 @@ export default async function AdminErpMarketplacesPage() {
       .order('account_code', { ascending: true })
       .order('platform_sku', { ascending: true })
       .limit(500),
+    supabase
+      .from('activities')
+      .select('metadata')
+      .eq('activity_type', 'ec_tracker_ops')
+      .order('created_at', { ascending: false })
+      .limit(1),
   ]);
+
+  const ecOps = ecOpsRows?.[0]?.metadata || {
+    accounts: [],
+    campaigns: [],
+    offers: [],
+    ads: [],
+  };
 
   let totalGrossSales = 0;
   let totalNetPayout = 0;
@@ -101,6 +115,7 @@ export default async function AdminErpMarketplacesPage() {
         initialSettlements={settlements || []}
         initialDiscrepancies={discrepancies || []}
         initialSkuMappings={skuMappings || []}
+        initialEcOps={ecOps}
         initialStats={{
           totalGrossSales,
           totalNetPayout,

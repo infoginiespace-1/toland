@@ -106,6 +106,12 @@ export interface MarketplacesManagerProps {
   initialSettlements: MarketplaceSettlement[];
   initialDiscrepancies: MarketplaceDiscrepancy[];
   initialSkuMappings?: EcSkuMapping[];
+  initialEcOps?: {
+    accounts?: any[];
+    campaigns?: any[];
+    offers?: any[];
+    ads?: any[];
+  };
   initialStats: any;
 }
 
@@ -114,6 +120,7 @@ export default function MarketplacesManager({
   initialSettlements,
   initialDiscrepancies,
   initialSkuMappings = [],
+  initialEcOps = { accounts: [], campaigns: [], offers: [], ads: [] },
   initialStats,
 }: MarketplacesManagerProps) {
   const router = useRouter();
@@ -143,7 +150,7 @@ export default function MarketplacesManager({
   useEffect(() => {
     setStats(initialStats);
   }, [initialStats]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies' | 'sku_master'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'settlements' | 'discrepancies' | 'sku_master' | 'ec_ops'>('overview');
   const [selectedChannel, setSelectedChannel] = useState<'all' | 'amazon' | 'flipkart'>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -786,6 +793,16 @@ Seller: Toland Denim Unit`;
         >
           EC SKU Master ({skuMappings.length})
         </button>
+        <button
+          onClick={() => setActiveTab('ec_ops')}
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition ${
+            activeTab === 'ec_ops'
+              ? 'border-[#14532D] text-[#14532D]'
+              : 'border-transparent text-gray-500 hover:text-gray-900'
+          }`}
+        >
+          EC Accounts, Ads &amp; Offers ({(initialEcOps?.accounts || []).length})
+        </button>
       </div>
 
       {/* TAB 1: Overview & Channel Radar */}
@@ -1020,6 +1037,99 @@ Seller: Toland Denim Unit`;
         </div>
       )}
 
+      {/* TAB 6: EC Accounts, Campaigns, Offers & Ads */}
+      {activeTab === 'ec_ops' && (
+        <div className="space-y-6">
+          {/* Seller Accounts */}
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+            <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+              Seller Accounts ({(initialEcOps?.accounts || []).length})
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Platform</th>
+                    <th className="px-4 py-2.5">Seller / GST</th>
+                    <th className="px-4 py-2.5">GSTIN</th>
+                    <th className="px-4 py-2.5">Fulfilment</th>
+                    <th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(initialEcOps?.accounts || []).map((a: any) => (
+                    <tr key={a.account_code}>
+                      <td className="px-4 py-2.5 font-mono font-bold text-[#14532D]">{a.account_code}</td>
+                      <td className="px-4 py-2.5">{a.platform}</td>
+                      <td className="px-4 py-2.5 font-semibold">{a.seller_name}</td>
+                      <td className="px-4 py-2.5 font-mono text-gray-500">{a.gstin || '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-600">{a.fulfilment || '—'}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                          {a.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Ads & Campaigns */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                EC Ads Spend &amp; ROAS ({(initialEcOps?.ads || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs">
+                {(initialEcOps?.ads || []).map((ad: any, i: number) => (
+                  <div key={i} className="p-4 space-y-1">
+                    <div className="flex justify-between font-bold">
+                      <span>{ad.account_code} • {ad.campaign_name}</span>
+                      <span className="text-rose-700 font-mono">Spend: ₹{Number(ad.spend || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="text-gray-600 font-mono">
+                      Ad Orders: {ad.ad_orders} • Ad Sales: ₹{Number(ad.ad_sales || 0).toLocaleString('en-IN')}
+                    </div>
+                    {ad.remarks && <p className="text-[11px] text-gray-500">{ad.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                Active Campaigns ({(initialEcOps?.campaigns || []).length}) &amp; Offers ({(initialEcOps?.offers || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs max-h-72 overflow-y-auto">
+                {(initialEcOps?.campaigns || []).map((c: any, i: number) => (
+                  <div key={`c-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{c.account_code}: {c.campaign_name}</span>
+                      <span className="text-[11px] text-gray-500">{c.campaign_type} • {c.targeting}</span>
+                    </div>
+                    <span className="font-mono font-bold text-[#14532D]">₹{c.daily_budget}/day</span>
+                  </div>
+                ))}
+                {(initialEcOps?.offers || []).map((o: any, i: number) => (
+                  <div key={`o-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{o.account_code}: {o.offer_name}</span>
+                      <span className="text-[11px] text-gray-500">{o.offer_type} • {o.discount_pct}% off</span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold h-fit ${o.status === 'Ongoing' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
+                      {o.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 3: Settlements */}
       {activeTab === 'settlements' && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
@@ -1090,6 +1200,99 @@ Seller: Toland Denim Unit`;
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: EC Accounts, Campaigns, Offers & Ads */}
+      {activeTab === 'ec_ops' && (
+        <div className="space-y-6">
+          {/* Seller Accounts */}
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+            <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+              Seller Accounts ({(initialEcOps?.accounts || []).length})
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Platform</th>
+                    <th className="px-4 py-2.5">Seller / GST</th>
+                    <th className="px-4 py-2.5">GSTIN</th>
+                    <th className="px-4 py-2.5">Fulfilment</th>
+                    <th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(initialEcOps?.accounts || []).map((a: any) => (
+                    <tr key={a.account_code}>
+                      <td className="px-4 py-2.5 font-mono font-bold text-[#14532D]">{a.account_code}</td>
+                      <td className="px-4 py-2.5">{a.platform}</td>
+                      <td className="px-4 py-2.5 font-semibold">{a.seller_name}</td>
+                      <td className="px-4 py-2.5 font-mono text-gray-500">{a.gstin || '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-600">{a.fulfilment || '—'}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                          {a.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Ads & Campaigns */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                EC Ads Spend &amp; ROAS ({(initialEcOps?.ads || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs">
+                {(initialEcOps?.ads || []).map((ad: any, i: number) => (
+                  <div key={i} className="p-4 space-y-1">
+                    <div className="flex justify-between font-bold">
+                      <span>{ad.account_code} • {ad.campaign_name}</span>
+                      <span className="text-rose-700 font-mono">Spend: ₹{Number(ad.spend || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="text-gray-600 font-mono">
+                      Ad Orders: {ad.ad_orders} • Ad Sales: ₹{Number(ad.ad_sales || 0).toLocaleString('en-IN')}
+                    </div>
+                    {ad.remarks && <p className="text-[11px] text-gray-500">{ad.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                Active Campaigns ({(initialEcOps?.campaigns || []).length}) &amp; Offers ({(initialEcOps?.offers || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs max-h-72 overflow-y-auto">
+                {(initialEcOps?.campaigns || []).map((c: any, i: number) => (
+                  <div key={`c-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{c.account_code}: {c.campaign_name}</span>
+                      <span className="text-[11px] text-gray-500">{c.campaign_type} • {c.targeting}</span>
+                    </div>
+                    <span className="font-mono font-bold text-[#14532D]">₹{c.daily_budget}/day</span>
+                  </div>
+                ))}
+                {(initialEcOps?.offers || []).map((o: any, i: number) => (
+                  <div key={`o-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{o.account_code}: {o.offer_name}</span>
+                      <span className="text-[11px] text-gray-500">{o.offer_type} • {o.discount_pct}% off</span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold h-fit ${o.status === 'Ongoing' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
+                      {o.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1243,6 +1446,99 @@ Seller: Toland Denim Unit`;
                   ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: EC Accounts, Campaigns, Offers & Ads */}
+      {activeTab === 'ec_ops' && (
+        <div className="space-y-6">
+          {/* Seller Accounts */}
+          <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+            <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+              Seller Accounts ({(initialEcOps?.accounts || []).length})
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Platform</th>
+                    <th className="px-4 py-2.5">Seller / GST</th>
+                    <th className="px-4 py-2.5">GSTIN</th>
+                    <th className="px-4 py-2.5">Fulfilment</th>
+                    <th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(initialEcOps?.accounts || []).map((a: any) => (
+                    <tr key={a.account_code}>
+                      <td className="px-4 py-2.5 font-mono font-bold text-[#14532D]">{a.account_code}</td>
+                      <td className="px-4 py-2.5">{a.platform}</td>
+                      <td className="px-4 py-2.5 font-semibold">{a.seller_name}</td>
+                      <td className="px-4 py-2.5 font-mono text-gray-500">{a.gstin || '—'}</td>
+                      <td className="px-4 py-2.5 text-gray-600">{a.fulfilment || '—'}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                          {a.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Ads & Campaigns */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                EC Ads Spend &amp; ROAS ({(initialEcOps?.ads || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs">
+                {(initialEcOps?.ads || []).map((ad: any, i: number) => (
+                  <div key={i} className="p-4 space-y-1">
+                    <div className="flex justify-between font-bold">
+                      <span>{ad.account_code} • {ad.campaign_name}</span>
+                      <span className="text-rose-700 font-mono">Spend: ₹{Number(ad.spend || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="text-gray-600 font-mono">
+                      Ad Orders: {ad.ad_orders} • Ad Sales: ₹{Number(ad.ad_sales || 0).toLocaleString('en-IN')}
+                    </div>
+                    {ad.remarks && <p className="text-[11px] text-gray-500">{ad.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-[#14532D]">
+                Active Campaigns ({(initialEcOps?.campaigns || []).length}) &amp; Offers ({(initialEcOps?.offers || []).length})
+              </div>
+              <div className="divide-y divide-gray-100 text-xs max-h-72 overflow-y-auto">
+                {(initialEcOps?.campaigns || []).map((c: any, i: number) => (
+                  <div key={`c-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{c.account_code}: {c.campaign_name}</span>
+                      <span className="text-[11px] text-gray-500">{c.campaign_type} • {c.targeting}</span>
+                    </div>
+                    <span className="font-mono font-bold text-[#14532D]">₹{c.daily_budget}/day</span>
+                  </div>
+                ))}
+                {(initialEcOps?.offers || []).map((o: any, i: number) => (
+                  <div key={`o-${i}`} className="p-3 flex justify-between">
+                    <div>
+                      <span className="font-bold block">{o.account_code}: {o.offer_name}</span>
+                      <span className="text-[11px] text-gray-500">{o.offer_type} • {o.discount_pct}% off</span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold h-fit ${o.status === 'Ongoing' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
+                      {o.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
