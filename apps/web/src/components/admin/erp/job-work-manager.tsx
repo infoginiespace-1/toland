@@ -75,7 +75,7 @@ export function JobWorkManager({
   operations?: OperationPreset[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'daily_log' | 'challans' | 'karigars'>('daily_log');
+  const [tab, setTab] = useState<'daily_log' | 'challans' | 'supervisor_report' | 'karigars'>('daily_log');
 
   // Create Challan Modal
   const [challanModal, setChallanModal] = useState(false);
@@ -456,7 +456,102 @@ export function JobWorkManager({
               rows={filteredKarigars}
               summaryPairs={[{ label: 'Karigars', value: filteredKarigars.length }]}
             />
-          ) : (
+          ) : tab === 'supervisor_report' ? (
+        (() => {
+          const STAGE_SUPERVISORS: Array<{ stage: string; supervisor: string; role: string }> = [
+            { stage: 'cutting', supervisor: 'Udit Kumar', role: 'Cutting Master' },
+            { stage: 'stitching', supervisor: 'Satyendra', role: 'Stitching Supervisor' },
+            { stage: 'washing', supervisor: 'Ali Hussain', role: 'Washing Supervisor' },
+            { stage: 'finishing', supervisor: 'Sanjay Prasad', role: 'Press & Pack Supervisor' },
+            { stage: 'packing', supervisor: 'Sanjay Prasad', role: 'Packing Supervisor' },
+          ];
+          const stageMap = new Map<string, { challans: number; issued: number; returned: number; rejected: number; wage: number }>();
+          for (const c of filteredChallans) {
+            const st = String(c.process_stage || 'stitching').toLowerCase();
+            if (!stageMap.has(st)) stageMap.set(st, { challans: 0, issued: 0, returned: 0, rejected: 0, wage: 0 });
+            const row = stageMap.get(st)!;
+            row.challans += 1;
+            row.issued += Number(c.qty_issued || 0);
+            row.returned += Number(c.qty_returned || 0);
+            row.rejected += Number(c.qty_rejected || 0);
+            row.wage += Number(c.total_wage || 0);
+          }
+
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {STAGE_SUPERVISORS.slice(0, 4).map((sup) => {
+                  const st = stageMap.get(sup.stage) || { challans: 0, issued: 0, returned: 0, rejected: 0, wage: 0 };
+                  const handled = st.returned + st.rejected;
+                  const dmgPct = handled > 0 ? ((st.rejected / handled) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={sup.stage} className="bg-white p-4 rounded-2xl border border-[#CFE0D5] space-y-2 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-black text-text">{sup.supervisor}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#F0F7F2] text-primary text-3xs font-bold uppercase">
+                          {sup.stage}
+                        </span>
+                      </div>
+                      <p className="text-3xs text-muted">{sup.role}</p>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#CFE0D5] font-mono text-xs">
+                        <div>
+                          <span className="text-3xs text-muted block">OK Pcs</span>
+                          <strong className="text-emerald-700">{st.returned}</strong>
+                        </div>
+                        <div>
+                          <span className="text-3xs text-muted block">Damage</span>
+                          <strong className="text-rose-600">{st.rejected} ({dmgPct}%)</strong>
+                        </div>
+                        <div>
+                          <span className="text-3xs text-muted block">Wages</span>
+                          <strong className="text-primary">₹{Math.round(st.wage).toLocaleString('en-IN')}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden">
+                <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-primary">
+                  Stage-Wise &amp; Supervisor Summary ({filteredChallans.length} entries)
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#CFE0D5] bg-gray-50 text-3xs uppercase font-bold text-muted">
+                        <th className="py-2.5 px-4">Stage</th>
+                        <th className="py-2.5 px-3">Supervisor</th>
+                        <th className="py-2.5 px-3 text-right">Challans</th>
+                        <th className="py-2.5 px-3 text-right">Issued Pcs</th>
+                        <th className="py-2.5 px-3 text-right">OK Returned</th>
+                        <th className="py-2.5 px-3 text-right">Damage / Rej</th>
+                        <th className="py-2.5 px-4 text-right">Total Wage (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#CFE0D5]">
+                      {Array.from(stageMap.entries()).map(([stage, st]) => {
+                        const sup = STAGE_SUPERVISORS.find((x) => x.stage === stage);
+                        return (
+                          <tr key={stage} className="hover:bg-[#F0F7F2]/40">
+                            <td className="py-2.5 px-4 font-bold uppercase text-primary">{stage}</td>
+                            <td className="py-2.5 px-3 font-semibold text-text">{sup?.supervisor || 'Floor Supervisor'}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{st.challans}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{st.issued}</td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{st.returned}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-rose-600">{st.rejected}</td>
+                            <td className="py-2.5 px-4 text-right font-mono font-bold">₹{Math.round(st.wage).toLocaleString('en-IN')}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      ) : (
             <ModuleExportBar
               moduleTitle={
                 tab === 'daily_log'
@@ -573,6 +668,15 @@ export function JobWorkManager({
             }`}
           >
             Outwork Challans ({challans.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('supervisor_report')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              tab === 'supervisor_report' ? 'bg-primary text-white shadow-sm' : 'bg-white border border-[#CFE0D5] text-muted'
+            }`}
+          >
+            Supervisor Report
           </button>
           <button
             type="button"
@@ -983,6 +1087,101 @@ export function JobWorkManager({
             </table>
           </div>
         </div>
+      ) : tab === 'supervisor_report' ? (
+        (() => {
+          const STAGE_SUPERVISORS: Array<{ stage: string; supervisor: string; role: string }> = [
+            { stage: 'cutting', supervisor: 'Udit Kumar', role: 'Cutting Master' },
+            { stage: 'stitching', supervisor: 'Satyendra', role: 'Stitching Supervisor' },
+            { stage: 'washing', supervisor: 'Ali Hussain', role: 'Washing Supervisor' },
+            { stage: 'finishing', supervisor: 'Sanjay Prasad', role: 'Press & Pack Supervisor' },
+            { stage: 'packing', supervisor: 'Sanjay Prasad', role: 'Packing Supervisor' },
+          ];
+          const stageMap = new Map<string, { challans: number; issued: number; returned: number; rejected: number; wage: number }>();
+          for (const c of filteredChallans) {
+            const st = String(c.process_stage || 'stitching').toLowerCase();
+            if (!stageMap.has(st)) stageMap.set(st, { challans: 0, issued: 0, returned: 0, rejected: 0, wage: 0 });
+            const row = stageMap.get(st)!;
+            row.challans += 1;
+            row.issued += Number(c.qty_issued || 0);
+            row.returned += Number(c.qty_returned || 0);
+            row.rejected += Number(c.qty_rejected || 0);
+            row.wage += Number(c.total_wage || 0);
+          }
+
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {STAGE_SUPERVISORS.slice(0, 4).map((sup) => {
+                  const st = stageMap.get(sup.stage) || { challans: 0, issued: 0, returned: 0, rejected: 0, wage: 0 };
+                  const handled = st.returned + st.rejected;
+                  const dmgPct = handled > 0 ? ((st.rejected / handled) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={sup.stage} className="bg-white p-4 rounded-2xl border border-[#CFE0D5] space-y-2 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-black text-text">{sup.supervisor}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#F0F7F2] text-primary text-3xs font-bold uppercase">
+                          {sup.stage}
+                        </span>
+                      </div>
+                      <p className="text-3xs text-muted">{sup.role}</p>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#CFE0D5] font-mono text-xs">
+                        <div>
+                          <span className="text-3xs text-muted block">OK Pcs</span>
+                          <strong className="text-emerald-700">{st.returned}</strong>
+                        </div>
+                        <div>
+                          <span className="text-3xs text-muted block">Damage</span>
+                          <strong className="text-rose-600">{st.rejected} ({dmgPct}%)</strong>
+                        </div>
+                        <div>
+                          <span className="text-3xs text-muted block">Wages</span>
+                          <strong className="text-primary">₹{Math.round(st.wage).toLocaleString('en-IN')}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden">
+                <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] font-bold text-xs uppercase text-primary">
+                  Stage-Wise &amp; Supervisor Summary ({filteredChallans.length} entries)
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#CFE0D5] bg-gray-50 text-3xs uppercase font-bold text-muted">
+                        <th className="py-2.5 px-4">Stage</th>
+                        <th className="py-2.5 px-3">Supervisor</th>
+                        <th className="py-2.5 px-3 text-right">Challans</th>
+                        <th className="py-2.5 px-3 text-right">Issued Pcs</th>
+                        <th className="py-2.5 px-3 text-right">OK Returned</th>
+                        <th className="py-2.5 px-3 text-right">Damage / Rej</th>
+                        <th className="py-2.5 px-4 text-right">Total Wage (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#CFE0D5]">
+                      {Array.from(stageMap.entries()).map(([stage, st]) => {
+                        const sup = STAGE_SUPERVISORS.find((x) => x.stage === stage);
+                        return (
+                          <tr key={stage} className="hover:bg-[#F0F7F2]/40">
+                            <td className="py-2.5 px-4 font-bold uppercase text-primary">{stage}</td>
+                            <td className="py-2.5 px-3 font-semibold text-text">{sup?.supervisor || 'Floor Supervisor'}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{st.challans}</td>
+                            <td className="py-2.5 px-3 text-right font-mono">{st.issued}</td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{st.returned}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-rose-600">{st.rejected}</td>
+                            <td className="py-2.5 px-4 text-right font-mono font-bold">₹{Math.round(st.wage).toLocaleString('en-IN')}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()
       ) : (
         <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden">
           <div className="overflow-x-auto">

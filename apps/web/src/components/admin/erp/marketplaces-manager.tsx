@@ -846,6 +846,62 @@ Seller: Toland Denim Unit`;
       {/* TAB 1: Overview & Channel Radar */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
+          {/* Account-Wise EC Dashboard P&L */}
+          {(initialEcOps?.accounts || []).length > 0 && (
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden shadow-sm">
+              <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] flex items-center justify-between">
+                <span className="font-bold text-xs uppercase text-[#14532D]">
+                  EC Dashboard — Account-Wise Sales, Ads &amp; Net P&amp;L
+                </span>
+                <span className="text-[11px] text-gray-500 font-mono">
+                  {(initialEcOps?.accounts || []).length} Seller Accounts
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-gray-500 uppercase text-[11px] font-bold border-b border-gray-100">
+                    <tr>
+                      <th className="px-4 py-2.5">Account</th>
+                      <th className="px-4 py-2.5">Platform</th>
+                      <th className="px-4 py-2.5">Seller</th>
+                      <th className="px-4 py-2.5 text-right">Orders</th>
+                      <th className="px-4 py-2.5 text-right">Active Pcs</th>
+                      <th className="px-4 py-2.5 text-right">Bikri (₹)</th>
+                      <th className="px-4 py-2.5 text-right">Ads Spend (₹)</th>
+                      <th className="px-4 py-2.5 text-right">Net After Ads (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {(initialEcOps?.accounts || []).map((acc: any) => {
+                      const acctOrders = orders.filter((o) => resolveOrderSeller(o).code === acc.account_code);
+                      const activeAcctOrders = acctOrders.filter((o) => o.order_status !== 'cancelled');
+                      const pcs = activeAcctOrders.reduce((s, o) => s + Number(o.qty || 0), 0);
+                      const sales = activeAcctOrders.reduce((s, o) => s + Number(o.total_order_value || 0), 0);
+                      const adsSpend = (initialEcOps?.ads || [])
+                        .filter((ad: any) => ad.account_code === acc.account_code)
+                        .reduce((s: number, ad: any) => s + Number(ad.spend || 0), 0);
+                      const net = Math.round((sales - adsSpend) * 100) / 100;
+                      return (
+                        <tr key={acc.account_code} className="hover:bg-[#F8FBF9]">
+                          <td className="px-4 py-2.5 font-mono font-bold text-[#14532D]">{acc.account_code}</td>
+                          <td className="px-4 py-2.5">{acc.platform}</td>
+                          <td className="px-4 py-2.5 font-semibold">{acc.seller_name}</td>
+                          <td className="px-4 py-2.5 text-right font-mono">{acctOrders.length}</td>
+                          <td className="px-4 py-2.5 text-right font-mono">{pcs}</td>
+                          <td className="px-4 py-2.5 text-right font-mono font-bold">₹{sales.toLocaleString('en-IN')}</td>
+                          <td className="px-4 py-2.5 text-right font-mono text-rose-700">₹{adsSpend.toLocaleString('en-IN')}</td>
+                          <td className={`px-4 py-2.5 text-right font-mono font-black ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            ₹{net.toLocaleString('en-IN')}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Amazon Performance Card */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">

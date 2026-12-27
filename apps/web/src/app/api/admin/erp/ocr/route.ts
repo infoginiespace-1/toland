@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+    const cleanBase64 = String(imageBase64).replace(/^data:[^;]+;base64,/, '');
     const apiKey = process.env.OCR_API_KEY || process.env.GEMINI_API_KEY || DEFAULT_OCR_KEY;
 
     let extractedData: any = null;

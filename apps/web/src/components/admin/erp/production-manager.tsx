@@ -201,6 +201,8 @@ export function ProductionManager({
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [viewMode, setViewMode] = useState<'batches' | 'lot_360'>('batches');
+  const [selectedLotId, setSelectedLotId] = useState<string>(productionOrders[0]?.id || '');
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [productId, setProductId] = useState(initialProductId || products[0]?.id || '');
@@ -778,6 +780,18 @@ export function ProductionManager({
               {tab.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'lot_360' ? 'batches' : 'lot_360')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 border ${
+              viewMode === 'lot_360'
+                ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                : 'bg-emerald-50 text-[#14532D] border-[#CFE0D5] hover:bg-emerald-100'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Lot Khojein (360°)</span>
+          </button>
         </div>
 
         <input
@@ -789,7 +803,170 @@ export function ProductionManager({
         />
       </div>
 
-      {filteredOrders.length === 0 ? (
+      {viewMode === 'lot_360' ? (
+        (() => {
+          const activeLot =
+            ordersState.find((o) => o.id === selectedLotId) ||
+            filteredOrders[0] ||
+            ordersState[0] ||
+            null;
+          const lotStages = activeLot?.stages || [];
+          const cuttingStage = lotStages.find((s) => s.stage === 'cutting');
+          const { masterName: cuttingMasterName, meta: cuttingMeta } = decodeStageMeta(
+            cuttingStage || {}
+          );
+          const stageOrderMap: Record<string, number> = {
+            cutting: 0,
+            stitching: 1,
+            washing: 2,
+            finishing: 3,
+            packing: 4,
+          };
+          const sortedLotStages = [...lotStages].sort(
+            (a, b) => (stageOrderMap[a.stage] ?? 99) - (stageOrderMap[b.stage] ?? 99)
+          );
+          const totalLotWastage = sortedLotStages.reduce((sum, s) => sum + (s.wastage || 0), 0);
+
+          return (
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm p-5 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Lot Khojein (360° Unified Tracker)
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Select any Lot / Batch to inspect Fabric Roll, Cutting Master, 5-Stage Output & Size Breakdown.
+                  </p>
+                </div>
+                <select
+                  value={activeLot?.id || ''}
+                  onChange={(e) => setSelectedLotId(e.target.value)}
+                  className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#CFE0D5] bg-[#F0F7F2]/50 text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#14532D] min-w-[260px]"
+                >
+                  {(filteredOrders.length > 0 ? filteredOrders : ordersState).map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.order_no} — {o.product?.name || 'Product'} ({o.completed_qty || 0}/{o.planned_qty} pcs)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {!activeLot ? (
+                <div className="py-10 text-center text-sm text-gray-500">
+                  No production lots available.
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5]">
+                      <div className="text-[11px] font-semibold text-gray-500 uppercase">Batch / Lot</div>
+                      <div className="text-sm font-bold text-[#14532D] mt-0.5">{activeLot.order_no}</div>
+                      <div className="text-xs text-gray-600 truncate">{activeLot.product?.name || '-'}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200">
+                      <div className="text-[11px] font-semibold text-gray-500 uppercase">Planned / Ready</div>
+                      <div className="text-sm font-bold text-gray-900 mt-0.5">
+                        {activeLot.completed_qty || 0} / {activeLot.planned_qty} pcs
+                      </div>
+                      <div className="text-xs text-gray-600">Wastage: {totalLotWastage} pcs</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                      <div className="text-[11px] font-semibold text-blue-700 uppercase">Fabric & Roll</div>
+                      <div className="text-sm font-bold text-gray-900 mt-0.5">
+                        {cuttingMeta?.roll_no || 'Not tagged'}
+                      </div>
+                      <div className="text-xs text-gray-600">
+                        {cuttingMeta?.fabric_name || '-'}{' '}
+                        {cuttingMeta?.issued_meters ? `(${cuttingMeta.issued_meters}m)` : ''}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                      <div className="text-[11px] font-semibold text-amber-800 uppercase">Cutting Master</div>
+                      <div className="text-sm font-bold text-gray-900 mt-0.5">
+                        {cuttingMasterName || cuttingStage?.assigned_to || 'Unassigned'}
+                      </div>
+                      <div className="text-xs text-gray-600">
+                        Avg: {cuttingMeta?.meters_per_piece ? `${cuttingMeta.meters_per_piece} m/pc` : '-'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto border border-[#CFE0D5] rounded-xl">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#F0F7F2] text-gray-700 uppercase text-[11px]">
+                        <tr>
+                          <th className="px-4 py-2.5">Stage</th>
+                          <th className="px-4 py-2.5">Qty In</th>
+                          <th className="px-4 py-2.5">Qty Out</th>
+                          <th className="px-4 py-2.5">Wastage</th>
+                          <th className="px-4 py-2.5">Assigned / Master</th>
+                          <th className="px-4 py-2.5">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {sortedLotStages.map((st) => {
+                          const { masterName } = decodeStageMeta(st);
+                          return (
+                            <tr key={st.id} className="hover:bg-gray-50">
+                              <td className="px-4 py-2.5 font-semibold capitalize text-gray-900">
+                                {st.stage}
+                              </td>
+                              <td className="px-4 py-2.5 font-mono">{st.qty_in}</td>
+                              <td className="px-4 py-2.5 font-mono font-bold text-[#14532D]">{st.qty_out}</td>
+                              <td className="px-4 py-2.5 font-mono text-rose-700">{st.wastage || 0}</td>
+                              <td className="px-4 py-2.5 text-gray-700">
+                                {masterName || st.assigned_to || '-'}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                    st.ended_at || st.qty_out > 0
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : st.qty_in > 0
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : 'bg-gray-100 text-gray-600'
+                                  }`}
+                                >
+                                  {st.ended_at || st.qty_out > 0
+                                    ? 'Finished'
+                                    : st.qty_in > 0
+                                    ? 'In Progress'
+                                    : 'Pending'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {activeLot.size_allocations && activeLot.size_allocations.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-bold text-gray-700 uppercase mb-2">
+                        Size-Wise Breakdown
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {activeLot.size_allocations.map((sz, i) => (
+                          <div
+                            key={`${sz.variant_id || sz.size}-${i}`}
+                            className="px-3 py-1.5 rounded-lg border border-[#CFE0D5] bg-[#F0F7F2]/60 text-xs"
+                          >
+                            <span className="font-bold text-gray-900">Size {sz.size}:</span>{' '}
+                            <span className="font-mono text-[#14532D] font-semibold">
+                              {sz.completed_qty ?? 0}/{sz.planned_qty} pcs
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })()
+      ) : filteredOrders.length === 0 ? (
         <div className="bg-white p-12 rounded-xl border border-[#CFE0D5] text-center">
           <Layers className="w-12 h-12 text-gray-300 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-gray-800">No production batches found</h3>
