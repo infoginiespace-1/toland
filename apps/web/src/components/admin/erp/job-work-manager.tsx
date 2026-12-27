@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Wrench,
@@ -14,6 +14,7 @@ import {
   Trash2,
   Sparkles,
   Search,
+  Calendar,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
 import { WorkSlipImporterModal } from './work-slip-importer-modal';
@@ -74,7 +75,7 @@ export function JobWorkManager({
   operations?: OperationPreset[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'challans' | 'karigars'>('challans');
+  const [tab, setTab] = useState<'daily_log' | 'challans' | 'karigars'>('daily_log');
 
   // Create Challan Modal
   const [challanModal, setChallanModal] = useState(false);
@@ -106,28 +107,180 @@ export function JobWorkManager({
   const [printChallan, setPrintChallan] = useState<JobWorkChallan | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [stageFilter, setStageFilter] = useState<string>('all');
+  const [karigarFilter, setKarigarFilter] = useState<string>('all');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const getChallanDateKey = (c: JobWorkChallan): string => {
+    const raw = String(c.issued_date || '').trim();
+    return raw ? raw.slice(0, 10) : 'Undated';
+  };
+
+  const formatDateLabel = (dateKey: string): string => {
+    if (!dateKey || dateKey === 'Undated') return 'Date Not Recorded';
+    const d = new Date(`${dateKey}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return dateKey;
+    return d.toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const applyQuickDate = (preset: 'today' | 'yesterday' | 'week' | 'all') => {
+    const now = new Date();
+    const toIso = (dt: Date) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    if (preset === 'all') {
+      setDateFrom('');
+      setDateTo('');
+      return;
+    }
+    if (preset === 'today') {
+      const t = toIso(now);
+      setDateFrom(t);
+      setDateTo(t);
+      return;
+    }
+    if (preset === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      const ys = toIso(y);
+      setDateFrom(ys);
+      setDateTo(ys);
+      return;
+    }
+    const w = new Date(now);
+    w.setDate(w.getDate() - 6);
+    setDateFrom(toIso(w));
+    setDateTo(toIso(now));
+  };
+
   const openChallans = challans.filter(
     (c) => c.status === 'issued' || c.status === 'partial_return'
   );
-  const filteredChallans = sortByPriorityAndLatest(
-    challans.filter((c) => {
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
-      if (stageFilter !== 'all' && c.process_stage !== stageFilter) return false;
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const hay = `${c.challan_no} ${c.karigar?.name || ''} ${c.karigar?.phone || ''} ${c.process_stage} ${c.notes || ''} ${c.production_order?.order_no || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+  const filteredChallans = useMemo(
+    () =>
+      sortByPriorityAndLatest(
+        challans.filter((c) => {
+          if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+          if (stageFilter !== 'all' && c.process_stage !== stageFilter) return false;
+          if (karigarFilter !== 'all' && c.karigar_id !== karigarFilter) return false;
+          const dKey = getChallanDateKey(c);
+          if (dateFrom && (dKey === 'Undated' || dKey < dateFrom)) return false;
+          if (dateTo && (dKey === 'Undated' || dKey > dateTo)) return false;
+          if (searchTerm.trim()) {
+            const q = searchTerm.toLowerCase();
+            const hay = `${c.challan_no} ${c.karigar?.name || ''} ${c.karigar?.phone || ''} ${c.process_stage} ${c.notes || ''} ${c.production_order?.order_no || ''} ${dKey}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }),
+        {
+          getStatus: (c) => c.status,
+          priorityMap: JOBWORK_STATUS_PRIORITY,
+        }
+      ),
+    [challans, statusFilter, stageFilter, karigarFilter, dateFrom, dateTo, searchTerm]
+  );
+
+  const dailyWorkGroups = useMemo(() => {
+    const byDate = new Map<
+      string,
+      {
+        dateKey: string;
+        totalIssued: number;
+        totalReturned: number;
+        totalWage: number;
+        entryCount: number;
+        karigarMap: Map<
+          string,
+          {
+            karigarId: string;
+            karigarName: string;
+            department: string;
+            phone: string | null;
+            totalIssued: number;
+            totalReturned: number;
+            totalRejected: number;
+            totalWage: number;
+            items: JobWorkChallan[];
+          }
+        >;
       }
-      return true;
-    }),
-    {
-      getStatus: (c) => c.status,
-      priorityMap: JOBWORK_STATUS_PRIORITY,
+    >();
+
+    for (const c of filteredChallans) {
+      const dateKey = getChallanDateKey(c);
+      if (!byDate.has(dateKey)) {
+        byDate.set(dateKey, {
+          dateKey,
+          totalIssued: 0,
+          totalReturned: 0,
+          totalWage: 0,
+          entryCount: 0,
+          karigarMap: new Map(),
+        });
+      }
+      const dGroup = byDate.get(dateKey)!;
+      dGroup.totalIssued += Number(c.qty_issued || 0);
+      dGroup.totalReturned += Number(c.qty_returned || 0);
+      dGroup.totalWage += Number(c.total_wage || 0);
+      dGroup.entryCount += 1;
+
+      const kId = c.karigar_id || 'unknown';
+      if (!dGroup.karigarMap.has(kId)) {
+        dGroup.karigarMap.set(kId, {
+          karigarId: kId,
+          karigarName: c.karigar?.name || 'Unknown Karigar',
+          department: c.karigar?.department || c.process_stage || '-',
+          phone: c.karigar?.phone || null,
+          totalIssued: 0,
+          totalReturned: 0,
+          totalRejected: 0,
+          totalWage: 0,
+          items: [],
+        });
+      }
+      const kGroup = dGroup.karigarMap.get(kId)!;
+      kGroup.totalIssued += Number(c.qty_issued || 0);
+      kGroup.totalReturned += Number(c.qty_returned || 0);
+      kGroup.totalRejected += Number(c.qty_rejected || 0);
+      kGroup.totalWage += Number(c.total_wage || 0);
+      kGroup.items.push(c);
     }
+
+    return Array.from(byDate.values())
+      .sort((a, b) => {
+        if (a.dateKey === 'Undated') return 1;
+        if (b.dateKey === 'Undated') return -1;
+        return b.dateKey.localeCompare(a.dateKey);
+      })
+      .map((dg) => ({
+        ...dg,
+        karigars: Array.from(dg.karigarMap.values()).sort((a, b) =>
+          a.karigarName.localeCompare(b.karigarName)
+        ),
+      }));
+  }, [filteredChallans]);
+
+  const filteredSummary = useMemo(
+    () =>
+      filteredChallans.reduce(
+        (acc, c) => {
+          acc.issued += Number(c.qty_issued || 0);
+          acc.returned += Number(c.qty_returned || 0);
+          acc.wage += Number(c.total_wage || 0);
+          acc.paid += Number(c.paid_amount || 0);
+          return acc;
+        },
+        { issued: 0, returned: 0, wage: 0, paid: 0 }
+      ),
+    [filteredChallans]
   );
   const filteredKarigars = karigars.filter((k) => {
     if (!searchTerm.trim()) return true;
@@ -305,12 +458,19 @@ export function JobWorkManager({
             />
           ) : (
             <ModuleExportBar
-              moduleTitle="Karigar Job Work Challans"
-              filePrefix="TOLAND-Job-Work"
+              moduleTitle={
+                tab === 'daily_log'
+                  ? 'Karigar Daily Work Log'
+                  : 'Karigar Job Work Challans'
+              }
+              filePrefix={tab === 'daily_log' ? 'TOLAND-Karigar-Daily-Work' : 'TOLAND-Job-Work'}
               columns={[
+                { header: 'Work Date', accessor: (c) => getChallanDateKey(c) },
                 { header: 'Challan #', key: 'challan_no' },
                 { header: 'Karigar', accessor: (c) => c.karigar?.name || '' },
                 { header: 'Stage', key: 'process_stage' },
+                { header: 'Operation / Work', accessor: (c) => c.notes || c.process_stage || '' },
+                { header: 'Lot / Batch', accessor: (c) => c.production_order?.order_no || 'General Job' },
                 { header: 'Issued', key: 'qty_issued' },
                 { header: 'Returned', key: 'qty_returned' },
                 { header: 'Rate (INR)', key: 'rate_per_piece' },
@@ -320,9 +480,9 @@ export function JobWorkManager({
               ]}
               rows={filteredChallans}
               summaryPairs={[
-                { label: 'Challans', value: filteredChallans.length },
-                { label: 'Wage Earned', value: `₹${totalWageEarned.toLocaleString('en-IN')}` },
-                { label: 'Wage Paid', value: `₹${totalWagePaid.toLocaleString('en-IN')}` },
+                { label: 'Entries', value: filteredChallans.length },
+                { label: 'Issued Pcs', value: filteredSummary.issued },
+                { label: 'Wage Earned', value: `₹${filteredSummary.wage.toLocaleString('en-IN')}` },
               ]}
             />
           )}
@@ -394,12 +554,22 @@ export function JobWorkManager({
 
       {/* Tabs & Status Filter */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setTab('daily_log')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              tab === 'daily_log' ? 'bg-primary text-white shadow-sm' : 'bg-white border border-[#CFE0D5] text-muted'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Daily Work Log ({dailyWorkGroups.length} days)</span>
+          </button>
           <button
             type="button"
             onClick={() => setTab('challans')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              tab === 'challans' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
+            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              tab === 'challans' ? 'bg-primary text-white shadow-sm' : 'bg-white border border-[#CFE0D5] text-muted'
             }`}
           >
             Outwork Challans ({challans.length})
@@ -407,15 +577,15 @@ export function JobWorkManager({
           <button
             type="button"
             onClick={() => setTab('karigars')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              tab === 'karigars' ? 'bg-primary text-white' : 'bg-white border border-[#CFE0D5] text-muted'
+            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              tab === 'karigars' ? 'bg-primary text-white shadow-sm' : 'bg-white border border-[#CFE0D5] text-muted'
             }`}
           >
             Karigar Directory ({karigars.length})
           </button>
         </div>
 
-        {tab === 'challans' && (
+        {tab !== 'karigars' && (
           <div className="flex items-center gap-1.5 flex-wrap text-xs">
             {[
               { key: 'all', label: 'All' },
@@ -440,61 +610,285 @@ export function JobWorkManager({
         )}
       </div>
 
-      {/* Search & Stage Filter Bar */}
-      <div className="bg-white p-3.5 rounded-2xl border border-[#CFE0D5] flex flex-wrap items-center justify-between gap-2.5">
-        <div className="relative flex-1 min-w-[220px] max-w-md">
-          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={
-              tab === 'challans'
-                ? 'Search Challan #, Karigar Name, Lot, Notes...'
-                : 'Search Karigar Name, Phone, Dept, Address...'
-            }
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F7FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
-        </div>
-        {tab === 'challans' && (
-          <div className="flex items-center gap-2">
-            <select
-              value={stageFilter}
-              onChange={(e) => setStageFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] font-bold text-primary"
-            >
-              <option value="all">All Stages</option>
-              <option value="cutting">Cutting</option>
-              <option value="stitching">Stitching</option>
-              <option value="washing">Washing</option>
-              <option value="embroidery">Embroidery</option>
-              <option value="finishing">Finishing</option>
-              <option value="packing">Packing</option>
-            </select>
-            {(searchTerm || stageFilter !== 'all' || statusFilter !== 'all') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm('');
-                  setStageFilter('all');
-                  setStatusFilter('all');
-                }}
-                className="px-2.5 py-1.5 text-xs font-bold text-muted hover:text-text"
+      {/* Search, Karigar, Date & Stage Filter Bar */}
+      <div className="bg-white p-3.5 rounded-2xl border border-[#CFE0D5] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={
+                tab === 'karigars'
+                  ? 'Search Karigar Name, Phone, Dept, Address...'
+                  : 'Search Karigar, Operation, Lot #, Challan #...'
+              }
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F7FAF8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+          {tab !== 'karigars' && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={karigarFilter}
+                onChange={(e) => setKarigarFilter(e.target.value)}
+                className="px-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] font-bold text-primary"
               >
-                Clear
-              </button>
-            )}
+                <option value="all">All Karigars</option>
+                {karigars.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name} ({k.department})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={stageFilter}
+                onChange={(e) => setStageFilter(e.target.value)}
+                className="px-3 py-1.5 text-xs rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] font-bold text-primary"
+              >
+                <option value="all">All Stages</option>
+                <option value="cutting">Cutting</option>
+                <option value="stitching">Stitching</option>
+                <option value="washing">Washing</option>
+                <option value="embroidery">Embroidery</option>
+                <option value="finishing">Finishing</option>
+                <option value="packing">Packing</option>
+              </select>
+              {(searchTerm || stageFilter !== 'all' || statusFilter !== 'all' || karigarFilter !== 'all' || dateFrom || dateTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setStageFilter('all');
+                    setStatusFilter('all');
+                    setKarigarFilter('all');
+                    setDateFrom('');
+                    setDateTo('');
+                  }}
+                  className="px-2.5 py-1.5 text-xs font-bold text-danger hover:underline cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {tab !== 'karigars' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#CFE0D5]/60 text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-3xs font-bold uppercase text-muted">Work Date:</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="px-2.5 py-1 text-xs rounded-lg border border-[#CFE0D5] bg-[#F7FAF8]"
+                title="From Date"
+              />
+              <span className="text-muted text-3xs">to</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="px-2.5 py-1 text-xs rounded-lg border border-[#CFE0D5] bg-[#F7FAF8]"
+                title="To Date"
+              />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyQuickDate('today')}
+                  className="px-2 py-1 rounded-lg bg-[#F0F7F2] text-primary font-bold text-3xs hover:bg-primary/10 cursor-pointer"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyQuickDate('yesterday')}
+                  className="px-2 py-1 rounded-lg bg-[#F0F7F2] text-primary font-bold text-3xs hover:bg-primary/10 cursor-pointer"
+                >
+                  Yesterday
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyQuickDate('week')}
+                  className="px-2 py-1 rounded-lg bg-[#F0F7F2] text-primary font-bold text-3xs hover:bg-primary/10 cursor-pointer"
+                >
+                  7 Days
+                </button>
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => applyQuickDate('all')}
+                    className="px-2 py-1 rounded-lg bg-slate-100 text-muted font-bold text-3xs hover:text-text cursor-pointer"
+                  >
+                    All Dates
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-3xs text-muted">
+              <span>Entries: <strong className="text-text">{filteredChallans.length}</strong></span>
+              <span>Issued: <strong className="text-text">{filteredSummary.issued} pcs</strong></span>
+              <span>Returned: <strong className="text-emerald-700">{filteredSummary.returned} pcs</strong></span>
+              <span>Wage: <strong className="text-primary">₹{filteredSummary.wage.toLocaleString('en-IN')}</strong></span>
+            </div>
           </div>
         )}
       </div>
 
-      {tab === 'challans' ? (
+      {tab === 'daily_log' ? (
+        <div className="space-y-4">
+          {dailyWorkGroups.length > 0 ? (
+            dailyWorkGroups.map((dg) => (
+              <div key={dg.dateKey} className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden">
+                <div className="px-4 py-3 bg-[#F0F7F2] border-b border-[#CFE0D5] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-black text-primary">
+                      {formatDateLabel(dg.dateKey)}
+                    </span>
+                    {dg.dateKey !== 'Undated' && (
+                      <span className="text-3xs font-mono text-muted bg-white px-2 py-0.5 rounded-full border border-[#CFE0D5]">
+                        {dg.dateKey}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-xs font-mono">
+                    <span className="text-muted">
+                      Karigars: <strong className="text-text">{dg.karigars.length}</strong>
+                    </span>
+                    <span className="text-muted">
+                      Work Entries: <strong className="text-text">{dg.entryCount}</strong>
+                    </span>
+                    <span className="text-muted">
+                      Pcs: <strong className="text-text">{dg.totalIssued} out</strong> /{' '}
+                      <strong className="text-emerald-700">{dg.totalReturned} in</strong>
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary text-white font-bold">
+                      ₹{dg.totalWage.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[#CFE0D5]">
+                  {dg.karigars.map((kg) => (
+                    <div key={kg.karigarId} className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-text">{kg.karigarName}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#F0F7F2] text-primary text-3xs font-bold uppercase">
+                            {kg.department}
+                          </span>
+                          {kg.phone && (
+                            <span className="text-3xs text-muted font-mono">{kg.phone}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 text-xs font-mono">
+                          <span className="text-muted">
+                            Day Output: <strong className="text-text">{kg.totalIssued} issued</strong> ·{' '}
+                            <strong className="text-emerald-700">{kg.totalReturned} returned</strong>
+                          </span>
+                          <span className="font-black text-primary">
+                            Day Wage: ₹{kg.totalWage.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto rounded-xl border border-[#CFE0D5]/70">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-[#F7FAF8] border-b border-[#CFE0D5]/70 text-3xs uppercase tracking-wider text-muted font-bold">
+                              <th className="py-2 px-3">Operation / Kaam</th>
+                              <th className="py-2 px-3">Lot / Batch</th>
+                              <th className="py-2 px-3">Challan #</th>
+                              <th className="py-2 px-3">Qty (Out / In / Rej)</th>
+                              <th className="py-2 px-3">Rate & Wage</th>
+                              <th className="py-2 px-3">Status</th>
+                              <th className="py-2 px-3 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#CFE0D5]/50">
+                            {kg.items.map((c) => (
+                              <tr key={c.id} className="hover:bg-[#F0F7F2]/30">
+                                <td className="py-2 px-3">
+                                  <span className="font-bold text-text block">
+                                    {c.notes || c.process_stage}
+                                  </span>
+                                  <span className="text-3xs uppercase font-bold text-primary">
+                                    {c.process_stage}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 font-mono text-text">
+                                  {c.production_order?.order_no || 'General Job'}
+                                </td>
+                                <td className="py-2 px-3 font-mono text-muted">{c.challan_no}</td>
+                                <td className="py-2 px-3 font-mono">
+                                  <strong>{c.qty_issued}</strong> /{' '}
+                                  <span className="text-emerald-700 font-bold">{c.qty_returned}</span> /{' '}
+                                  <span className="text-rose-600">{c.qty_rejected}</span>
+                                </td>
+                                <td className="py-2 px-3 font-mono">
+                                  <span className="font-bold text-text">
+                                    ₹{Number(c.total_wage).toLocaleString('en-IN')}
+                                  </span>{' '}
+                                  <span className="text-3xs text-muted">(@₹{c.rate_per_piece})</span>
+                                </td>
+                                <td className="py-2 px-3">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-3xs font-bold uppercase ${
+                                      c.status === 'completed'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : c.status === 'partial_return'
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-blue-100 text-blue-800'
+                                    }`}
+                                  >
+                                    {c.status.replace('_', ' ')}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 text-right">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setPrintChallan(c)}
+                                      className="p-1 rounded-lg border border-[#CFE0D5] hover:border-primary"
+                                      title="Print Job Work Challan"
+                                    >
+                                      <Printer className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openReturnModal(c)}
+                                      className="px-2 py-1 rounded-lg bg-[#14532D] text-white text-3xs font-bold"
+                                    >
+                                      Return & Wage
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] py-12 text-center text-muted text-xs">
+              Is date/karigar filter me koi work entry nahi mili. Filter clear karke dekhein ya naya Job Challan issue karein.
+            </div>
+          )}
+        </div>
+      ) : tab === 'challans' ? (
         <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[#CFE0D5] bg-[#F0F7F2] text-primary font-bold text-3xs uppercase tracking-wider">
-                  <th className="py-3 px-4">Challan # & Stage</th>
+                  <th className="py-3 px-4">Work Date</th>
+                  <th className="py-3 px-3">Challan # & Kaam</th>
                   <th className="py-3 px-3">Karigar / Contractor</th>
                   <th className="py-3 px-3">Batch Ref</th>
                   <th className="py-3 px-3">Issued / Ret / Rej</th>
@@ -507,8 +901,14 @@ export function JobWorkManager({
                 {filteredChallans.length > 0 ? (
                   filteredChallans.map((c) => (
                     <tr key={c.id} className="hover:bg-[#F0F7F2]/40">
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 font-mono text-text whitespace-nowrap">
+                        {getChallanDateKey(c)}
+                      </td>
+                      <td className="py-3 px-3">
                         <span className="font-mono font-black text-primary block">{c.challan_no}</span>
+                        <span className="text-3xs font-bold text-text block">
+                          {c.notes || c.process_stage}
+                        </span>
                         <span className="text-3xs uppercase font-bold text-muted">{c.process_stage}</span>
                       </td>
                       <td className="py-3 px-3">
@@ -574,8 +974,8 @@ export function JobWorkManager({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted text-xs">
-                      No job-work challans issued yet. Add a karigar first, then issue a challan.
+                    <td colSpan={8} className="py-12 text-center text-muted text-xs">
+                      No job-work challans found for the selected filters.
                     </td>
                   </tr>
                 )}
@@ -606,13 +1006,27 @@ export function JobWorkManager({
                       {k.phone || '-'} {k.address ? `• ${k.address}` : ''}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(k.id, 'karigar')}
-                        className="p-1.5 rounded-lg text-danger hover:bg-danger/10"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKarigarFilter(k.id);
+                            setDateFrom('');
+                            setDateTo('');
+                            setTab('daily_log');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#F0F7F2] text-primary font-bold text-3xs hover:bg-primary/10 cursor-pointer"
+                        >
+                          View Work Log →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(k.id, 'karigar')}
+                          className="p-1.5 rounded-lg text-danger hover:bg-danger/10"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
