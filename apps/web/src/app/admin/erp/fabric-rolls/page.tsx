@@ -1,12 +1,12 @@
 import React from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { safeSupabaseQuery } from '@/lib/accounting';
 import { FabricRollsManager } from '@/components/admin/erp/fabric-rolls-manager';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminErpFabricRollsPage() {
-  const supabase = createClient() as any;
+  const supabase = createAdminClient() as any;
 
   const [rollsRes, rawMatRes] = await Promise.all([
     safeSupabaseQuery(

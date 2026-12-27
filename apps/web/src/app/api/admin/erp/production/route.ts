@@ -598,7 +598,9 @@ export async function PUT(request: NextRequest) {
               : 0;
           const deltaMeters = Math.round((metrics.netUsedMeters - prevDeducted) * 1000) / 1000;
           if (Math.abs(deltaMeters) >= 0.001) {
-            const { data: rollRow } = (await (supabase.from('erp_fabric_rolls') as any)
+            const adminDb = createAdminClient() as any;
+            const { data: rollRow } = (await adminDb
+              .from('erp_fabric_rolls')
               .select('id, current_meters, raw_material_id, status')
               .eq('id', nextMeta.roll_id)
               .single()) as any;
@@ -611,9 +613,10 @@ export async function PUT(request: NextRequest) {
                 nextRollMeters <= 0.05
                   ? 'consumed'
                   : mark_stage_complete
-                  ? 'in_stock'
-                  : 'on_cutting_table';
-              await (supabase.from('erp_fabric_rolls') as any)
+                  ? 'available'
+                  : 'in_cutting';
+              await adminDb
+                .from('erp_fabric_rolls')
                 .update({
                   current_meters: nextRollMeters,
                   status: nextRollStatus,
@@ -623,7 +626,7 @@ export async function PUT(request: NextRequest) {
                 .eq('id', nextMeta.roll_id);
 
               if (rollRow.raw_material_id) {
-                await (supabase.from('stock_ledger') as any).insert({
+                await adminDb.from('stock_ledger').insert({
                   item_type: 'raw_material',
                   item_id: rollRow.raw_material_id,
                   change: -deltaMeters,

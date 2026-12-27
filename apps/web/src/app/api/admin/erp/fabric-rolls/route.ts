@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { adjustRawMaterialStock } from '@/lib/stock-helper';
 import { logUserActivity } from '@/lib/activity-logger';
@@ -35,7 +35,7 @@ export async function GET() {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const supabase = createAdminClient() as any;
 
     const [{ data: rolls, error: rErr }, { data: rawMaterials, error: mErr }] = await Promise.all([
       supabase
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const supabase = createAdminClient() as any;
     const body = await request.json();
 
     // 1. Create a single Fabric Roll
@@ -229,7 +229,7 @@ export async function PUT(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const supabase = createAdminClient() as any;
     const body = await request.json();
 
     // 1. Update Roll Status or Meters
@@ -331,7 +331,7 @@ export async function DELETE(request: NextRequest) {
         { status: auth.status }
       );
     }
-    const supabase = createClient() as any;
+    const supabase = createAdminClient() as any;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'Roll ID required' }, { status: 400 });

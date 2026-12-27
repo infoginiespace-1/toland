@@ -13,6 +13,7 @@ export default async function AdminProductionPage({
 }) {
   const supabase = createClient();
 
+  const adminDb = createAdminClient() as any;
   const [
     { data: productionOrders },
     { data: products },
@@ -49,7 +50,7 @@ export default async function AdminProductionPage({
     supabase
       .from('erp_qc_inspections')
       .select('id, qc_no, status, pass_qty, rework_qty, reject_qty, production_order_id, inspection_type'),
-    (supabase as any)
+    adminDb
       .from('erp_fabric_rolls')
       .select('id, roll_no, raw_material_id, mill_name, lot_no, shade, initial_meters, current_meters, status, raw_material:raw_materials(id, name, unit)')
       .order('created_at', { ascending: false })
