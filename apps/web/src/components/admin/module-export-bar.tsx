@@ -283,12 +283,12 @@ export function ModuleExportBar<T = any>({
   };
 
   return (
-    <div className="relative inline-block" ref={dropdownRef}>
+    <div className="relative inline-block shrink-0" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setMenuOpen((o) => !o)}
-        className={`inline-flex items-center gap-1.5 rounded-xl border border-[#CFE0D5] bg-white hover:border-[#14532D] hover:bg-[#F0F7F2] text-slate-800 font-bold transition shadow-subtle cursor-pointer whitespace-nowrap ${
-          compact ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2 text-xs'
+        className={`inline-flex items-center gap-1.5 rounded-xl border border-[#CFE0D5] bg-white hover:border-[#14532D] hover:bg-[#F0F7F2] text-slate-800 font-bold transition shadow-subtle cursor-pointer whitespace-nowrap shrink-0 ${
+          compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3.5 text-xs'
         }`}
       >
         <Share2 className="w-3.5 h-3.5 text-[#14532D]" />

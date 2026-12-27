@@ -160,7 +160,7 @@ export function BannersManager({ banners }: BannersManagerProps) {
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <ImageIcon className="w-5 h-5 text-primary" />
             <h1 className="text-xl font-black text-text">Hero Slider & Banner Studio</h1>

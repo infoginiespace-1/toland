@@ -423,7 +423,7 @@ export function FieldSalesManager({
     <div className="space-y-6 pb-10">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]">
               <MapPin className="w-3.5 h-3.5" />

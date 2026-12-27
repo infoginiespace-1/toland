@@ -442,7 +442,7 @@ export function UsersManager({
     <div className="space-y-6">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <ShieldCheck className="w-6 h-6 text-primary" />
             <span>Users, Roles &amp; Module Permissions</span>
@@ -452,7 +452,7 @@ export function UsersManager({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <ModuleExportBar
             moduleTitle="Users & Staff Directory"
             filePrefix="TOLAND-Users"

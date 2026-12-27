@@ -348,7 +348,7 @@ export function TechPacksManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="Tech Packs & Garment Specs"
             filePrefix="TOLAND-Tech-Packs"
@@ -459,7 +459,7 @@ export function TechPacksManager({
               {/* Style Header Card */}
               <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-black text-sm px-2.5 py-1 rounded-lg bg-[#14532D]/10 text-[#14532D]">
                         {selectedTechPack.style_code}

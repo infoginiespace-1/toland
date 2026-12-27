@@ -233,13 +233,13 @@ export function AutoReplyManager({ rules, templates }: AutoReplyManagerProps) {
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-[#14532D]">WhatsApp Auto-Reply Bot Rules</h1>
           <p className="text-sm text-gray-600 mt-1">
             Instant 24/7 conversational bot responses for catalogs, rate inquiries, swatch samples, and order tracking.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="WhatsApp Auto-Reply Rules"
             filePrefix="TOLAND-WA-Bot-Rules"

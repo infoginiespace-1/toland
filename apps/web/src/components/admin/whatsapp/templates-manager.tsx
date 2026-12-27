@@ -170,13 +170,13 @@ export function TemplatesManager({ templates }: TemplatesManagerProps) {
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-[#14532D]">WhatsApp Message Templates</h1>
           <p className="text-sm text-gray-600 mt-1">
             Pre-approved message layouts with dynamic variable placeholders for OTPs, orders, and campaigns.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="WhatsApp Message Templates"
             filePrefix="TOLAND-WA-Templates"

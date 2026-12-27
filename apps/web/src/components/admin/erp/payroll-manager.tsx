@@ -343,7 +343,7 @@ export function PayrollManager({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
             <Banknote className="w-7 h-7 text-[#14532D]" />
             Karigar Attendance & Piece-Rate Payroll
@@ -352,7 +352,7 @@ export function PayrollManager({
             Track daily workshop attendance, stitch operation piece rates, advance deductions & weekly pay settlements.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="Karigar Piece-Rate Payroll"
             filePrefix="TOLAND-Karigar-Payroll"

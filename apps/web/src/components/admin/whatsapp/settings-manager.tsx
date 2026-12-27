@@ -132,7 +132,7 @@ export function SettingsManager({ settings }: SettingsManagerProps) {
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-[#14532D]">WhatsApp Anti-Ban Engine & Settings</h1>
           <p className="text-sm text-gray-600 mt-1">
             Configure automated rate limits, typing jitter delays, night quiet hours, and phone warmup schedules.

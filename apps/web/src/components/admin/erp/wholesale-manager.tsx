@@ -294,7 +294,7 @@ export function WholesaleManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider">
             <Receipt className="w-4 h-4" />
             <span>Wholesale Distribution, GST Proforma & Credit Khata</span>
@@ -307,7 +307,7 @@ export function WholesaleManager({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="B2B Quotes & Credit Khata"
             filePrefix="TOLAND-Wholesale-Khata"

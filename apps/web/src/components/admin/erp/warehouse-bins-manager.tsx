@@ -270,7 +270,7 @@ export function WarehouseBinsManager({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
             <Grid className="w-7 h-7 text-[#14532D]" />
             Warehouse Bins & Rack Location Mapping
@@ -279,7 +279,7 @@ export function WarehouseBinsManager({
             Visual rack layouts, pick-and-place bin allocations, and warehouse storage capacity tracking.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="Warehouse Bins & Locations"
             filePrefix="TOLAND-Warehouse-Bins"

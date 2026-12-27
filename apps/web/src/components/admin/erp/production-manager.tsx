@@ -657,13 +657,13 @@ export function ProductionManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-[#14532D]">Production Runs & 5-Stage Tracker</h1>
           <p className="text-sm text-gray-600 mt-1">
             Multi-size ratio cutting, BOM pre-flight validation, batch reversal & carton packing slip print.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <ModuleExportBar
             moduleTitle="Production Runs"
             filePrefix="TOLAND-Production-Batches"
@@ -831,7 +831,7 @@ export function ProductionManager({
           return (
             <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm p-5 space-y-5">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="text-base font-bold text-gray-900">
                     Lot Khojein (360° Unified Tracker)
                   </h3>

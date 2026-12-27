@@ -141,7 +141,7 @@ export function ErpOverviewClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold text-[#14532D] uppercase tracking-wider">
             <Factory className="w-4 h-4" />
             <span>TOLAND Desk</span>

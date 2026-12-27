@@ -63,7 +63,7 @@ export function CrmOverviewClient({
     <div className="space-y-6 pb-10">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 mb-1.5">
             <Contact className="w-3.5 h-3.5" />
             <span>CRM &amp; B2B Wholesale Pipeline</span>

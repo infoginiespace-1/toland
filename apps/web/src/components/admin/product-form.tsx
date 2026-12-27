@@ -640,7 +640,7 @@ export function ProductForm({
           {/* 3. Variants Matrix Builder Card */}
           <div className="bg-white rounded-2xl p-6 border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#CFE0D5] pb-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-primary">
                   Inventory & Size Variants ({variants.length})
                 </h2>

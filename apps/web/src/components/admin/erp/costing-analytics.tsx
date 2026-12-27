@@ -271,7 +271,7 @@ export function CostingAnalytics({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
             <Calculator className="w-7 h-7 text-[#14532D]" />
             Landed Cost-Per-Piece & Factory Output Analytics
@@ -280,7 +280,7 @@ export function CostingAnalytics({
             Analyze true unit economics, calculate cutting marker size ratios, and track factory stage throughput.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <ModuleExportBar
             moduleTitle="Landed Costing & Size Marker"
             filePrefix="TOLAND-Costing-Marker"
@@ -297,14 +297,14 @@ export function CostingAnalytics({
               { label: 'Fabric Needed (m)', value: markerBreakdown.fabricWithScrapMeters },
             ]}
           />
-          <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#14532D]">
+          <span className="inline-flex items-center h-9 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#14532D] whitespace-nowrap shrink-0">
             True Landed: ₹{unitEconomics.totalLandedCost} / pc
           </span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200">
+      <div className="flex items-center gap-2 border-b border-gray-200 overflow-x-auto whitespace-nowrap">
         <button
           onClick={() => setActiveTab('net_costing')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px flex items-center gap-2 ${

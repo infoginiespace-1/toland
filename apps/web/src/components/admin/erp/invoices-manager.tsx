@@ -554,7 +554,7 @@ export function InvoicesManager({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
             <FileText className="w-7 h-7 text-[#14532D]" />
             B2B GST Invoicing & Party Running Ledger

@@ -145,7 +145,7 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider">
             <Tag className="w-4 h-4" />
             <span>Discounts & Promotions</span>
@@ -158,7 +158,7 @@ export function CouponsManager({ coupons }: CouponsManagerProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="Coupons & Vouchers"
             filePrefix="TOLAND-Coupons"

@@ -310,7 +310,7 @@ export function LeadsManager({ leads }: LeadsManagerProps) {
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-[#14532D]">B2B Leads Pipeline</h1>
           <p className="text-sm text-gray-600 mt-1">
             Track wholesale denim inquiries: New &rarr; Contacted &rarr; Samples &rarr; Negotiation &rarr; Converted.

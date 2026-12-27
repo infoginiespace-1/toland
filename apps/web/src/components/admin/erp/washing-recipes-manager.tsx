@@ -164,16 +164,16 @@ export function WashingRecipesManager({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
-            <Sparkles className="w-7 h-7 text-[#14532D]" />
-            Denim Washing Recipe & Chemical Formulation Master
+            <Sparkles className="w-7 h-7 text-[#14532D] shrink-0" />
+            <span>Denim Washing Recipe & Chemical Formulation Master</span>
           </h1>
           <p className="text-sm text-gray-500 mt-1">
             Standardize enzyme, stone wash, and tint chemical recipes to maintain batch-to-batch denim shade consistency.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
           <ModuleExportBar
             moduleTitle="Denim Washing Recipes"
             filePrefix="TOLAND-Washing-Recipes"
@@ -194,7 +194,7 @@ export function WashingRecipesManager({
           />
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#14532D] hover:bg-[#0f3e22] text-white text-sm font-medium shadow-sm transition"
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-[#14532D] hover:bg-[#0f3e22] text-white text-xs font-semibold shadow-sm transition whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             New Washing Recipe
@@ -253,7 +253,7 @@ export function WashingRecipesManager({
       {batchDosage && (
         <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-5 rounded-2xl border border-emerald-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="font-bold text-sm text-emerald-950 uppercase tracking-wider flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-emerald-700" />
                 Live Laundry Drum Batch Chemical Calculator

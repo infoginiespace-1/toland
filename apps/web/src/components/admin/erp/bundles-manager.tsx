@@ -381,7 +381,7 @@ export function BundlesManager({
 
       {/* Top Banner & KPI Stat Cards */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
             <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
               <QrCode className="w-5 h-5" />
@@ -614,7 +614,7 @@ export function BundlesManager({
           {/* Sequential Workstation Flow Line */}
           <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-black text-slate-900">Station-by-Station WIP Density &amp; Flow</h3>
                 <p className="text-xs text-gray-500">
                   Track live piece accumulation across sequential denim manufacturing operations

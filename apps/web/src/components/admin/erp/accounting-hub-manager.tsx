@@ -159,7 +159,7 @@ export function AccountingHubManager({ initialData }: AccountingHubProps) {
 
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold text-[#14532D] uppercase tracking-wider">
             <BookOpen className="w-4 h-4" />
             <span>TOLAND Central Finance &amp; Day Book</span>

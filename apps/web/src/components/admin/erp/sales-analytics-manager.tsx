@@ -100,7 +100,7 @@ export default function SalesAnalyticsManager({ initialData }: SalesAnalyticsPro
     <div className="space-y-6">
       {/* Top Banner & Range Switcher */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]">
               <TrendingUp className="w-6 h-6" />
@@ -112,7 +112,7 @@ export default function SalesAnalyticsManager({ initialData }: SalesAnalyticsPro
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <ModuleExportBar
             moduleTitle="Omnichannel Sales Radar"
             filePrefix="TOLAND-Sales-Radar"

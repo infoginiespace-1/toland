@@ -178,7 +178,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
             <h1 className="text-xl font-black text-text">Customer Ratings & Reviews Moderation</h1>
@@ -188,7 +188,7 @@ export function ReviewsManager({ initialReviews }: ReviewsManagerProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <ModuleExportBar
             moduleTitle="Customer Reviews"
             filePrefix="TOLAND-Reviews"
