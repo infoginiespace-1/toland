@@ -14,6 +14,7 @@ import {
   encodeStageAssignedWithMeta,
   StageMetadata,
 } from '@/lib/production-stages-helper';
+import { pushRecordToProductionTrackerSheet } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -867,6 +868,18 @@ export async function PUT(request: NextRequest) {
         console.warn('[Production Completion Revalidation Warning]:', cacheErr);
       }
     }
+
+    void pushRecordToProductionTrackerSheet({
+      entity: 'production',
+      recordId: production_order_id,
+      rowKey: production_order_id,
+      fields: {
+        stage: currentStage.stage,
+        qty_out: qty_out ?? null,
+        wastage: wastage ?? null,
+        assigned_to: assigned_to ?? null,
+      },
+    });
 
     return NextResponse.json({ success: true, message: 'Stage progress updated' });
   } catch (err: any) {

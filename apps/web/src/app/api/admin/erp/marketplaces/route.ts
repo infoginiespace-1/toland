@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { adjustVariantStock, findVariantBySku } from '@/lib/stock-helper';
 import { postAccountingVoucher } from '@/lib/accounting';
+import { pushRecordToProductionTrackerSheet } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -456,6 +457,21 @@ export async function PUT(request: NextRequest) {
         }
       }
     }
+
+    void pushRecordToProductionTrackerSheet({
+      entity: 'marketplace_order',
+      recordId: data.id,
+      rowKey: data.marketplace_order_id || data.id,
+      fields: {
+        channel: data.channel,
+        marketplace_order_id: data.marketplace_order_id,
+        sku: data.sku,
+        qty: data.qty,
+        selling_price: data.selling_price,
+        status: data.status,
+        tracking_no: data.tracking_no,
+      },
+    });
 
     return NextResponse.json({ success: true, record: data });
   } catch (error: any) {

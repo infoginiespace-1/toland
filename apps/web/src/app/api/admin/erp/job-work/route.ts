@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
+import { pushRecordToProductionTrackerSheet } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,6 +130,22 @@ export async function POST(request: NextRequest) {
       entityId: challan.id,
       action: 'challan_issued',
       description: `Issued job-work challan ${challanNo} (${qty_issued} pcs, ${process_stage})`,
+    });
+    void pushRecordToProductionTrackerSheet({
+      entity: 'job_work',
+      recordId: challan.id,
+      rowKey: challan.challan_no,
+      fields: {
+        challan_no: challan.challan_no,
+        process_stage: challan.process_stage,
+        qty_issued: challan.qty_issued,
+        qty_returned: challan.qty_returned,
+        qty_rejected: challan.qty_rejected,
+        rate_per_piece: challan.rate_per_piece,
+        total_wage: challan.total_wage,
+        status: challan.status,
+        notes: challan.notes,
+      },
     });
     return NextResponse.json({ success: true, challan });
   } catch (err: any) {
@@ -295,6 +312,23 @@ export async function PUT(request: NextRequest) {
         notes: `Outwork Challan ${existing.challan_no} payout`,
       });
     }
+
+    void pushRecordToProductionTrackerSheet({
+      entity: 'job_work',
+      recordId: updated.id,
+      rowKey: updated.challan_no,
+      fields: {
+        challan_no: updated.challan_no,
+        process_stage: updated.process_stage,
+        qty_issued: updated.qty_issued,
+        qty_returned: updated.qty_returned,
+        qty_rejected: updated.qty_rejected,
+        rate_per_piece: updated.rate_per_piece,
+        total_wage: updated.total_wage,
+        status: updated.status,
+        notes: updated.notes,
+      },
+    });
 
     return NextResponse.json({ success: true, challan: updated });
   } catch (err: any) {
