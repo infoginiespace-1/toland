@@ -335,22 +335,6 @@ export function ModuleExportBar<T = any>({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              setGsResult(null);
-              setGsModalOpen(true);
-            }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition cursor-pointer"
-          >
-            <Table2 className="w-4 h-4 text-blue-600 shrink-0" />
-            <div className="text-left">
-              <div className="font-bold">Export to Google Sheets</div>
-              <div className="text-[11px] text-slate-400 font-normal">1-click copy/open or webhook</div>
-            </div>
-          </button>
-
           <div className="pt-1 border-t border-slate-100">
             <button
               type="button"

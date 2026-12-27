@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
-import { pushRecordToProductionTrackerSheet } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,22 +94,6 @@ export async function POST(request: NextRequest) {
         reason: 'initial_stock_onboarding',
       });
     }
-
-    void pushRecordToProductionTrackerSheet({
-      entity: 'raw_material',
-      recordId: material.id,
-      rowKey: material.name,
-      fields: {
-        name: material.name,
-        type: material.type,
-        unit: material.unit,
-        stock_qty: material.stock_qty,
-        unit_price: material.unit_price,
-        reorder_level: material.reorder_level,
-        shade: material.shade,
-        batch_lot_no: material.batch_lot_no,
-      },
-    });
 
     return NextResponse.json({ success: true, material });
   } catch (err: any) {
@@ -204,22 +187,6 @@ export async function PUT(request: NextRequest) {
       .single()) as any;
 
     if (updateErr) throw updateErr;
-
-    void pushRecordToProductionTrackerSheet({
-      entity: 'raw_material',
-      recordId: updated.id,
-      rowKey: updated.name,
-      fields: {
-        name: updated.name,
-        type: updated.type,
-        unit: updated.unit,
-        stock_qty: updated.stock_qty,
-        unit_price: updated.unit_price,
-        reorder_level: updated.reorder_level,
-        shade: updated.shade,
-        batch_lot_no: updated.batch_lot_no,
-      },
-    });
 
     return NextResponse.json({ success: true, material: updated });
   } catch (err: any) {

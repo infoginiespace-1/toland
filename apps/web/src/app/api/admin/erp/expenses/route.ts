@@ -5,7 +5,6 @@ import { postAccountingVoucher, round2 } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
 import { getDirectorForUser } from '@/lib/rbac';
 import { maybeTriggerThresholdApproval } from '@/lib/director-approvals';
-import { pushRecordToProductionTrackerSheet } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -289,23 +288,6 @@ export async function POST(request: NextRequest) {
     } catch {
       // Non-blocking approval trigger
     }
-
-    void pushRecordToProductionTrackerSheet({
-      entity: 'expense',
-      recordId: data.id,
-      rowKey: data.voucher_no,
-      fields: {
-        voucher_no: data.voucher_no,
-        title: data.title,
-        amount: data.amount,
-        expense_date: data.expense_date,
-        payment_mode: data.payment_mode,
-        payee_vendor: data.payee_vendor,
-        category_name: data.category_name,
-        invoice_bill_no: data.invoice_bill_no,
-        notes: data.notes,
-      },
-    });
 
     return NextResponse.json({
       success: true,
