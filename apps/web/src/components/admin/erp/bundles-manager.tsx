@@ -655,20 +655,20 @@ export function BundlesManager({
                         : 'border-[#CFE0D5] bg-white hover:border-[#14532D]/40'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-700 truncate" title={op.name}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold text-slate-500 break-all" title={op.name}>
                         {idx + 1}. {op.code}
                       </span>
                       {isHot ? (
-                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-200 text-amber-800">
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-200 text-amber-800 shrink-0">
                           HOT
                         </span>
                       ) : (
-                        <span className="text-[11px] text-gray-400 font-mono">{op.standard_smv}m</span>
+                        <span className="text-[11px] text-gray-400 font-mono shrink-0">{op.standard_smv}m</span>
                       )}
                     </div>
 
-                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1" title={op.name}>
+                    <h4 className="text-xs font-bold text-slate-900 leading-snug" title={op.name}>
                       {op.name}
                     </h4>
 
