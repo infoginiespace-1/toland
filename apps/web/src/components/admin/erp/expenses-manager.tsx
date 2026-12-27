@@ -397,13 +397,13 @@ export default function ExpensesManager({
             <span className="p-2 rounded-xl bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]">
               <Receipt className="w-6 h-6" />
             </span>
-            <h1 className="text-2xl font-bold text-gray-900">Factory Operational Expenses (OpEx)</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Factory Operational Expenses (OpEx)</h1>
           </div>
           <p className="text-sm text-gray-500 mt-1">
             Track factory overheads, heavy power, steam boiler fuel, machinery spares, washing chemicals & petty cash vouchers.
           </p>
         </div>
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <ModuleExportBar
             moduleTitle="Factory Expenses (OpEx)"
             filePrefix="TOLAND-OpEx"
@@ -481,7 +481,7 @@ export default function ExpensesManager({
             </span>
           </div>
           <div className="mt-3">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
               ₹{(stats?.totalSpent || 0).toLocaleString('en-IN')}
             </h2>
             <p className="text-xs text-gray-400 mt-1">Recorded across {stats?.count || 0} vouchers</p>
@@ -496,7 +496,7 @@ export default function ExpensesManager({
             </span>
           </div>
           <div className="mt-3">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
               ₹{(stats?.thisMonthSpent || 0).toLocaleString('en-IN')}
             </h2>
             <p className="text-xs text-gray-400 mt-1">Rent, power, salaries & consumables</p>
@@ -511,7 +511,7 @@ export default function ExpensesManager({
             </span>
           </div>
           <div className="mt-3">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
               ₹{(stats?.cashSpent || 0).toLocaleString('en-IN')}
             </h2>
             <p className="text-xs text-gray-400 mt-1">Floor disbursements & daily vouchers</p>
@@ -526,7 +526,7 @@ export default function ExpensesManager({
             </span>
           </div>
           <div className="mt-3">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
               ₹{((stats?.bankSpent || 0) + (stats?.upiSpent || 0)).toLocaleString('en-IN')}
             </h2>
             <p className="text-xs text-gray-400 mt-1">Direct RTGS, NEFT & official vendor bills</p>

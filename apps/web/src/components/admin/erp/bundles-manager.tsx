@@ -380,24 +380,24 @@ export function BundlesManager({
       )}
 
       {/* Top Banner & KPI Stat Cards */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
+      <div className="flex flex-col gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
+        <div className="min-w-0">
+          <div className="flex items-start sm:items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center shrink-0">
               <QrCode className="w-5 h-5" />
             </span>
-            <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                 Bundle QR Tracking &amp; WIP Line Balancing
               </h1>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 mt-0.5">
                 Cutting bundle tickets, floor station scans, real-time bottleneck radar &amp; karigar piece-rate sync
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#CFE0D5]/60">
           {activeTab === 'scan_history' ? (
             <ModuleExportBar
               moduleTitle="Bundle Floor Scan History"

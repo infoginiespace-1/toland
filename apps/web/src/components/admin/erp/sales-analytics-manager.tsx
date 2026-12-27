@@ -105,14 +105,14 @@ export default function SalesAnalyticsManager({ initialData }: SalesAnalyticsPro
             <span className="p-2 rounded-xl bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]">
               <TrendingUp className="w-6 h-6" />
             </span>
-            <h1 className="text-2xl font-bold text-gray-900">Omnichannel Sales & Revenue Radar</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Omnichannel Sales & Revenue Radar</h1>
           </div>
           <p className="text-sm text-gray-500 mt-1">
             Consolidated revenue comparison: Direct-to-Consumer (D2C Web Storefront) vs B2B Wholesale Khata & Invoices.
           </p>
         </div>
 
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ModuleExportBar
             moduleTitle="Omnichannel Sales Radar"
             filePrefix="TOLAND-Sales-Radar"

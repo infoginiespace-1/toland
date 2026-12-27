@@ -244,7 +244,7 @@ export function RawMaterialsManager({ materials }: { materials: RawMaterial[] })
           </p>
         </div>
 
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ModuleExportBar
             moduleTitle="Raw Materials Inventory"
             filePrefix="TOLAND-Raw-Materials"

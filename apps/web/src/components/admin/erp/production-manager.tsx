@@ -658,12 +658,12 @@ export function ProductionManager({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-[#14532D]">Production Runs & 5-Stage Tracker</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#14532D]">Production Runs & 5-Stage Tracker</h1>
           <p className="text-sm text-gray-600 mt-1">
             Multi-size ratio cutting, BOM pre-flight validation, batch reversal & carton packing slip print.
           </p>
         </div>
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <ModuleExportBar
             moduleTitle="Production Runs"
             filePrefix="TOLAND-Production-Batches"
@@ -709,7 +709,7 @@ export function ProductionManager({
               <Layers className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-[#14532D] mt-2">{inProgressOrders.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#14532D] mt-2">{inProgressOrders.length}</p>
           <span className="text-xs text-gray-500 mt-1 block">In production pipeline</span>
         </div>
 
@@ -722,7 +722,7 @@ export function ProductionManager({
               <Scissors className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">
             {totalGarmentsInProgress.toLocaleString()} pcs
           </p>
           <span className="text-xs text-gray-500 mt-1 block">Planned manufacturing volume</span>
@@ -737,7 +737,7 @@ export function ProductionManager({
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-[#14532D] mt-2">{completedOrders.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#14532D] mt-2">{completedOrders.length}</p>
           <span className="text-xs text-emerald-600 font-medium mt-1 block">
             {totalGarmentsCompleted.toLocaleString()} pcs boxed
           </span>
@@ -758,7 +758,7 @@ export function ProductionManager({
       </div>
 
       {/* Filters & Search */}
-      <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-2 flex-wrap">
           {[
             { key: 'all', label: `All (${ordersState.length})` },
@@ -830,7 +830,7 @@ export function ProductionManager({
 
           return (
             <div className="bg-white rounded-2xl border border-[#CFE0D5] shadow-sm p-5 space-y-5">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#CFE0D5]">
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-bold text-gray-900">
                     Lot Khojein (360° Unified Tracker)
@@ -1311,7 +1311,7 @@ export function ProductionManager({
                   )}
 
                   {/* Storefront Readiness & 1-Click Publishing Banner */}
-                  <div className="mt-4 p-4 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="mt-4 p-4 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2]/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
                         <Package className="w-4 h-4 text-[#14532D]" />

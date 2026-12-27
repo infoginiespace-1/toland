@@ -228,12 +228,12 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-[#14532D]">Customer Profiles & Segmentation</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#14532D]">Customer Profiles & Segmentation</h1>
           <p className="text-sm text-gray-600 mt-1">
             Directory of retail shoppers, boutique stockists, and wholesale distributors.
           </p>
         </div>
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <ModuleExportBar
             moduleTitle="CRM Customer Directory"
             filePrefix="TOLAND-Customers"
@@ -277,7 +277,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
               <Users className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-[#14532D] mt-2">{totalCustomers}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#14532D] mt-2">{totalCustomers}</p>
           <span className="text-xs text-gray-500 mt-1 block">Registered profiles</span>
         </div>
 
@@ -288,7 +288,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
               <Crown className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-amber-700 mt-2">{vipCount}</p>
+          <p className="text-xl sm:text-2xl font-bold text-amber-700 mt-2">{vipCount}</p>
           <span className="text-xs text-amber-600 mt-1 block">High LTV & repeat buyers</span>
         </div>
 
@@ -299,7 +299,7 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
               <ShoppingBag className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">{activeBuyerCount}</p>
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">{activeBuyerCount}</p>
           <span className="text-xs text-gray-500 mt-1 block">Recent purchase history</span>
         </div>
 
@@ -310,13 +310,13 @@ export function CustomersManager({ customers }: CustomersManagerProps) {
               <MessageSquare className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-emerald-700 mt-2">{optInPercentage}%</p>
+          <p className="text-xl sm:text-2xl font-bold text-emerald-700 mt-2">{optInPercentage}%</p>
           <span className="text-xs text-emerald-600 mt-1 block">{optedInCount} reachable via Baileys</span>
         </div>
       </div>
 
       {/* Filters & Search */}
-      <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           {['all', 'vip', 'active_buyer', 'prospect', 'lead', 'dormant'].map((st) => (
             <button

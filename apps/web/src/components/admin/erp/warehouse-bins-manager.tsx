@@ -269,9 +269,9 @@ export function WarehouseBinsManager({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-200 pb-5">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2.5">
             <Grid className="w-7 h-7 text-[#14532D]" />
             Warehouse Bins & Rack Location Mapping
           </h1>
@@ -279,7 +279,7 @@ export function WarehouseBinsManager({
             Visual rack layouts, pick-and-place bin allocations, and warehouse storage capacity tracking.
           </p>
         </div>
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <ModuleExportBar
             moduleTitle="Warehouse Bins & Locations"
             filePrefix="TOLAND-Warehouse-Bins"
@@ -352,7 +352,7 @@ export function WarehouseBinsManager({
             <span>Total Bins</span>
             <Grid className="w-4 h-4 text-[#14532D]" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalBins}
           </p>
           <p className="text-xs text-gray-500 mt-1">Mapped warehouse slots</p>
@@ -363,7 +363,7 @@ export function WarehouseBinsManager({
             <span>Capacity Utilized</span>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-emerald-600 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-emerald-600 mt-2">
             {metrics.utilizationPct}%
           </p>
           <p className="text-xs text-gray-500 mt-1">
@@ -376,7 +376,7 @@ export function WarehouseBinsManager({
             <span>Stored Inventory</span>
             <Package className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-bold text-gray-900 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-2">
             {metrics.totalStored.toLocaleString()} pcs
           </p>
           <p className="text-xs text-gray-500 mt-1">Across all zones</p>
@@ -387,7 +387,7 @@ export function WarehouseBinsManager({
             <span>Empty Bins</span>
             <Box className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-2xl font-bold text-amber-600 mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-amber-600 mt-2">
             {metrics.emptyBins}
           </p>
           <p className="text-xs text-gray-500 mt-1">Available for allocation</p>

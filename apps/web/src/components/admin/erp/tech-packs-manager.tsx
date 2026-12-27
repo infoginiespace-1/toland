@@ -333,7 +333,7 @@ export function TechPacksManager({
       )}
 
       {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm">
         <div className="flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
             <Ruler className="w-5 h-5" />
@@ -348,7 +348,7 @@ export function TechPacksManager({
           </div>
         </div>
 
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
           <ModuleExportBar
             moduleTitle="Tech Packs & Garment Specs"
             filePrefix="TOLAND-Tech-Packs"
