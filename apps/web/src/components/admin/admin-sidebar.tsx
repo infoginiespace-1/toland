@@ -256,6 +256,7 @@ interface AdminSidebarProps {
   userRole?: string;
   isSuperAdmin?: boolean;
   permissions?: AdminModule[];
+  pendingApprovalsCount?: number;
 }
 
 interface QuickAccessItem {
@@ -273,7 +274,7 @@ const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
   { key: 'qa_sales_invoice', permissionKey: 'erp_invoices', label: 'Sales Invoice', href: '/admin/erp/invoices', icon: FileText },
   { key: 'qa_karigar_work', permissionKey: 'erp_job_work', label: 'Karigar Work', href: '/admin/erp/job-work', icon: Wrench },
   { key: 'qa_purchase_order', permissionKey: 'erp_purchase_orders', label: 'Purchase Order', href: '/admin/erp/purchase-orders', icon: ClipboardList },
-  { key: 'qa_purchase_invoice', permissionKey: 'erp_payables', label: 'Purchase Invoice', href: '/admin/erp/payables', icon: FileSpreadsheet },
+  { key: 'qa_purchase_invoice', permissionKey: 'erp_payables', label: 'Purchase Invoice', href: '/admin/erp/payables?tab=purchase_invoices', icon: FileSpreadsheet },
   { key: 'qa_leads', permissionKey: 'crm_leads', label: 'Leads', href: '/admin/crm/leads', icon: Contact },
   { key: 'qa_party_ledger', permissionKey: 'erp_invoices', label: 'Party Ledger', href: '/admin/erp/invoices?tab=ledger', icon: BookOpen },
   { key: 'qa_rokad', permissionKey: 'erp_cash_bank', label: 'Rokad', href: '/admin/erp/cash-bank?tab=rokad', icon: Landmark },
@@ -295,6 +296,7 @@ export function AdminSidebar({
   userRole = 'admin',
   isSuperAdmin = false,
   permissions,
+  pendingApprovalsCount = 0,
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -426,8 +428,10 @@ export function AdminSidebar({
       return true;
     }
     if (
-      targetPath === '/admin/erp/invoices' &&
-      searchParams?.get('tab') === 'ledger'
+      (targetPath === '/admin/erp/invoices' &&
+        searchParams?.get('tab') === 'ledger') ||
+      (targetPath === '/admin/erp/payables' &&
+        searchParams?.get('tab') === 'purchase_invoices')
     ) {
       return false;
     }
@@ -608,7 +612,12 @@ export function AdminSidebar({
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{link.label}</span>
+                  <span className="truncate flex-1">{link.label}</span>
+                  {link.href === '/admin/approvals' && pendingApprovalsCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black leading-none shrink-0">
+                      {pendingApprovalsCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}

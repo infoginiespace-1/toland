@@ -226,6 +226,7 @@ export function ProductionManager({
   const [wastageMeters, setWastageMeters] = useState('0');
   const [alterQty, setAlterQty] = useState('0');
   const [rejectQty, setRejectQty] = useState('0');
+  const [autoCreateChallan, setAutoCreateChallan] = useState(false);
   const [selectedRecipeId, setSelectedRecipeId] = useState('');
   const [chemicalNotes, setChemicalNotes] = useState('');
   const [finishingChecklist, setFinishingChecklist] = useState('');
@@ -480,6 +481,7 @@ export function ProductionManager({
     );
     setAlterQty(meta.alter_qty !== undefined ? String(meta.alter_qty) : '0');
     setRejectQty(meta.reject_qty !== undefined ? String(meta.reject_qty) : '0');
+    setAutoCreateChallan(false);
     setSelectedRecipeId(meta.recipe_id || '');
     setChemicalNotes(meta.chemical_notes || '');
     setFinishingChecklist(meta.finishing_checklist || '');
@@ -591,6 +593,7 @@ export function ProductionManager({
           wastage: Number(wastage || 0),
           assigned_to: assignedTo,
           stage_metadata: stageMetadata,
+          auto_create_challan: activeStage.stage === 'stitching' ? autoCreateChallan : false,
           mark_stage_complete: markComplete,
           completed_size_allocations: completedSizeAllocs,
           override_qc_gate: overrideQcGate,
@@ -1699,31 +1702,44 @@ export function ProductionManager({
               })()}
 
               {activeStage.stage === 'stitching' && (
-                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-                      Alter / Rework Pcs
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={alterQty}
-                      onChange={(e) => setAlterQty(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
-                    />
+                <div className="p-3 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] space-y-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                        Alter / Rework Pcs
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={alterQty}
+                        onChange={(e) => setAlterQty(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-rose-700 mb-1">
+                        Stitching Reject Pcs
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={rejectQty}
+                        onChange={(e) => setRejectQty(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-rose-700 mb-1">
-                      Stitching Reject Pcs
+                  {selectedMasterId && (
+                    <label className="flex items-center gap-2 pt-1 text-[#14532D] font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoCreateChallan}
+                        onChange={(e) => setAutoCreateChallan(e.target.checked)}
+                        className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D]"
+                      />
+                      <span>Auto-create Karigar Job Work Challan for this output</span>
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={rejectQty}
-                      onChange={(e) => setRejectQty(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CFE0D5] bg-white font-mono"
-                    />
-                  </div>
+                  )}
                 </div>
               )}
 

@@ -279,6 +279,9 @@ export async function createDirectorApprovalRequest(input: {
     .single();
 
   if (!error && data) {
+    if (status === 'pending') {
+      await notifyDirectorsWhatsApp(data as DirectorApprovalRequest);
+    }
     return data as DirectorApprovalRequest;
   }
 
@@ -298,11 +301,46 @@ export async function createDirectorApprovalRequest(input: {
 
   if (actErr) throw actErr;
 
-  return {
+  const createdReq: DirectorApprovalRequest = {
     id: actRow.id,
     ...payload,
     created_at: actRow.created_at,
   };
+  if (status === 'pending') {
+    await notifyDirectorsWhatsApp(createdReq);
+  }
+  return createdReq;
+}
+
+export async function notifyDirectorsWhatsApp(req: DirectorApprovalRequest) {
+  try {
+    const adminDb = createAdminClient() as any;
+    const votedPhones = new Set(req.votes.map((v) => v.phone10));
+    const pendingDirectors = COMPANY_DIRECTORS.filter((d) => !votedPhones.has(d.phone10));
+    if (pendingDirectors.length === 0) return;
+
+    const amtLine =
+      Number(req.amount || 0) > 0
+        ? `\nAmount: ₹${Number(req.amount).toLocaleString('en-IN')}`
+        : '';
+    const msgBody =
+      `🔔 *TOLAND DIRECTOR SEHMATI REQUIRED*\n` +
+      `Module: ${req.module}\n` +
+      `Request: ${req.title}${amtLine}\n` +
+      `Requested by: ${req.requested_by_name || 'Staff'}\n` +
+      `Required: ${req.required_count} of 3 Directors\n\n` +
+      `Open /admin/approvals to Approve or Reject.`;
+
+    const rows = pendingDirectors.map((d) => ({
+      direction: 'outbound',
+      phone: d.phone,
+      body: msgBody,
+      status: 'queued',
+    }));
+    await adminDb.from('wa_messages').insert(rows);
+  } catch {
+    // Best-effort non-blocking WhatsApp notification
+  }
 }
 
 export async function recordDirectorVote(params: {

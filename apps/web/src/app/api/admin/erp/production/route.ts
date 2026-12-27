@@ -679,6 +679,44 @@ export async function PUT(request: NextRequest) {
         .eq('stage', nextStageName);
     }
 
+    // Optional Auto-Create Karigar Job Work Challan from Stitching Stage
+    if (
+      currentStage.stage === 'stitching' &&
+      Boolean(body.auto_create_challan) &&
+      nextMeta.master_id &&
+      outQty > 0
+    ) {
+      try {
+        const { data: karRow } = (await (supabase as any)
+          .from('erp_karigars')
+          .select('id, rate_per_piece')
+          .eq('id', nextMeta.master_id)
+          .single()) as any;
+        const rate = Number(karRow?.rate_per_piece || 28);
+        const totalWage = Math.round(outQty * rate * 100) / 100;
+        const todayStr = new Date().toISOString().split('T')[0];
+        const challanNo = `CH-ST-${todayStr.replace(/-/g, '').slice(2)}-${Math.floor(100 + Math.random() * 900)}`;
+        await (supabase as any).from('erp_job_work_challans').insert({
+          challan_no: challanNo,
+          karigar_id: nextMeta.master_id,
+          production_order_id,
+          process_stage: 'stitching',
+          qty_issued: Number(currentStage.qty_in || outQty),
+          qty_returned: outQty,
+          qty_rejected: Number(nextMeta.reject_qty || 0),
+          rate_per_piece: rate,
+          total_wage: totalWage,
+          paid_amount: 0,
+          payment_status: 'unpaid',
+          status: mark_stage_complete ? 'completed' : 'issued',
+          issued_date: todayStr,
+          notes: 'Auto from Stitching Stage',
+        });
+      } catch {
+        // Non-blocking challan creation
+      }
+    }
+
     // Final stage (Packing) completes batch and adds finished garments to SKU inventory
     if (mark_stage_complete && currentStage.stage === 'packing') {
       const { data: batch } = (await supabase

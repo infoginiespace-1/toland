@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   FileSpreadsheet,
   Users,
@@ -31,8 +32,17 @@ interface PayablesManagerProps {
 }
 
 export function PayablesManager({ initialData }: PayablesManagerProps) {
+  const searchParams = useSearchParams();
+  const urlTab = searchParams?.get('tab');
   const [data, setData] = useState(initialData);
-  const [activeTab, setActiveTab] = useState<'suppliers' | 'advances' | 'notes'>('suppliers');
+  const [activeTab, setActiveTab] = useState<'suppliers' | 'purchase_invoices' | 'advances' | 'notes'>(
+    urlTab === 'purchase_invoices' ? 'purchase_invoices' : 'suppliers'
+  );
+  useEffect(() => {
+    if (urlTab === 'purchase_invoices' || urlTab === 'suppliers' || urlTab === 'advances' || urlTab === 'notes') {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]);
   const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -319,6 +329,15 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
           Supplier Khata ({supplierBalances.length})
         </button>
         <button
+          onClick={() => setActiveTab('purchase_invoices')}
+          className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
+            activeTab === 'purchase_invoices' ? 'border-[#14532D] text-[#14532D]' : 'border-transparent text-gray-500'
+          }`}
+        >
+          <FileSpreadsheet className="w-4 h-4" />
+          Purchase Invoices ({(data.purchaseOrders || []).length})
+        </button>
+        <button
           onClick={() => setActiveTab('advances')}
           className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px flex items-center gap-1.5 ${
             activeTab === 'advances' ? 'border-[#14532D] text-[#14532D]' : 'border-transparent text-gray-500'
@@ -348,6 +367,110 @@ export function PayablesManager({ initialData }: PayablesManagerProps) {
           />
         </div>
       </div>
+
+      {activeTab === 'purchase_invoices' && (() => {
+        const supplierById = new Map<string, any>();
+        for (const s of data.suppliers || []) supplierById.set(s.id, s);
+        const filteredPos = (data.purchaseOrders || []).filter((po: any) => {
+          if (!searchTerm.trim()) return true;
+          const sup = supplierById.get(po.supplier_id);
+          const hay = `${po.po_no || ''} ${po.supplier_invoice_no || ''} ${sup?.name || ''} ${sup?.gst_number || ''}`.toLowerCase();
+          return hay.includes(searchTerm.toLowerCase());
+        });
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F0F7F2] px-4 py-3 rounded-2xl border border-[#CFE0D5] text-xs">
+              <span className="font-bold text-[#14532D]">
+                Purchase Invoices &amp; Supplier GST Bills ({filteredPos.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSupForm((prev) => ({ ...prev, doc_type: 'purchase_bill' }));
+                  setSupModal(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-[#14532D] text-white font-bold hover:bg-[#14532D]/90"
+              >
+                + Record Purchase Bill
+              </button>
+            </div>
+            <div className="bg-white rounded-2xl border border-[#CFE0D5] overflow-x-auto shadow-sm">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-[#F8FBF9] text-gray-500 text-[11px] font-bold uppercase border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-3">Bill / Inv #</th>
+                    <th className="px-4 py-3">PO #</th>
+                    <th className="px-4 py-3">Supplier &amp; GSTIN</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3 text-right">Taxable (₹)</th>
+                    <th className="px-4 py-3 text-right">GST (₹)</th>
+                    <th className="px-4 py-3 text-right">Total (₹)</th>
+                    <th className="px-4 py-3 text-right">Balance Due</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredPos.length > 0 ? (
+                    filteredPos.map((po: any) => {
+                      const sup = supplierById.get(po.supplier_id);
+                      const total = Number(po.total_amount || 0);
+                      const gst = Number(po.gst_amount || 0);
+                      const paid = Number(po.paid_amount || 0);
+                      const bal = Math.max(0, total - paid);
+                      return (
+                        <tr key={po.id} className="hover:bg-[#F8FBF9]">
+                          <td className="px-4 py-3 font-mono font-bold text-[#14532D]">
+                            {po.supplier_invoice_no || 'Pending Bill #'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-gray-700">{po.po_no}</td>
+                          <td className="px-4 py-3">
+                            <span className="font-bold text-gray-900 block">{sup?.name || 'Supplier'}</span>
+                            <span className="text-[11px] font-mono text-gray-500">{sup?.gst_number || 'No GSTIN'}</span>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-gray-600">
+                            {String(po.created_at || '').slice(0, 10)}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono">
+                            ₹{Math.max(0, total - gst).toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono text-blue-700">
+                            ₹{gst.toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold">
+                            ₹{total.toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-rose-700">
+                            ₹{bal.toLocaleString('en-IN')}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                po.payment_status === 'paid'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : po.payment_status === 'partial'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {po.payment_status || 'unpaid'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                        No purchase invoices found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {activeTab === 'suppliers' && (
         <div className="space-y-4">

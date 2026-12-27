@@ -511,7 +511,9 @@ export function BundlesManager({
             </span>
           </div>
           <p className="text-2xl font-black text-slate-900 mt-2">{metrics.completedBundles}</p>
-          <span className="text-[11px] text-teal-600 font-medium mt-1 block">Passed all 10 operations</span>
+          <span className="text-[11px] text-teal-600 font-medium mt-1 block">
+            Passed all {operations.length} operations
+          </span>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm">
