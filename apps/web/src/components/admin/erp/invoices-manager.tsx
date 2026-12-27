@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   FileText,
   Plus,
@@ -86,6 +87,7 @@ interface InvoicesManagerProps {
   initialInvoices: B2BInvoice[];
   initialLedger: PartyLedgerEntry[];
   initialWholesaleOrders: WholesaleOrder[];
+  initialTab?: 'invoices' | 'ledger';
 }
 
 const INDIAN_STATES = [
@@ -110,8 +112,23 @@ export function InvoicesManager({
   initialInvoices = [],
   initialLedger = [],
   initialWholesaleOrders = [],
+  initialTab = 'invoices',
 }: InvoicesManagerProps) {
-  const [activeTab, setActiveTab] = useState<'invoices' | 'ledger'>('invoices');
+  const searchParams = useSearchParams();
+  const urlTab = searchParams?.get('tab');
+  const [activeTab, setActiveTab] = useState<'invoices' | 'ledger'>(
+    urlTab === 'ledger' ? 'ledger' : initialTab
+  );
+
+  useEffect(() => {
+    if (urlTab === 'ledger') {
+      setActiveTab('ledger');
+    } else if (urlTab === 'invoices') {
+      setActiveTab('invoices');
+    } else if (!urlTab) {
+      setActiveTab(initialTab);
+    }
+  }, [urlTab, initialTab]);
   const [invoices, setInvoices] = useState<B2BInvoice[]>(initialInvoices);
   const [ledger, setLedger] = useState<PartyLedgerEntry[]>(initialLedger);
 

@@ -5,8 +5,13 @@ import { InvoicesManager } from '@/components/admin/erp/invoices-manager';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminErpInvoicesPage() {
+export default async function AdminErpInvoicesPage({
+  searchParams,
+}: {
+  searchParams?: { tab?: string };
+}) {
   const supabase = createClient() as any;
+  const initialTab = searchParams?.tab === 'ledger' ? 'ledger' : 'invoices';
 
   const [invRes, ledRes, whoRes] = await Promise.all([
     safeSupabaseQuery(
@@ -30,6 +35,7 @@ export default async function AdminErpInvoicesPage() {
         initialInvoices={(invRes.data || []) as any[]}
         initialLedger={(ledRes.data || []) as any[]}
         initialWholesaleOrders={(whoRes.data || []) as any[]}
+        initialTab={initialTab}
       />
     </div>
   );

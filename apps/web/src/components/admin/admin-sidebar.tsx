@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
   Package,
@@ -258,21 +258,36 @@ interface AdminSidebarProps {
   permissions?: AdminModule[];
 }
 
-const DAILY_MODULE_KEYS = new Set<string>([
-  'dashboard',
-  'orders',
-  'products',
-  'erp_raw_materials',
-  'erp_fabric_rolls',
-  'erp_production',
-  'erp_wholesale',
-  'erp_invoices',
-  'erp_payroll',
-  'erp_accounting',
-  'crm_customers',
-  'wa_inbox',
-  'users',
-]);
+interface QuickAccessItem {
+  key: string;
+  permissionKey: AdminModule;
+  label: string;
+  href: string;
+  icon: any;
+}
+
+const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
+  { key: 'qa_dashboard', permissionKey: 'dashboard', label: 'Main Dashboard', href: '/admin', icon: LayoutDashboard },
+  { key: 'qa_sales_order', permissionKey: 'erp_wholesale', label: 'Sales Order', href: '/admin/erp/wholesale', icon: Receipt },
+  { key: 'qa_sales_invoice', permissionKey: 'erp_invoices', label: 'Sales Invoice', href: '/admin/erp/invoices', icon: FileText },
+  { key: 'qa_karigar_work', permissionKey: 'erp_job_work', label: 'Karigar Work', href: '/admin/erp/job-work', icon: Wrench },
+  { key: 'qa_purchase_order', permissionKey: 'erp_purchase_orders', label: 'Purchase Order', href: '/admin/erp/purchase-orders', icon: ClipboardList },
+  { key: 'qa_purchase_invoice', permissionKey: 'erp_payables', label: 'Purchase Invoice', href: '/admin/erp/payables', icon: FileSpreadsheet },
+  { key: 'qa_leads', permissionKey: 'crm_leads', label: 'Leads', href: '/admin/crm/leads', icon: Contact },
+  { key: 'qa_party_ledger', permissionKey: 'erp_invoices', label: 'Party Ledger', href: '/admin/erp/invoices?tab=ledger', icon: BookOpen },
+  { key: 'qa_rokad', permissionKey: 'erp_cash_bank', label: 'Rokad', href: '/admin/erp/cash-bank?tab=rokad', icon: Landmark },
+  { key: 'qa_expenses', permissionKey: 'erp_expenses', label: 'Expenses', href: '/admin/erp/expenses', icon: Banknote },
+  { key: 'qa_online_orders', permissionKey: 'orders', label: 'Online Orders', href: '/admin/orders', icon: ShoppingBag },
+  { key: 'qa_products', permissionKey: 'products', label: 'Products Catalog', href: '/admin/products', icon: Package },
+  { key: 'qa_raw_materials', permissionKey: 'erp_raw_materials', label: 'Raw Materials', href: '/admin/erp/raw-materials', icon: Boxes },
+  { key: 'qa_fabric_rolls', permissionKey: 'erp_fabric_rolls', label: 'Fabric Rolls', href: '/admin/erp/fabric-rolls', icon: Disc },
+  { key: 'qa_production', permissionKey: 'erp_production', label: 'Production Batches', href: '/admin/erp/production', icon: Layers },
+  { key: 'qa_payroll', permissionKey: 'erp_payroll', label: 'Staff, Attendance & Salary', href: '/admin/erp/payroll', icon: Users },
+  { key: 'qa_accounting', permissionKey: 'erp_accounting', label: 'Day Book & P&L', href: '/admin/erp/accounting', icon: Calculator },
+  { key: 'qa_customers', permissionKey: 'crm_customers', label: 'Customer Directory', href: '/admin/crm/customers', icon: Users },
+  { key: 'qa_wa_inbox', permissionKey: 'wa_inbox', label: 'Live Chat Inbox', href: '/admin/whatsapp', icon: MessageSquare },
+  { key: 'qa_users', permissionKey: 'users', label: 'Team & Permissions', href: '/admin/users', icon: ShieldCheck },
+];
 
 export function AdminSidebar({
   userPhone = 'Admin',
@@ -281,6 +296,7 @@ export function AdminSidebar({
   permissions,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [navMode, setNavMode] = useState<'daily' | 'all'>('all');
@@ -381,16 +397,39 @@ export function AdminSidebar({
     }).filter((sec) => sec.totalCount > 0);
   }, [allowedSet, isSuperAdmin, navSearch]);
 
+  const quickAccessLinks = useMemo(
+    () =>
+      QUICK_ACCESS_ITEMS.filter(
+        (item) => isSuperAdmin || allowedSet.has(item.permissionKey)
+      ),
+    [allowedSet, isSuperAdmin]
+  );
+
   const isLinkActive = (href: string) => {
-    if (
-      href === '/admin' ||
-      href === '/admin/erp' ||
-      href === '/admin/crm' ||
-      href === '/admin/whatsapp'
-    ) {
-      return pathname === href;
+    const [targetPath, targetQuery] = href.split('?');
+    if (targetQuery) {
+      if (pathname !== targetPath) return false;
+      const expected = new URLSearchParams(targetQuery);
+      for (const [k, v] of Array.from(expected.entries())) {
+        if (searchParams?.get(k) !== v) return false;
+      }
+      return true;
     }
-    return pathname === href || pathname.startsWith(`${href}/`);
+    if (
+      targetPath === '/admin/erp/invoices' &&
+      searchParams?.get('tab') === 'ledger'
+    ) {
+      return false;
+    }
+    if (
+      targetPath === '/admin' ||
+      targetPath === '/admin/erp' ||
+      targetPath === '/admin/crm' ||
+      targetPath === '/admin/whatsapp'
+    ) {
+      return pathname === targetPath;
+    }
+    return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
   };
 
   // Track expanded groups and nested cascade sub-groups
@@ -544,31 +583,25 @@ export function AdminSidebar({
       <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
         {navMode === 'daily' && !navSearch.trim() ? (
           <div className="space-y-1">
-            {navSections
-              .flatMap((sec) => [
-                ...sec.directLinks,
-                ...sec.subGroups.flatMap((sg) => sg.links),
-              ])
-              .filter((link) => DAILY_MODULE_KEYS.has(link.key))
-              .map((link) => {
-                const Icon = link.icon;
-                const isActive = isLinkActive(link.href);
-                return (
-                  <Link
-                    key={link.key}
-                    href={link.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{link.label}</span>
-                  </Link>
-                );
-              })}
+            {quickAccessLinks.map((link) => {
+              const Icon = link.icon;
+              const isActive = isLinkActive(link.href);
+              return (
+                <Link
+                  key={link.key}
+                  href={link.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{link.label}</span>
+                </Link>
+              );
+            })}
           </div>
         ) : navSections.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-slate-500">
