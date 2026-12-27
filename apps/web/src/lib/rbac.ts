@@ -68,9 +68,48 @@ export type AdminModule =
 
 export const SOLE_SUPER_ADMIN_LAST10 = '8797186001';
 export const SOLE_SUPER_ADMIN_PHONE = '+918797186001';
+
+export interface CompanyDirector {
+  key: 'shubhjeet' | 'abhay' | 'sonu';
+  name: string;
+  phone10: string;
+  phone: string;
+  email: string;
+  title: string;
+}
+
+export const COMPANY_DIRECTORS: CompanyDirector[] = [
+  {
+    key: 'shubhjeet',
+    name: 'Shubhjeet Kumar',
+    phone10: '9798380676',
+    phone: '+919798380676',
+    email: '9798380676@phone.toland.in',
+    title: 'Director',
+  },
+  {
+    key: 'abhay',
+    name: 'Abhay Sharma',
+    phone10: '7061525545',
+    phone: '+917061525545',
+    email: '7061525545@phone.toland.in',
+    title: 'Director',
+  },
+  {
+    key: 'sonu',
+    name: 'Sonu Kumar',
+    phone10: '9162068721',
+    phone: '+919162068721',
+    email: '9162068721@phone.toland.in',
+    title: 'Director',
+  },
+];
+
 export const COPILOT_AUTHORIZED_LAST10: string[] = [
   SOLE_SUPER_ADMIN_LAST10,
   '9798380676',
+  '7061525545',
+  '9162068721',
 ];
 export const PRIMARY_SUPER_ADMIN_EMAIL = '8797186001@phone.toland.in';
 export const SUPER_ADMIN_EMAILS = [PRIMARY_SUPER_ADMIN_EMAIL];
@@ -527,4 +566,19 @@ export function isCopilotAuthorizedPhone(phone?: string | null): boolean {
   const last10 = extractPhoneLast10(phone);
   if (!last10) return false;
   return COPILOT_AUTHORIZED_LAST10.includes(last10);
+}
+
+export function getDirectorForUser(user?: UserAuthLike | null): CompanyDirector | null {
+  if (!user) return null;
+  const last10 = extractPhoneLast10(user.phone);
+  const email = (user.email || '').trim().toLowerCase();
+  return (
+    COMPANY_DIRECTORS.find(
+      (d) => (last10 && d.phone10 === last10) || (email && d.email === email)
+    ) || null
+  );
+}
+
+export function isDirectorUser(user?: UserAuthLike | null): boolean {
+  return Boolean(getDirectorForUser(user));
 }

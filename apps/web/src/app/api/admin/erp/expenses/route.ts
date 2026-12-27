@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
+import { getDirectorForUser } from '@/lib/rbac';
+import { maybeTriggerThresholdApproval } from '@/lib/director-approvals';
 
 export const dynamic = 'force-dynamic';
 
@@ -269,9 +271,28 @@ export async function POST(request: NextRequest) {
         : undefined,
     });
 
+    let approvalRequest: any = null;
+    try {
+      const currentDirector = getDirectorForUser(auth.user);
+      approvalRequest = await maybeTriggerThresholdApproval({
+        ruleKey: 'expense_high',
+        amount: totalAmt,
+        title: `Expense ${voucher_no}: ${title.trim()} (₹${totalAmt.toLocaleString('en-IN')})`,
+        description: `Category: ${newExpense.category_name} | Mode: ${payment_mode || 'cash'}`,
+        entityType: 'expense',
+        entityId: data.id,
+        userId: auth.user?.id,
+        userName: currentDirector?.name || auth.user?.phone || auth.user?.email || 'Team',
+        director: currentDirector,
+      });
+    } catch {
+      // Non-blocking approval trigger
+    }
+
     return NextResponse.json({
       success: true,
       expense: data,
+      approval_request_id: approvalRequest?.id || null,
     });
   } catch (error: any) {
     console.error('Error recording expense:', error);

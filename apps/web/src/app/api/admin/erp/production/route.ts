@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { logUserActivity } from '@/lib/activity-logger';
+import { getDirectorForUser } from '@/lib/rbac';
+import { maybeTriggerThresholdApproval } from '@/lib/director-approvals';
 import {
   buildDefaultStagesPayload,
   computeCuttingFabricMetrics,
@@ -520,6 +522,26 @@ export async function PUT(request: NextRequest) {
           },
           { status: 400 }
         );
+      }
+
+      if (!hasPassedQc && overrideQcGate) {
+        try {
+          const currentDirector = getDirectorForUser(auth.user);
+          await maybeTriggerThresholdApproval({
+            ruleKey: 'production_qc_override',
+            amount: Number(qty_out || 0),
+            title: `QC Gate Override on Production Batch (${production_order_id})`,
+            description: `Packing completed without passed AQL QC (${qty_out || 0} pcs).`,
+            entityType: 'production_order',
+            entityId: production_order_id,
+            userId: auth.user?.id,
+            userName: currentDirector?.name || auth.user?.phone || auth.user?.email || 'Team',
+            director: currentDirector,
+            forceTrigger: true,
+          });
+        } catch {
+          // Non-blocking
+        }
       }
     }
 

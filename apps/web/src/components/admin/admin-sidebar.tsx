@@ -245,7 +245,7 @@ const SIDEBAR_DEPARTMENTS: DepartmentSpec[] = [
       },
       {
         name: 'Admin Control',
-        keys: ['users', 'master_data'],
+        keys: ['approvals', 'users', 'master_data'],
       },
     ],
   },
@@ -268,6 +268,7 @@ interface QuickAccessItem {
 
 const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
   { key: 'qa_dashboard', permissionKey: 'dashboard', label: 'Main Dashboard', href: '/admin', icon: LayoutDashboard },
+  { key: 'qa_approvals', permissionKey: 'dashboard', label: 'Director Approvals', href: '/admin/approvals', icon: ShieldCheck },
   { key: 'qa_sales_order', permissionKey: 'erp_wholesale', label: 'Sales Order', href: '/admin/erp/wholesale', icon: Receipt },
   { key: 'qa_sales_invoice', permissionKey: 'erp_invoices', label: 'Sales Invoice', href: '/admin/erp/invoices', icon: FileText },
   { key: 'qa_karigar_work', permissionKey: 'erp_job_work', label: 'Karigar Work', href: '/admin/erp/job-work', icon: Wrench },
@@ -337,6 +338,15 @@ export function AdminSidebar({
         label: 'CRM Overview',
         href: '/admin/crm',
         icon: LayoutDashboard,
+      });
+    }
+
+    if (isSuperAdmin || allowedSet.has('dashboard')) {
+      itemByKey.set('approvals', {
+        key: 'approvals',
+        label: 'Director Approvals',
+        href: '/admin/approvals',
+        icon: ShieldCheck,
       });
     }
 

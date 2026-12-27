@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deleteRowsWithCascade } from '@/lib/cascade-delete';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { getDirectorForUser } from '@/lib/rbac';
+import { maybeTriggerThresholdApproval } from '@/lib/director-approvals';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 
 export const dynamic = 'force-dynamic';
@@ -173,7 +175,29 @@ export async function POST(request: NextRequest) {
       // Non-blocking
     }
 
-    return NextResponse.json({ success: true, purchaseOrder: po });
+    let approvalRequest: any = null;
+    try {
+      const currentDirector = getDirectorForUser(auth.user);
+      approvalRequest = await maybeTriggerThresholdApproval({
+        ruleKey: 'purchase_order_high',
+        amount: totalAmount,
+        title: `Purchase Order ${poNo} (₹${totalAmount.toLocaleString('en-IN')})`,
+        description: notes ? String(notes).trim() : `Supplier PO ${poNo}`,
+        entityType: 'purchase_order',
+        entityId: po.id,
+        userId: auth.user?.id,
+        userName: currentDirector?.name || auth.user?.phone || auth.user?.email || 'Team',
+        director: currentDirector,
+      });
+    } catch {
+      // Non-blocking approval trigger
+    }
+
+    return NextResponse.json({
+      success: true,
+      purchaseOrder: po,
+      approval_request_id: approvalRequest?.id || null,
+    });
   } catch (err: any) {
     console.error('[Admin Purchase Orders POST Error]:', err);
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
