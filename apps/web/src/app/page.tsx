@@ -141,32 +141,48 @@ export default async function HomePage() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {(categories as any[]) && (categories as any[]).length > 0 ? (
-            (categories as any[]).map((category: any) => (
-              <Link
-                key={category.id}
-                href={`/products?category=${category.slug}`}
-                className="group relative p-5 rounded-2xl bg-gradient-to-br from-white to-surface-alt border border-border hover:border-primary/40 hover:shadow-card transition-all flex flex-col justify-between min-h-[164px]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                      Nalanda Cut
-                    </span>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-primary transition-colors">
-                      {category.name}
-                    </h3>
+            (categories as any[]).map((category: any) => {
+              const catImgUrl = category.image_path
+                ? getMediaUrl(category.image_path, 'product-images')
+                : null;
+              return (
+                <Link
+                  key={category.id}
+                  href={`/products?category=${category.slug}`}
+                  className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white to-surface-alt border border-border hover:border-primary/40 hover:shadow-card transition-all flex flex-col justify-between"
+                >
+                  <div className="relative aspect-[4/3] w-full bg-[#F5F4F0] overflow-hidden border-b border-border/60 flex items-center justify-center">
+                    {catImgUrl ? (
+                      <img
+                        src={catImgUrl}
+                        alt={category.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                        <Layers className="w-6 h-6" />
+                      </div>
+                    )}
                   </div>
-                  <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-4 mt-4 border-t border-border/70 text-xs font-semibold text-primary">
-                  <span>Explore Fit</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </Link>
-            ))
+                  <div className="p-4 sm:p-5 flex flex-col justify-between flex-1">
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                        Toland Collection
+                      </span>
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-primary transition-colors">
+                        {category.name}
+                      </h3>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 mt-3 border-t border-border/70 text-xs font-semibold text-primary">
+                      <span>Explore Fit</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </div>
+                </Link>
+              );
+            })
           ) : (
             <div className="col-span-full py-8 text-center text-sm text-muted">Loading categories...</div>
           )}
