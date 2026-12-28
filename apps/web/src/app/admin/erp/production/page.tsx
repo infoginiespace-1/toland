@@ -24,6 +24,7 @@ export default async function AdminProductionPage({
     { data: karigars },
     { data: washingRecipes },
     { data: warehouseBins },
+    { data: productionOperations },
     { data: operationRates },
     { data: stageChallans },
   ] = await Promise.all([
@@ -71,9 +72,14 @@ export default async function AdminProductionPage({
       .select('id, zone_code, bin_code, aisle, rack, description')
       .order('zone_code', { ascending: true }),
     (supabase as any)
+      .from('erp_production_operations')
+      .select('id, code, name, section, piece_rate, sequence_order')
+      .eq('is_active', true)
+      .order('sequence_order', { ascending: true }),
+    (supabase as any)
       .from('erp_operation_rates')
-      .select('id, name, section, piece_rate')
-      .order('section', { ascending: true }),
+      .select('*')
+      .order('operation_name', { ascending: true }),
     (supabase as any)
       .from('erp_job_work_challans')
       .select('id, challan_no, production_order_id, process_stage, karigar_id, qty_returned, qty_rejected, total_wage, notes, karigar:erp_karigars(id, name)')
@@ -127,7 +133,33 @@ export default async function AdminProductionPage({
           name: r.recipe_name || r.name || r.recipe_code || 'Wash Recipe',
         }))}
         warehouseBins={(warehouseBins || []) as any[]}
-        operationRates={(operationRates || []) as any[]}
+        operationRates={(() => {
+          const merged: Array<{ id: string; name: string; section?: string; piece_rate?: number }> = [];
+          const seen = new Set<string>();
+          for (const op of (productionOperations || []) as any[]) {
+            const label = String(op.name || '').trim();
+            if (!label) continue;
+            seen.add(label.toLowerCase());
+            merged.push({
+              id: op.id,
+              name: label,
+              section: op.section || 'stitching',
+              piece_rate: Number(op.piece_rate || 0),
+            });
+          }
+          for (const r of (operationRates || []) as any[]) {
+            const label = String(r.operation_name || r.name || '').trim();
+            if (!label || seen.has(label.toLowerCase())) continue;
+            seen.add(label.toLowerCase());
+            merged.push({
+              id: r.id,
+              name: label,
+              section: r.section || r.stage || 'stitching',
+              piece_rate: Number(r.rate_per_piece ?? r.piece_rate ?? r.rate_inr ?? 0),
+            });
+          }
+          return merged;
+        })()}
         stageChallans={(stageChallans || []) as any[]}
         initialProductId={searchParams?.product}
         initialVariantId={searchParams?.variant}

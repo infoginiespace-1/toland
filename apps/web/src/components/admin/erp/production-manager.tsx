@@ -2093,117 +2093,148 @@ export function ProductionManager({
                   </button>
                 </div>
 
-                {karigarWorkSplits.length > 0 && (
+                {karigarWorkSplits.length > 0 && (() => {
+                  const stageMatchedOps = operationRates.filter(
+                    (op) => String(op.section || '').toLowerCase() === activeStage.stage
+                  );
+                  const otherOps = operationRates.filter(
+                    (op) => String(op.section || '').toLowerCase() !== activeStage.stage
+                  );
+                  return (
                   <div className="space-y-2 pt-1 border-t border-[#CFE0D5]/70">
                     {karigarWorkSplits.map((row, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-[#CFE0D5]"
+                        className="space-y-1.5 bg-white p-2.5 rounded-lg border border-[#CFE0D5]"
                       >
-                        <select
-                          value={row.karigar_id}
-                          onChange={(e) => {
-                            const kid = e.target.value;
-                            const k = karigars.find((x) => x.id === kid);
-                            setKarigarWorkSplits((prev) =>
-                              prev.map((item, i) =>
-                                i === idx
-                                  ? {
-                                      ...item,
-                                      karigar_id: kid,
-                                      rate_per_piece:
-                                        Number(item.rate_per_piece || 0) > 0
-                                          ? item.rate_per_piece
-                                          : String(k?.rate_per_piece || 0),
-                                    }
-                                  : item
-                              )
-                            );
-                          }}
-                          className="sm:col-span-3 px-2 py-1 text-[11px] rounded border border-[#CFE0D5]"
-                        >
-                          <option value="">Karigar...</option>
-                          {karigars.map((k) => (
-                            <option key={k.id} value={k.id}>
-                              {k.name} ({k.department})
-                            </option>
-                          ))}
-                        </select>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          <select
+                            value={row.karigar_id}
+                            onChange={(e) => {
+                              const kid = e.target.value;
+                              const k = karigars.find((x) => x.id === kid);
+                              setKarigarWorkSplits((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        karigar_id: kid,
+                                        rate_per_piece:
+                                          Number(item.rate_per_piece || 0) > 0
+                                            ? item.rate_per_piece
+                                            : String(k?.rate_per_piece || 0),
+                                      }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="w-full px-2 py-1.5 text-[11px] rounded border border-[#CFE0D5]"
+                          >
+                            <option value="">-- Select Karigar --</option>
+                            {karigars.map((k) => (
+                              <option key={k.id} value={k.id}>
+                                {k.name} ({k.department})
+                              </option>
+                            ))}
+                          </select>
 
-                        <select
-                          value={row.operation_name}
-                          onChange={(e) => {
-                            const opName = e.target.value;
-                            const op = operationRates.find((o) => o.name === opName);
-                            setKarigarWorkSplits((prev) =>
-                              prev.map((item, i) =>
-                                i === idx
-                                  ? {
-                                      ...item,
-                                      operation_name: opName,
-                                      rate_per_piece: op
-                                        ? String(op.piece_rate || 0)
-                                        : item.rate_per_piece,
-                                    }
-                                  : item
-                              )
-                            );
-                          }}
-                          className="sm:col-span-4 px-2 py-1 text-[11px] rounded border border-[#CFE0D5]"
-                        >
-                          <option value="">Operation (Rate Master)...</option>
-                          {operationRates.map((op) => (
-                            <option key={op.id} value={op.name}>
-                              {op.name} (₹{op.piece_rate || 0}/pc)
-                            </option>
-                          ))}
-                        </select>
+                          <select
+                            value={row.operation_name}
+                            onChange={(e) => {
+                              const opName = e.target.value;
+                              const op = operationRates.find((o) => o.name === opName);
+                              setKarigarWorkSplits((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        operation_name: opName,
+                                        rate_per_piece: op
+                                          ? String(op.piece_rate || 0)
+                                          : item.rate_per_piece,
+                                      }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="w-full px-2 py-1.5 text-[11px] rounded border border-[#CFE0D5]"
+                          >
+                            <option value="">-- Operation (Rate Master) --</option>
+                            {stageMatchedOps.length > 0 && (
+                              <optgroup label={`${activeStage.stage.toUpperCase()} Operations`}>
+                                {stageMatchedOps.map((op) => (
+                                  <option key={op.id} value={op.name}>
+                                    {op.name} (₹{op.piece_rate || 0}/pc)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {otherOps.length > 0 && (
+                              <optgroup label="Other Operations">
+                                {otherOps.map((op) => (
+                                  <option key={op.id} value={op.name}>
+                                    {op.name} (₹{op.piece_rate || 0}/pc)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                        </div>
 
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder="OK"
-                          title="OK Pcs"
-                          value={row.qty_ok}
-                          onChange={(e) =>
-                            setKarigarWorkSplits((prev) =>
-                              prev.map((item, i) => (i === idx ? { ...item, qty_ok: e.target.value } : item))
-                            )
-                          }
-                          className="sm:col-span-2 px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
-                        />
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 flex items-center gap-1">
+                            <span className="text-[10px] text-gray-500">OK Pcs:</span>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="OK"
+                              title="OK Pcs"
+                              value={row.qty_ok}
+                              onChange={(e) =>
+                                setKarigarWorkSplits((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, qty_ok: e.target.value } : item))
+                                )
+                              }
+                              className="w-full px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
+                            />
+                          </div>
 
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          placeholder="₹/pc"
-                          title="Rate per piece"
-                          value={row.rate_per_piece}
-                          onChange={(e) =>
-                            setKarigarWorkSplits((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, rate_per_piece: e.target.value } : item
-                              )
-                            )
-                          }
-                          className="sm:col-span-2 px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
-                        />
+                          <div className="flex-1 flex items-center gap-1">
+                            <span className="text-[10px] text-gray-500">₹/pc:</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="₹/pc"
+                              title="Rate per piece"
+                              value={row.rate_per_piece}
+                              onChange={(e) =>
+                                setKarigarWorkSplits((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, rate_per_piece: e.target.value } : item
+                                  )
+                                )
+                              }
+                              className="w-full px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
+                            />
+                          </div>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setKarigarWorkSplits((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="sm:col-span-1 p-1 text-rose-600 hover:bg-rose-50 rounded flex justify-center"
-                          title="Remove row"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setKarigarWorkSplits((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded flex justify-center shrink-0"
+                            title="Remove row"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
-                )}
+                  );
+                })()}
               </div>
 
               {activeStage.stage === 'packing' && (() => {
