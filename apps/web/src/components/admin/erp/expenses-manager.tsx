@@ -20,6 +20,7 @@ import {
   Truck,
   Coffee,
   Trash2,
+  Edit2,
   Calendar,
   CreditCard,
   Banknote,
@@ -60,6 +61,11 @@ export interface ExpenseRecord {
   invoice_bill_no?: string;
   batch_reference?: string;
   notes?: string;
+  gst_rate?: number;
+  gst_amount?: number;
+  supplier_gstin?: string | null;
+  is_itc_eligible?: boolean;
+  tds_amount?: number;
   metadata?: Record<string, any> | null;
   created_at: string;
   category?: ExpenseCategory;
@@ -104,14 +110,19 @@ export default function ExpensesManager({
     setStats(initialStats);
   }, [initialStats]);
 
-  // Filters
+  // Filters & Tabs
+  const [activeTab, setActiveTab] = useState<'vouchers' | 'analytics'>('vouchers');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedPaymentMode, setSelectedPaymentMode] = useState('all');
+  const [datePreset, setDatePreset] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [sortMode, setSortMode] = useState<'latest' | 'doc_date'>('latest');
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -269,6 +280,27 @@ export default function ExpensesManager({
     }
   };
 
+  const openEditModal = (exp: ExpenseRecord) => {
+    setEditingId(exp.id);
+    setTitle(exp.title || '');
+    setAmount(String(exp.amount || ''));
+    setCategoryId(exp.category_id || '');
+    setExpenseDate(exp.expense_date || new Date().toISOString().split('T')[0]);
+    setPaymentMode(exp.payment_mode || 'cash');
+    setPayeeVendor(exp.payee_vendor || '');
+    setInvoiceBillNo(exp.invoice_bill_no || '');
+    setBatchReference(exp.batch_reference || '');
+    setNotes(exp.notes || '');
+    setGstRate(String(exp.gst_rate ?? 0));
+    setGstAmount(exp.gst_amount ? String(exp.gst_amount) : '');
+    setSupplierGstin(exp.supplier_gstin || '');
+    setIsItcEligible(Boolean(exp.is_itc_eligible));
+    setTdsAmount(exp.tds_amount ? String(exp.tds_amount) : '');
+    setFormError('');
+    setOcrSuccessMsg('');
+    setShowModal(true);
+  };
+
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !amount || Number(amount) <= 0) {
@@ -282,9 +314,10 @@ export default function ExpensesManager({
     try {
       const catObj = categories.find((c) => c.id === categoryId);
       const res = await fetch('/api/admin/erp/expenses', {
-        method: 'POST',
+        method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(editingId ? { id: editingId } : {}),
           title,
           amount: Number(amount),
           category_id: categoryId || null,
@@ -310,6 +343,7 @@ export default function ExpensesManager({
       }
 
       // Reset form & close
+      setEditingId(null);
       setTitle('');
       setAmount('');
       setPayeeVendor('');
@@ -351,12 +385,25 @@ export default function ExpensesManager({
 
   // Filtered & Sorted List (Latest Entry first by default, or Expense Date)
   const filteredExpenses = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 86400000).toISOString().split('T')[0];
+    const monthPrefix = todayStr.slice(0, 7);
+
     const matched = expenses.filter((item) => {
       if (selectedCategory !== 'all' && item.category_id !== selectedCategory) {
         return false;
       }
       if (selectedPaymentMode !== 'all' && item.payment_mode !== selectedPaymentMode) {
         return false;
+      }
+      const d = String(item.expense_date || '').slice(0, 10);
+      if (datePreset === 'today' && d !== todayStr) return false;
+      if (datePreset === 'week' && d < weekAgo) return false;
+      if (datePreset === 'month' && !d.startsWith(monthPrefix)) return false;
+      if (datePreset === 'custom') {
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
       }
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -373,7 +420,12 @@ export default function ExpensesManager({
     return sortMode === 'latest'
       ? sortByLatest(matched, (x) => x.created_at, (x) => x.expense_date)
       : sortByLatest(matched, (x) => x.expense_date, (x) => x.created_at);
-  }, [expenses, selectedCategory, selectedPaymentMode, search, sortMode]);
+  }, [expenses, selectedCategory, selectedPaymentMode, datePreset, fromDate, toDate, search, sortMode]);
+
+  const filteredTotal = useMemo(
+    () => filteredExpenses.reduce((sum, x) => sum + Number(x.amount || 0), 0),
+    [filteredExpenses]
+  );
 
   const getCategoryIcon = (name: string) => {
     const l = name.toLowerCase();
@@ -430,7 +482,7 @@ export default function ExpensesManager({
             type="file"
             ref={fileInputRef}
             onChange={handleScanBill}
-            accept="image/*"
+            accept="image/*,.pdf"
             capture="environment"
             className="hidden"
           />
@@ -457,13 +509,15 @@ export default function ExpensesManager({
           </button>
           <button
             onClick={() => {
+              setEditingId(null);
               if (categories.length > 0 && !categoryId) {
                 setCategoryId(categories[0].id);
               }
               setOcrSuccessMsg('');
+              setFormError('');
               setShowModal(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#14532D] hover:bg-[#0F3F22] rounded-xl shadow-sm transition"
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#14532D] hover:bg-[#0F3F22] rounded-xl shadow-sm transition whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             Record Expense Voucher
@@ -471,70 +525,90 @@ export default function ExpensesManager({
         </div>
       </div>
 
-      {/* KPI Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-500">Total Factory OpEx</span>
-            <span className="p-2 bg-[#F0F7F2] rounded-xl text-[#14532D]">
-              <TrendingDown className="w-5 h-5" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+      {/* Compact Accountant KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-bold uppercase text-gray-500">Total OpEx</span>
+            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mt-0.5 font-mono">
               ₹{(stats?.totalSpent || 0).toLocaleString('en-IN')}
             </h2>
-            <p className="text-xs text-gray-400 mt-1">Recorded across {stats?.count || 0} vouchers</p>
+            <p className="text-[11px] text-gray-400">{stats?.count || 0} vouchers</p>
           </div>
+          <span className="p-2 bg-[#F0F7F2] rounded-xl text-[#14532D] shrink-0">
+            <TrendingDown className="w-4 h-4" />
+          </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-500">Current Month Burn</span>
-            <span className="p-2 bg-amber-50 rounded-xl text-amber-600">
-              <Zap className="w-5 h-5" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-bold uppercase text-gray-500">This Month</span>
+            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mt-0.5 font-mono">
               ₹{(stats?.thisMonthSpent || 0).toLocaleString('en-IN')}
             </h2>
-            <p className="text-xs text-gray-400 mt-1">Rent, power, salaries & consumables</p>
+            <p className="text-[11px] text-gray-400">Monthly burn</p>
           </div>
+          <span className="p-2 bg-amber-50 rounded-xl text-amber-600 shrink-0">
+            <Zap className="w-4 h-4" />
+          </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-500">Cash / Petty Register</span>
-            <span className="p-2 bg-emerald-50 rounded-xl text-emerald-600">
-              <Banknote className="w-5 h-5" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-bold uppercase text-gray-500">Cash / Petty</span>
+            <h2 className="text-lg sm:text-xl font-bold text-[#14532D] mt-0.5 font-mono">
               ₹{(stats?.cashSpent || 0).toLocaleString('en-IN')}
             </h2>
-            <p className="text-xs text-gray-400 mt-1">Floor disbursements & daily vouchers</p>
+            <p className="text-[11px] text-gray-400">Daily cash</p>
           </div>
+          <span className="p-2 bg-emerald-50 rounded-xl text-emerald-600 shrink-0">
+            <Banknote className="w-4 h-4" />
+          </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-500">Bank & UPI Transfers</span>
-            <span className="p-2 bg-[#F0F7F2] rounded-xl text-[#14532D]">
-              <CreditCard className="w-5 h-5" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+        <div className="bg-white p-4 rounded-xl border border-[#CFE0D5] shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-bold uppercase text-gray-500">Bank &amp; UPI</span>
+            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mt-0.5 font-mono">
               ₹{((stats?.bankSpent || 0) + (stats?.upiSpent || 0)).toLocaleString('en-IN')}
             </h2>
-            <p className="text-xs text-gray-400 mt-1">Direct RTGS, NEFT & official vendor bills</p>
+            <p className="text-[11px] text-gray-400">Digital &amp; bank</p>
           </div>
+          <span className="p-2 bg-[#F0F7F2] rounded-xl text-[#14532D] shrink-0">
+            <CreditCard className="w-4 h-4" />
+          </span>
         </div>
       </div>
 
-      {/* Category Breakdown & Cost Classification */}
+      {/* Workspace Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#CFE0D5] overflow-x-auto whitespace-nowrap">
+        <button
+          type="button"
+          onClick={() => setActiveTab('vouchers')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 -mb-px transition flex items-center gap-2 ${
+            activeTab === 'vouchers'
+              ? 'border-[#14532D] text-[#14532D]'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <Receipt className="w-4 h-4" />
+          <span>Expense Vouchers Register ({filteredExpenses.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('analytics')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 -mb-px transition flex items-center gap-2 ${
+            activeTab === 'analytics'
+              ? 'border-[#14532D] text-[#14532D]'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <PieChart className="w-4 h-4" />
+          <span>Category &amp; Costing Analytics</span>
+        </button>
+      </div>
+
+      {activeTab === 'analytics' && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Category Share */}
         <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
@@ -602,9 +676,56 @@ export default function ExpensesManager({
           </div>
         </div>
       </div>
+      )}
 
+      {activeTab === 'vouchers' && (
+      <>
       {/* Filter & Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row items-center gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { key: 'all', label: 'All Time' },
+                { key: 'today', label: 'Today' },
+                { key: 'week', label: 'Last 7 Days' },
+                { key: 'month', label: 'This Month' },
+                { key: 'custom', label: 'Custom Date' },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => setDatePreset(p.key)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                  datePreset === p.key
+                    ? 'bg-[#14532D] text-white'
+                    : 'bg-[#F0F7F2] text-gray-700 hover:bg-[#E3EFE7]'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {datePreset === 'custom' && (
+            <div className="flex items-center gap-2 text-xs">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="px-2.5 py-1 rounded-lg border border-[#CFE0D5]"
+              />
+              <span className="text-gray-400">to</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="px-2.5 py-1 rounded-lg border border-[#CFE0D5]"
+              />
+            </div>
+          )}
+        </div>
+      <div className="flex flex-col md:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -664,27 +785,32 @@ export default function ExpensesManager({
           </select>
         </div>
       </div>
+      </div>
 
       {/* Expense Vouchers Table */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-gray-900">
             Expense Vouchers ({filteredExpenses.length})
           </h2>
-          <span className="text-xs text-gray-400">Sorted by latest expense date</span>
+          <div className="flex items-center gap-3">
+            <span className="px-3 py-1 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5] text-xs font-bold text-[#14532D] font-mono">
+              Filtered Total: ₹{Math.round(filteredTotal).toLocaleString('en-IN')}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
+          <table className="w-full min-w-[920px] text-left text-sm text-gray-600">
             <thead className="bg-gray-50 text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-gray-100">
               <tr>
-                <th className="px-6 py-3.5">Voucher / Date</th>
-                <th className="px-6 py-3.5">Category</th>
-                <th className="px-6 py-3.5">Expense Title & Description</th>
-                <th className="px-6 py-3.5">Vendor / Bill No</th>
-                <th className="px-6 py-3.5">Payment Mode</th>
-                <th className="px-6 py-3.5 text-right">Amount (₹)</th>
-                <th className="px-6 py-3.5 text-center">Action</th>
+                <th className="px-4 py-3">Voucher / Date</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Expense Title & Description</th>
+                <th className="px-4 py-3">Vendor / Bill No</th>
+                <th className="px-4 py-3">Mode / GST</th>
+                <th className="px-4 py-3 text-right">Amount (₹)</th>
+                <th className="px-4 py-3 text-center sticky right-0 bg-gray-50 z-10">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -745,18 +871,33 @@ export default function ExpensesManager({
                         )}
                         {exp.payment_mode.replace('_', ' ').toUpperCase()}
                       </span>
+                      {Number(exp.gst_amount || 0) > 0 && (
+                        <div className="text-[10px] font-bold text-[#14532D] mt-1">
+                          GST ₹{Number(exp.gst_amount).toLocaleString('en-IN')}
+                          {exp.is_itc_eligible ? ' · ITC' : ''}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right font-bold text-gray-900 text-base">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-right font-bold text-gray-900 text-base font-mono">
                       ₹{Number(exp.amount).toLocaleString('en-IN')}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-center sticky right-0 bg-white z-10">
+                      <div className="inline-flex items-center gap-1">
                         <ProofDocBadge
                           path={exp.metadata?.proof_path}
                           name={exp.metadata?.proof_name}
                           contentType={exp.metadata?.proof_type}
                         />
                         <button
+                          type="button"
+                          onClick={() => openEditModal(exp)}
+                          className="p-1.5 rounded-lg text-gray-500 hover:text-[#14532D] hover:bg-[#F0F7F2] transition"
+                          title="Edit Voucher"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleDeleteExpense(exp.id, exp.voucher_no)}
                           className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition"
                           title="Delete Voucher"
@@ -772,15 +913,19 @@ export default function ExpensesManager({
           </table>
         </div>
       </div>
+      </>
+      )}
 
-      {/* Record Expense Modal */}
+      {/* Record / Edit Expense Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50 shrink-0">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-rose-600" />
-                <h2 className="text-base sm:text-lg font-bold text-gray-900">Record Expense Voucher</h2>
+                <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                  {editingId ? 'Edit Expense Voucher' : 'Record Expense Voucher'}
+                </h2>
               </div>
               <button
                 onClick={() => setShowModal(false)}

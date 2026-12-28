@@ -303,6 +303,102 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PUT(request: NextRequest) {
+  try {
+    const auth = await verifyApiPermission(['erp_expenses', 'erp_overview']);
+    if (!auth.allowed) {
+      return NextResponse.json(
+        { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
+        { status: auth.status }
+      );
+    }
+
+    const supabase = createClient() as any;
+    const body = await request.json();
+    const {
+      id,
+      title,
+      amount,
+      category_id,
+      category_name,
+      expense_date,
+      payment_mode,
+      payee_vendor,
+      invoice_bill_no,
+      batch_reference,
+      notes,
+      gst_rate = 0,
+      gst_amount = 0,
+      supplier_gstin,
+      is_itc_eligible = false,
+      tds_amount = 0,
+    } = body;
+
+    if (!id || !title || !amount || Number(amount) <= 0) {
+      return NextResponse.json(
+        { error: 'Valid voucher ID, title, and positive amount are required' },
+        { status: 400 }
+      );
+    }
+
+    const updatePayload: Record<string, any> = {
+      title: String(title).trim(),
+      amount: round2(Number(amount)),
+      category_id: category_id || null,
+      category_name: category_name || 'General Factory Overhead',
+      expense_date: expense_date || new Date().toISOString().split('T')[0],
+      payment_mode: payment_mode || 'cash',
+      payee_vendor: payee_vendor ? String(payee_vendor).trim() : null,
+      invoice_bill_no: invoice_bill_no ? String(invoice_bill_no).trim() : null,
+      batch_reference: batch_reference ? String(batch_reference).trim() : null,
+      notes: notes ? String(notes).trim() : null,
+      gst_rate: round2(Number(gst_rate) || 0),
+      gst_amount: round2(Number(gst_amount) || 0),
+      supplier_gstin: supplier_gstin ? String(supplier_gstin).trim().toUpperCase() : null,
+      is_itc_eligible: Boolean(is_itc_eligible),
+      tds_amount: round2(Number(tds_amount) || 0),
+      updated_at: new Date().toISOString(),
+    };
+
+    let { data, error } = await supabase
+      .from('erp_expenses')
+      .update(updatePayload)
+      .eq('id', id)
+      .select(`*, category:erp_expense_categories(id, code, name, is_direct_cost)`)
+      .single();
+
+    if (error && String(error.message || '').toLowerCase().includes('column')) {
+      const { gst_rate: _1, gst_amount: _2, supplier_gstin: _3, is_itc_eligible: _4, tds_amount: _5, updated_at: _6, ...legacyUpdate } = updatePayload;
+      const retry = await supabase
+        .from('erp_expenses')
+        .update(legacyUpdate)
+        .eq('id', id)
+        .select(`*, category:erp_expense_categories(id, code, name, is_direct_cost)`)
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
+    if (error) throw error;
+
+    await logUserActivity({
+      user: auth.user,
+      entityType: 'expense',
+      entityId: id,
+      action: 'expense_updated',
+      description: `Updated expense voucher "${updatePayload.title}" (₹${updatePayload.amount})`,
+    });
+
+    return NextResponse.json({ success: true, expense: data });
+  } catch (error: any) {
+    console.error('Error updating expense:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to update expense' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const auth = await verifyApiPermission(['erp_expenses', 'erp_overview']);
