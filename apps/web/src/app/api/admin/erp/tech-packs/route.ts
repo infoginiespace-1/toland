@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { getDirectorForUser, isDirectorUser, isProtectedOwner } from '@/lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = await verifyApiPermission('erp_production');
+    const auth = await verifyApiPermission(['erp_tech_packs', 'erp_production']);
     if (!auth.allowed) {
       return NextResponse.json(
         { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await verifyApiPermission('erp_production');
+    const auth = await verifyApiPermission(['erp_tech_packs', 'erp_production']);
     if (!auth.allowed) {
       return NextResponse.json(
         { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },
@@ -261,12 +262,32 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'tech_pack_id and approval_status required' }, { status: 400 });
       }
 
+      const isFinalDecision =
+        approval_status === 'approved_gold_seal' || approval_status === 'rejected_alteration';
+      const canFinalApprove =
+        isDirectorUser(auth.user) || isProtectedOwner(auth.user?.email, auth.user?.phone);
+      if (isFinalDecision && !canFinalApprove) {
+        return NextResponse.json(
+          {
+            error:
+              'Sirf Directors (Sonu, Shubhjeet, Abhay) ya Super Admin (Md Dawood) hi Final Cutting Approve kar sakte hain. Cutting Master Naap Chart aur Sample Check save kar sakte hain.',
+          },
+          { status: 403 }
+        );
+      }
+
+      const director = getDirectorForUser(auth.user);
+      const approverName =
+        approved_by ||
+        director?.name ||
+        (isProtectedOwner(auth.user?.email, auth.user?.phone) ? 'Md Dawood (Super Admin)' : undefined);
+
       const updatePayload: any = {
         approval_status,
         updated_at: new Date().toISOString(),
       };
       if (sample_stage) updatePayload.sample_stage = sample_stage;
-      if (approved_by) updatePayload.approved_by = approved_by;
+      if (approverName) updatePayload.approved_by = approverName;
       if (approval_status === 'approved_gold_seal') {
         updatePayload.approved_at = new Date().toISOString();
       }

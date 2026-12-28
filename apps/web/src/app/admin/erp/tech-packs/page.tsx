@@ -1,11 +1,18 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { verifyApiPermission } from '@/lib/admin-auth';
+import { isDirectorUser, isProtectedOwner } from '@/lib/rbac';
 import { TechPacksManager } from '@/components/admin/erp/tech-packs-manager';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminErpTechPacksPage() {
   const supabase = createClient() as any;
+  const auth = await verifyApiPermission(['erp_tech_packs', 'erp_production']);
+  const canFinalApprove = Boolean(
+    auth.user &&
+      (isDirectorUser(auth.user) || isProtectedOwner(auth.user.email, auth.user.phone))
+  );
 
   const [
     { data: techPacks },
@@ -30,6 +37,7 @@ export default async function AdminErpTechPacksPage() {
         initialTechPacks={techPacks || []}
         products={products || []}
         washRecipes={washRecipes || []}
+        canFinalApprove={canFinalApprove}
       />
     </div>
   );

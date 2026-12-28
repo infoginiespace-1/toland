@@ -97,6 +97,7 @@ interface TechPacksManagerProps {
   initialTechPacks: TechPackItem[];
   products: Array<{ id: string; name: string; slug: string }>;
   washRecipes: Array<{ id: string; recipe_name: string; wash_type: string }>;
+  canFinalApprove?: boolean;
 }
 
 const STAGES_LIST: Array<{ key: TechPackItem['sample_stage']; label: string; desc: string }> = [
@@ -111,6 +112,7 @@ export function TechPacksManager({
   initialTechPacks,
   products,
   washRecipes,
+  canFinalApprove = true,
 }: TechPacksManagerProps) {
   const router = useRouter();
 
@@ -491,7 +493,11 @@ export function TechPacksManager({
                       <Ruler className="w-3.5 h-3.5" />
                       <span>Sample Naap Check Karein</span>
                     </button>
-                    {selectedTechPack.approval_status !== 'approved_gold_seal' ? (
+                    {!canFinalApprove ? (
+                      <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                        Final Approval: Sirf Directors / Super Admin
+                      </span>
+                    ) : selectedTechPack.approval_status !== 'approved_gold_seal' ? (
                       <button
                         onClick={() => handleUpdateApproval('approved_gold_seal', 'pp_sample')}
                         className="px-3.5 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
