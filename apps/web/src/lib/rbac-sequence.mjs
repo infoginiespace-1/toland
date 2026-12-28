@@ -39,7 +39,7 @@ export const ERP_PERMISSION_ITEMS = [
   { key: 'erp_warehouse_bins', label: 'Warehouse Racks & Bins', href: '/admin/erp/warehouse-bins', description: 'Zone, rack & bin locations', subGroup: '1. Materials & Stock' },
 
   // Stage 2: Design & Specs
-  { key: 'erp_tech_packs', label: 'Design Spec Sheets', href: '/admin/erp/tech-packs', description: 'Garment specs & Gold Seal sign-off', subGroup: '2. Design & Specs' },
+  { key: 'erp_tech_packs', label: 'Cutting & Size Chart', href: '/admin/erp/tech-packs', description: 'Size 28–38 naap, sikudan % & cutting sheet', subGroup: '2. Design & Specs' },
   { key: 'erp_boms', label: 'Material Formula (BOM)', href: '/admin/erp/boms', description: 'Per-piece fabric & trim recipes', subGroup: '2. Design & Specs' },
   { key: 'erp_washing_recipes', label: 'Washing Recipes', href: '/admin/erp/washing-recipes', description: 'Enzyme, pumice & wash cards', subGroup: '2. Design & Specs' },
   { key: 'erp_machines', label: 'Machines & Maintenance', href: '/admin/erp/machines', description: 'Machine assets & downtime logs', subGroup: '2. Design & Specs' },

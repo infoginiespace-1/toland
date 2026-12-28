@@ -265,7 +265,7 @@ export function ErpOverviewClient({
           erp_fabric_rolls: { icon: Disc, colorClass: 'bg-indigo-50 text-indigo-700', subtitle: 'Thaan QR & Lot Shades' },
           erp_warehouse_bins: { icon: Grid, colorClass: 'bg-emerald-50 text-emerald-700', subtitle: 'Zone & Rack Mapping' },
           erp_stock_ledger: { icon: Package, colorClass: 'bg-slate-100 text-slate-700', subtitle: 'Inward/Outward Stock Audit' },
-          erp_tech_packs: { icon: Ruler, colorClass: 'bg-cyan-50 text-cyan-700', subtitle: 'POM Specs & Gold Seal' },
+          erp_tech_packs: { icon: Ruler, colorClass: 'bg-cyan-50 text-cyan-700', subtitle: 'Size 28–38 Naap & Cutting Sheet' },
           erp_boms: { icon: Layers, colorClass: 'bg-teal-50 text-teal-700', subtitle: `${boms.length} BOM Recipe Lines` },
           erp_washing_recipes: { icon: Sparkles, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: 'Chemical & Enzyme Cards' },
           erp_production: { icon: Layers, colorClass: 'bg-[#F0F7F2] text-[#14532D]', subtitle: `${inProgressProduction.length} Active Floor Batches` },

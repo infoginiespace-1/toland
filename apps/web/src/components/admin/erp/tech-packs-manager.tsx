@@ -100,11 +100,11 @@ interface TechPacksManagerProps {
 }
 
 const STAGES_LIST: Array<{ key: TechPackItem['sample_stage']; label: string; desc: string }> = [
-  { key: 'proto_sample', label: '1. Proto Sample', desc: 'First pattern & silhouette test' },
-  { key: 'fit_sample', label: '2. Fit Sample', desc: 'Live mannequin balance & crotch curve' },
-  { key: 'wash_sample', label: '3. Wash & Shrinkage', desc: 'Pre vs post-wash shrinkage check' },
-  { key: 'pp_sample', label: '4. Pre-Production (PP)', desc: 'Gold Seal sign-off before cutting' },
-  { key: 'top_sample', label: '5. TOP Sample', desc: 'Top of Production bulk run verification' },
+  { key: 'proto_sample', label: '1. Pehla Sample', desc: 'First cutting & pattern test' },
+  { key: 'fit_sample', label: '2. Fitting Check', desc: 'Waist, thigh & fitting balance' },
+  { key: 'wash_sample', label: '3. Wash Check', desc: 'Wash ke baad sikudan check' },
+  { key: 'pp_sample', label: '4. Final Bulk OK', desc: 'Cutting ke liye final approve' },
+  { key: 'top_sample', label: '5. Running Lot OK', desc: 'Chalu bulk lot ka naap check' },
 ];
 
 export function TechPacksManager({
@@ -128,6 +128,7 @@ export function TechPacksManager({
   const [filterStage, setFilterStage] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [measureUnit, setMeasureUnit] = useState<'inch' | 'cm'>('inch');
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -340,27 +341,27 @@ export function TechPacksManager({
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-              Tech Pack &amp; Garment Spec Measurement Sheet
+              Cutting Naap &amp; Size Chart (Design Blueprint)
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Graded points of measure (POM), shrinkage calculations, pattern balance &amp; sampling gold seal approvals
+              Har design ka size 28–38 naap, washing sikudan (shrinkage) margin, aur cutting master ke liye print sheet.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#CFE0D5]/60">
           <ModuleExportBar
-            moduleTitle="Tech Packs & Garment Specs"
-            filePrefix="TOLAND-Tech-Packs"
+            moduleTitle="Cutting Naap & Size Chart"
+            filePrefix="TOLAND-Cutting-Size-Chart"
             columns={[
               { header: 'Style Code', key: 'style_code' },
-              { header: 'Style Name', key: 'style_name' },
+              { header: 'Design Name', key: 'style_name' },
               { header: 'Fit Type', key: 'fit_type' },
               { header: 'Stage', key: 'sample_stage' },
               { header: 'Approval', key: 'approval_status' },
             ]}
             rows={filteredTechPacks}
-            summaryPairs={[{ label: 'Tech Packs', value: filteredTechPacks.length }]}
+            summaryPairs={[{ label: 'Designs', value: filteredTechPacks.length }]}
           />
           <button
             onClick={() => refreshData()}
@@ -377,7 +378,7 @@ export function TechPacksManager({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CFE0D5] text-xs font-semibold text-[#14532D] bg-[#F0F7F2] hover:bg-[#E3EFE7] transition shadow-subtle disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Print Master Tech Pack</span>
+            <span>Print Cutting Sheet</span>
           </button>
 
           <button
@@ -385,7 +386,7 @@ export function TechPacksManager({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#14532D]/90 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Tech Pack Style</span>
+            <span>Naya Design / Naap</span>
           </button>
         </div>
       </div>
@@ -395,7 +396,7 @@ export function TechPacksManager({
         {/* Left Column: Style Directory */}
         <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CFE0D5] shadow-sm p-4 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">Styles &amp; Tech Packs</h3>
+            <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">Designs &amp; Naap List</h3>
             <span className="text-xs font-bold text-gray-400">({filteredTechPacks.length})</span>
           </div>
 
@@ -475,20 +476,20 @@ export function TechPacksManager({
                         }`}
                       >
                         {selectedTechPack.approval_status === 'approved_gold_seal'
-                          ? '★ GOLD SEAL APPROVED'
-                          : 'UNDER SAMPLING'}
+                          ? '★ CUTTING APPROVED'
+                          : 'SAMPLE CHECK CHALU HAI'}
                       </span>
                     </div>
                     <h2 className="text-lg font-black text-slate-900 mt-2">{selectedTechPack.style_name}</h2>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setMeasureModalOpen(true)}
                       className="px-3 py-1.5 rounded-xl border border-[#CFE0D5] bg-[#F0F7F2] hover:bg-[#E3EFE7] text-[#14532D] text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                     >
                       <Ruler className="w-3.5 h-3.5" />
-                      <span>Audit Sample Measurement</span>
+                      <span>Sample Naap Check Karein</span>
                     </button>
                     {selectedTechPack.approval_status !== 'approved_gold_seal' ? (
                       <button
@@ -496,14 +497,14 @@ export function TechPacksManager({
                         className="px-3.5 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#14532D]/90 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Approve Gold Seal</span>
+                        <span>Final Cutting Approve Karein</span>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleUpdateApproval('rejected_alteration')}
                         className="px-3 py-1.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-bold transition"
                       >
-                        Revoke Approval
+                        Approval Hatayein
                       </button>
                     )}
                   </div>
@@ -512,7 +513,7 @@ export function TechPacksManager({
                 {/* Sampling Stage Stepper */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
-                    Sampling Progress Stage:
+                    Sample Progress Stage:
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {STAGES_LIST.map((st, i) => {
@@ -538,10 +539,10 @@ export function TechPacksManager({
                 {/* Tech Specs Summary Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[11px] uppercase font-bold text-gray-500 block">Fabric Specification</span>
+                    <span className="text-[11px] uppercase font-bold text-gray-500 block">Kapda (Fabric Details)</span>
                     <strong className="text-slate-900 block mt-0.5">{selectedTechPack.fabric_details}</strong>
                     <span className="text-[11px] text-gray-500 mt-1 block">
-                      Shrinkage: Warp {selectedTechPack.shrinkage_warp_pct}% · Weft {selectedTechPack.shrinkage_weft_pct}%
+                      Lambai Sikudan: {selectedTechPack.shrinkage_warp_pct}% · Chaudai Sikudan: {selectedTechPack.shrinkage_weft_pct}%
                     </span>
                   </div>
 
@@ -561,53 +562,81 @@ export function TechPacksManager({
                 </div>
               </div>
 
-              {/* Graded Spec Measurement Sheet (POM Table) */}
-              <div className="bg-white p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
+              {/* Graded Spec Measurement Sheet (Size 28-38 Naap Table) */}
+              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#CFE0D5] shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900">Graded Points of Measure (POM) Matrix</h3>
+                    <h3 className="text-sm font-black text-slate-900">Size 28 se 38 Naap Table (Cutting Chart)</h3>
                     <p className="text-xs text-gray-500">
-                      Standard measurement specs in cm across sizes 28 to 38 (Tolerances included)
+                      {measureUnit === 'inch'
+                        ? 'Naap Inches me dikh raha hai (Cutting Master mode)'
+                        : 'Naap CM me dikh raha hai (Margin/Tolerance ke sath)'}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold px-2.5 py-1 bg-[#F0F7F2] text-[#14532D] rounded-lg border border-[#CFE0D5]">
-                    Fit: {selectedTechPack.fit_type}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <div className="inline-flex rounded-lg border border-[#CFE0D5] bg-[#F0F7F2] p-0.5 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setMeasureUnit('inch')}
+                        className={`px-2.5 py-1 rounded-md transition ${
+                          measureUnit === 'inch' ? 'bg-[#14532D] text-white' : 'text-slate-700'
+                        }`}
+                      >
+                        Inches
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMeasureUnit('cm')}
+                        className={`px-2.5 py-1 rounded-md transition ${
+                          measureUnit === 'cm' ? 'bg-[#14532D] text-white' : 'text-slate-700'
+                        }`}
+                      >
+                        CM
+                      </button>
+                    </div>
+                    <span className="text-xs font-semibold px-2.5 py-1 bg-[#F0F7F2] text-[#14532D] rounded-lg border border-[#CFE0D5]">
+                      Fit: {selectedTechPack.fit_type}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700">
                     <thead className="bg-[#F0F7F2]/60 text-slate-800 font-bold border-y border-[#CFE0D5]">
                       <tr>
-                        <th className="py-2.5 px-3">POM Code</th>
-                        <th className="py-2.5 px-3">Measurement Point</th>
-                        <th className="py-2.5 px-2 text-center">Tol (±cm)</th>
-                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">S-28</th>
-                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">S-30</th>
+                        <th className="py-2.5 px-3">Code</th>
+                        <th className="py-2.5 px-3">Naap Point</th>
+                        <th className="py-2.5 px-2 text-center">Margin (±{measureUnit})</th>
+                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">28</th>
+                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">30</th>
                         <th className="py-2.5 px-2 text-center font-bold text-[#14532D] bg-[#14532D]/10">
-                          S-32 (Base)
+                          32 (Base)
                         </th>
-                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">S-34</th>
-                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">S-36</th>
-                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">S-38</th>
+                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">34</th>
+                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">36</th>
+                        <th className="py-2.5 px-2 text-center font-bold text-slate-900">38</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-mono">
-                      {currentSpecs.map((spec) => (
+                      {currentSpecs.map((spec) => {
+                        const fmt = (cmVal: number) =>
+                          measureUnit === 'inch' ? (cmVal / 2.54).toFixed(2) : cmVal.toFixed(1);
+                        return (
                         <tr key={spec.pom_code} className="hover:bg-slate-50 transition">
                           <td className="py-2 px-3 font-bold text-gray-500 font-sans">{spec.pom_code}</td>
                           <td className="py-2 px-3 font-semibold text-slate-900 font-sans">{spec.name}</td>
-                          <td className="py-2 px-2 text-center text-gray-500 font-sans">±{spec.tol_cm}</td>
-                          <td className="py-2 px-2 text-center">{spec.s28.toFixed(1)}</td>
-                          <td className="py-2 px-2 text-center">{spec.s30.toFixed(1)}</td>
+                          <td className="py-2 px-2 text-center text-gray-500 font-sans">±{fmt(spec.tol_cm)}</td>
+                          <td className="py-2 px-2 text-center">{fmt(spec.s28)}</td>
+                          <td className="py-2 px-2 text-center">{fmt(spec.s30)}</td>
                           <td className="py-2 px-2 text-center font-bold text-[#14532D] bg-[#14532D]/5">
-                            {spec.s32.toFixed(1)}
+                            {fmt(spec.s32)}
                           </td>
-                          <td className="py-2 px-2 text-center">{spec.s34.toFixed(1)}</td>
-                          <td className="py-2 px-2 text-center">{spec.s36.toFixed(1)}</td>
-                          <td className="py-2 px-2 text-center">{spec.s38.toFixed(1)}</td>
+                          <td className="py-2 px-2 text-center">{fmt(spec.s34)}</td>
+                          <td className="py-2 px-2 text-center">{fmt(spec.s36)}</td>
+                          <td className="py-2 px-2 text-center">{fmt(spec.s38)}</td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -683,7 +712,7 @@ export function TechPacksManager({
                 <span className="w-8 h-8 rounded-xl bg-[#14532D]/10 text-[#14532D] flex items-center justify-center">
                   <Ruler className="w-4 h-4" />
                 </span>
-                <h3 className="text-base font-black text-slate-900">Create New Garment Tech Pack</h3>
+                <h3 className="text-base font-black text-slate-900">Naya Design &amp; Cutting Naap Banayein</h3>
               </div>
               <button
                 onClick={() => setCreateModalOpen(false)}
@@ -691,6 +720,30 @@ export function TechPacksManager({
               >
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
+              <span className="font-bold text-[#14532D]">1-Click Template:</span>
+              {[
+                { code: 'TLD-BAGGY-01', name: 'Baggy Fit Denim Jeans', fit: 'Loose Baggy', warp: '3.0', weft: '2.0' },
+                { code: 'TLD-NRW-01', name: 'Narrow Fit Stretch Jeans', fit: 'Slim Straight', warp: '2.5', weft: '1.5' },
+                { code: 'TLD-STR-01', name: 'Straight Fit Classic Jeans', fit: 'Regular Fit', warp: '3.0', weft: '2.0' },
+              ].map((tpl) => (
+                <button
+                  key={tpl.code}
+                  type="button"
+                  onClick={() => {
+                    setNewStyleCode(tpl.code);
+                    setNewStyleName(tpl.name);
+                    setNewFitType(tpl.fit);
+                    setNewShrinkageWarp(tpl.warp);
+                    setNewShrinkageWeft(tpl.weft);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#CFE0D5] font-semibold text-slate-800 hover:border-[#14532D]"
+                >
+                  {tpl.name}
+                </button>
+              ))}
             </div>
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
