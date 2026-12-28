@@ -24,6 +24,8 @@ export default async function AdminProductionPage({
     { data: karigars },
     { data: washingRecipes },
     { data: warehouseBins },
+    { data: operationRates },
+    { data: stageChallans },
   ] = await Promise.all([
     supabase
       .from('production_orders')
@@ -68,6 +70,16 @@ export default async function AdminProductionPage({
       .from('erp_warehouse_bins')
       .select('id, zone_code, bin_code, aisle, rack, description')
       .order('zone_code', { ascending: true }),
+    (supabase as any)
+      .from('erp_operation_rates')
+      .select('id, name, section, piece_rate')
+      .order('section', { ascending: true }),
+    (supabase as any)
+      .from('erp_job_work_challans')
+      .select('id, challan_no, production_order_id, process_stage, karigar_id, qty_returned, qty_rejected, total_wage, notes, karigar:erp_karigars(id, name)')
+      .not('production_order_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(500),
   ]);
 
   const hydratedOrders = (productionOrders || []) as any[];
@@ -115,6 +127,8 @@ export default async function AdminProductionPage({
           name: r.recipe_name || r.name || r.recipe_code || 'Wash Recipe',
         }))}
         warehouseBins={(warehouseBins || []) as any[]}
+        operationRates={(operationRates || []) as any[]}
+        stageChallans={(stageChallans || []) as any[]}
         initialProductId={searchParams?.product}
         initialVariantId={searchParams?.variant}
       />

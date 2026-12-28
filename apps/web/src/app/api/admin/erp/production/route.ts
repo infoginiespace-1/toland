@@ -12,6 +12,8 @@ import {
   computeCuttingFabricMetrics,
   decodeStageMeta,
   encodeStageAssignedWithMeta,
+  buildStageChallanUpsertPayload,
+  KarigarWorkSplitEntry,
   StageMetadata,
 } from '@/lib/production-stages-helper';
 
@@ -682,41 +684,84 @@ export async function PUT(request: NextRequest) {
         .eq('stage', nextStageName);
     }
 
-    // Optional Auto-Create Karigar Job Work Challan from Stitching Stage
-    if (
-      currentStage.stage === 'stitching' &&
-      Boolean(body.auto_create_challan) &&
-      nextMeta.master_id &&
-      outQty > 0
-    ) {
+    // All-Stage Idempotent Karigar Job Work Challan Sync (Cutting, Stitching, Washing, Finishing, Packing)
+    const rawSplitEntries: KarigarWorkSplitEntry[] = Array.isArray(body.karigar_work_entries)
+      ? body.karigar_work_entries.filter((e: any) => e && e.karigar_id && Number(e.qty_ok || 0) > 0)
+      : [];
+
+    const challanEntriesToSync: KarigarWorkSplitEntry[] =
+      rawSplitEntries.length > 0
+        ? rawSplitEntries
+        : Boolean(body.auto_create_challan) && nextMeta.master_id && outQty > 0
+        ? [
+            {
+              karigar_id: nextMeta.master_id,
+              qty_ok: outQty,
+              qty_reject:
+                currentStage.stage === 'stitching'
+                  ? Number(nextMeta.reject_qty || scrapQty || 0)
+                  : scrapQty,
+            },
+          ]
+        : [];
+
+    if (challanEntriesToSync.length > 0) {
       try {
-        const { data: karRow } = (await (supabase as any)
-          .from('erp_karigars')
-          .select('id, rate_per_piece')
-          .eq('id', nextMeta.master_id)
-          .single()) as any;
-        const rate = Number(karRow?.rate_per_piece || 28);
-        const totalWage = Math.round(outQty * rate * 100) / 100;
+        const adminDb = createAdminClient() as any;
         const todayStr = new Date().toISOString().split('T')[0];
-        const challanNo = `CH-ST-${todayStr.replace(/-/g, '').slice(2)}-${Math.floor(100 + Math.random() * 900)}`;
-        await (supabase as any).from('erp_job_work_challans').insert({
-          challan_no: challanNo,
-          karigar_id: nextMeta.master_id,
-          production_order_id,
-          process_stage: 'stitching',
-          qty_issued: Number(currentStage.qty_in || outQty),
-          qty_returned: outQty,
-          qty_rejected: Number(nextMeta.reject_qty || 0),
-          rate_per_piece: rate,
-          total_wage: totalWage,
-          paid_amount: 0,
-          payment_status: 'unpaid',
-          status: mark_stage_complete ? 'completed' : 'issued',
-          issued_date: todayStr,
-          notes: 'Auto from Stitching Stage',
-        });
-      } catch {
-        // Non-blocking challan creation
+
+        for (const entry of challanEntriesToSync) {
+          let resolvedRate = Number(entry.rate_per_piece || 0);
+          if (resolvedRate <= 0) {
+            const { data: karRow } = (await adminDb
+              .from('erp_karigars')
+              .select('id, rate_per_piece')
+              .eq('id', entry.karigar_id)
+              .single()) as any;
+            resolvedRate = Number(karRow?.rate_per_piece || 0);
+          }
+
+          const payload = buildStageChallanUpsertPayload({
+            productionOrderId: production_order_id,
+            stage: currentStage.stage,
+            karigarId: entry.karigar_id,
+            operationName: entry.operation_name,
+            qtyOk: Number(entry.qty_ok || 0),
+            qtyReject: Number(entry.qty_reject || 0),
+            stageQtyIn: Number(currentStage.qty_in || outQty),
+            ratePerPiece: resolvedRate,
+            markStageComplete: Boolean(mark_stage_complete),
+            todayStr,
+          });
+
+          const { data: existingChallan } = (await adminDb
+            .from('erp_job_work_challans')
+            .select('id')
+            .eq('production_order_id', production_order_id)
+            .eq('process_stage', currentStage.stage)
+            .eq('karigar_id', entry.karigar_id)
+            .eq('notes', payload.notes)
+            .maybeSingle()) as any;
+
+          if (existingChallan?.id) {
+            await adminDb
+              .from('erp_job_work_challans')
+              .update({
+                qty_issued: payload.qty_issued,
+                qty_returned: payload.qty_returned,
+                qty_rejected: payload.qty_rejected,
+                rate_per_piece: payload.rate_per_piece,
+                total_wage: payload.total_wage,
+                status: payload.status,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', existingChallan.id);
+          } else {
+            await adminDb.from('erp_job_work_challans').insert(payload);
+          }
+        }
+      } catch (challanErr) {
+        console.warn('[Stage Challan Sync Warning]:', challanErr);
       }
     }
 

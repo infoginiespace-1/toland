@@ -4,6 +4,7 @@ import {
   computeCuttingFabricMetrics,
   encodeStageAssignedWithMeta,
   decodeStageMeta,
+  buildStageChallanUpsertPayload,
 } from '../apps/web/src/lib/production-stages-helper.ts';
 
 function evaluateApprovalVotes(votes, requiredCount) {
@@ -110,5 +111,28 @@ describe('3-Director Approvals & Sehmati Evaluation Suite', () => {
       ),
       'approved'
     );
+  });
+
+  it('builds stage challan payload across washing/finishing/packing with operation tag and wage calculation', () => {
+    const p1 = buildStageChallanUpsertPayload({
+      productionOrderId: 'ord-76',
+      stage: 'washing',
+      karigarId: 'kar-1',
+      operationName: 'Enzyme Stone Wash',
+      qtyOk: 120,
+      qtyReject: 3,
+      stageQtyIn: 125,
+      ratePerPiece: 60,
+      markStageComplete: true,
+      todayStr: '2026-12-28',
+    });
+    assert.equal(p1.process_stage, 'washing');
+    assert.equal(p1.qty_issued, 125);
+    assert.equal(p1.qty_returned, 120);
+    assert.equal(p1.qty_rejected, 3);
+    assert.equal(p1.total_wage, 7200);
+    assert.equal(p1.status, 'completed');
+    assert.match(p1.challan_no, /^CH-WA-261228-/);
+    assert.equal(p1.notes, 'Auto from Washing Stage (Enzyme Stone Wash)');
   });
 });

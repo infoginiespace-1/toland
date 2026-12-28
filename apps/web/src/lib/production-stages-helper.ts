@@ -144,3 +144,65 @@ export function buildDefaultStagesPayload(
         }
   );
 }
+
+export interface KarigarWorkSplitEntry {
+  karigar_id: string;
+  karigar_name?: string;
+  operation_name?: string;
+  qty_ok: number;
+  qty_reject?: number;
+  rate_per_piece?: number;
+}
+
+const STAGE_CHALLAN_PREFIX: Record<string, string> = {
+  cutting: 'CH-CU',
+  stitching: 'CH-ST',
+  washing: 'CH-WA',
+  finishing: 'CH-FI',
+  packing: 'CH-PA',
+};
+
+export function buildStageChallanUpsertPayload(params: {
+  productionOrderId: string;
+  stage: string;
+  karigarId: string;
+  operationName?: string | null;
+  qtyOk: number;
+  qtyReject?: number;
+  stageQtyIn?: number;
+  ratePerPiece: number;
+  markStageComplete: boolean;
+  todayStr?: string;
+}) {
+  const stage = String(params.stage || 'stitching').toLowerCase();
+  const ok = Math.max(0, Math.round(Number(params.qtyOk || 0)));
+  const reject = Math.max(0, Math.round(Number(params.qtyReject || 0)));
+  const issued = Math.max(ok + reject, Math.round(Number(params.stageQtyIn || 0)), ok);
+  const rate = Math.max(0, Number(params.ratePerPiece || 0));
+  const totalWage = Math.round(ok * rate * 100) / 100;
+  const opClean = String(params.operationName || '').trim();
+  const stageLabel = stage.charAt(0).toUpperCase() + stage.slice(1);
+  const notesTag = opClean
+    ? `Auto from ${stageLabel} Stage (${opClean})`
+    : `Auto from ${stageLabel} Stage`;
+  const todayStr = params.todayStr || new Date().toISOString().split('T')[0];
+  const prefix = STAGE_CHALLAN_PREFIX[stage] || 'CH-JW';
+  const challanNo = `${prefix}-${todayStr.replace(/-/g, '').slice(2)}-${Math.floor(100 + Math.random() * 900)}`;
+
+  return {
+    challan_no: challanNo,
+    karigar_id: params.karigarId,
+    production_order_id: params.productionOrderId,
+    process_stage: stage,
+    qty_issued: issued,
+    qty_returned: ok,
+    qty_rejected: reject,
+    rate_per_piece: rate,
+    total_wage: totalWage,
+    paid_amount: 0,
+    payment_status: 'unpaid',
+    status: params.markStageComplete ? 'completed' : 'issued',
+    issued_date: todayStr,
+    notes: notesTag,
+  };
+}

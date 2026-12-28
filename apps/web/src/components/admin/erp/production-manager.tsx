@@ -179,6 +179,8 @@ export function ProductionManager({
   karigars = [],
   washingRecipes = [],
   warehouseBins = [],
+  operationRates = [],
+  stageChallans = [],
   initialProductId,
   initialVariantId,
 }: {
@@ -191,6 +193,19 @@ export function ProductionManager({
   karigars?: KarigarOption[];
   washingRecipes?: WashingRecipeOption[];
   warehouseBins?: WarehouseBinOption[];
+  operationRates?: Array<{ id: string; name: string; section?: string; piece_rate?: number }>;
+  stageChallans?: Array<{
+    id: string;
+    challan_no: string;
+    production_order_id: string;
+    process_stage: string;
+    karigar_id: string;
+    qty_returned: number;
+    qty_rejected?: number;
+    total_wage: number;
+    notes?: string | null;
+    karigar?: { id: string; name: string } | null;
+  }>;
   initialProductId?: string;
   initialVariantId?: string;
 }) {
@@ -229,7 +244,16 @@ export function ProductionManager({
   const [wastageMeters, setWastageMeters] = useState('0');
   const [alterQty, setAlterQty] = useState('0');
   const [rejectQty, setRejectQty] = useState('0');
-  const [autoCreateChallan, setAutoCreateChallan] = useState(false);
+  const [autoCreateChallan, setAutoCreateChallan] = useState(true);
+  const [karigarWorkSplits, setKarigarWorkSplits] = useState<
+    Array<{
+      karigar_id: string;
+      operation_name: string;
+      qty_ok: string;
+      qty_reject: string;
+      rate_per_piece: string;
+    }>
+  >([]);
   const [selectedRecipeId, setSelectedRecipeId] = useState('');
   const [chemicalNotes, setChemicalNotes] = useState('');
   const [finishingChecklist, setFinishingChecklist] = useState('');
@@ -484,7 +508,8 @@ export function ProductionManager({
     );
     setAlterQty(meta.alter_qty !== undefined ? String(meta.alter_qty) : '0');
     setRejectQty(meta.reject_qty !== undefined ? String(meta.reject_qty) : '0');
-    setAutoCreateChallan(false);
+    setAutoCreateChallan(true);
+    setKarigarWorkSplits([]);
     setSelectedRecipeId(meta.recipe_id || '');
     setChemicalNotes(meta.chemical_notes || '');
     setFinishingChecklist(meta.finishing_checklist || '');
@@ -586,6 +611,16 @@ export function ProductionManager({
         }
       }
 
+      const karigarWorkEntries = karigarWorkSplits
+        .filter((r) => r.karigar_id && Number(r.qty_ok || 0) > 0)
+        .map((r) => ({
+          karigar_id: r.karigar_id,
+          operation_name: r.operation_name || undefined,
+          qty_ok: Math.max(0, Math.round(Number(r.qty_ok || 0))),
+          qty_reject: Math.max(0, Math.round(Number(r.qty_reject || 0))),
+          rate_per_piece: Math.max(0, Number(r.rate_per_piece || 0)),
+        }));
+
       const res = await fetch('/api/admin/erp/production', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -596,7 +631,8 @@ export function ProductionManager({
           wastage: Number(wastage || 0),
           assigned_to: assignedTo,
           stage_metadata: stageMetadata,
-          auto_create_challan: activeStage.stage === 'stitching' ? autoCreateChallan : false,
+          auto_create_challan: autoCreateChallan,
+          karigar_work_entries: karigarWorkEntries,
           mark_stage_complete: markComplete,
           completed_size_allocations: completedSizeAllocs,
           override_qc_gate: overrideQcGate,
@@ -1227,12 +1263,31 @@ export function ProductionManager({
                               {(() => {
                                 if (!stageRecord) return null;
                                 const { masterName, meta } = decodeStageMeta(stageRecord);
+                                const linkedChallans = stageChallans.filter(
+                                  (c) =>
+                                    c.production_order_id === order.id &&
+                                    String(c.process_stage || '').toLowerCase() === conf.key
+                                );
+                                const totalChallanWage = linkedChallans.reduce(
+                                  (sum, c) => sum + Number(c.total_wage || 0),
+                                  0
+                                );
                                 return (
                                   <div className="pt-1 space-y-0.5 text-[10px] text-gray-600">
                                     {masterName && (
                                       <p className="truncate font-semibold text-gray-700">
                                         Master: {masterName}
                                       </p>
+                                    )}
+                                    {linkedChallans.length > 0 && (
+                                      <Link
+                                        href="/admin/erp/job-work"
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100/80 text-[#14532D] font-bold hover:underline"
+                                      >
+                                        <span>
+                                          {linkedChallans.length} Challan{linkedChallans.length > 1 ? 's' : ''} · ₹{Math.round(totalChallanWage).toLocaleString('en-IN')}
+                                        </span>
+                                      </Link>
                                     )}
                                     {conf.key === 'cutting' && (meta.roll_no || meta.net_used_meters !== undefined) && (
                                       <p className="truncate text-[#14532D] font-mono">
@@ -1907,17 +1962,6 @@ export function ProductionManager({
                       />
                     </div>
                   </div>
-                  {selectedMasterId && (
-                    <label className="flex items-center gap-2 pt-1 text-[#14532D] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={autoCreateChallan}
-                        onChange={(e) => setAutoCreateChallan(e.target.checked)}
-                        className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D]"
-                      />
-                      <span>Auto-create Karigar Job Work Challan for this output</span>
-                    </label>
-                  )}
                 </div>
               )}
 
@@ -2012,6 +2056,155 @@ export function ProductionManager({
                   </div>
                 </div>
               )}
+
+              {/* Unified All-Stage Karigar Work Challan Sync & Multi-Karigar Split */}
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-[#CFE0D5] space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-[#14532D] font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoCreateChallan}
+                      onChange={(e) => setAutoCreateChallan(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#CFE0D5] text-[#14532D]"
+                    />
+                    <span>Auto-sync to Karigar Work Challan (Daily Log &amp; Wages)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setKarigarWorkSplits((prev) => [
+                        ...prev,
+                        {
+                          karigar_id: selectedMasterId || karigars[0]?.id || '',
+                          operation_name: '',
+                          qty_ok: qtyOut || '0',
+                          qty_reject: '0',
+                          rate_per_piece: String(
+                            karigars.find((k) => k.id === (selectedMasterId || karigars[0]?.id))
+                              ?.rate_per_piece || 0
+                          ),
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#CFE0D5] text-[11px] font-bold text-[#14532D] hover:bg-[#F0F7F2]"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Split Multi-Karigar / Operation</span>
+                  </button>
+                </div>
+
+                {karigarWorkSplits.length > 0 && (
+                  <div className="space-y-2 pt-1 border-t border-[#CFE0D5]/70">
+                    {karigarWorkSplits.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-[#CFE0D5]"
+                      >
+                        <select
+                          value={row.karigar_id}
+                          onChange={(e) => {
+                            const kid = e.target.value;
+                            const k = karigars.find((x) => x.id === kid);
+                            setKarigarWorkSplits((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      karigar_id: kid,
+                                      rate_per_piece:
+                                        Number(item.rate_per_piece || 0) > 0
+                                          ? item.rate_per_piece
+                                          : String(k?.rate_per_piece || 0),
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="sm:col-span-3 px-2 py-1 text-[11px] rounded border border-[#CFE0D5]"
+                        >
+                          <option value="">Karigar...</option>
+                          {karigars.map((k) => (
+                            <option key={k.id} value={k.id}>
+                              {k.name} ({k.department})
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={row.operation_name}
+                          onChange={(e) => {
+                            const opName = e.target.value;
+                            const op = operationRates.find((o) => o.name === opName);
+                            setKarigarWorkSplits((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      operation_name: opName,
+                                      rate_per_piece: op
+                                        ? String(op.piece_rate || 0)
+                                        : item.rate_per_piece,
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="sm:col-span-4 px-2 py-1 text-[11px] rounded border border-[#CFE0D5]"
+                        >
+                          <option value="">Operation (Rate Master)...</option>
+                          {operationRates.map((op) => (
+                            <option key={op.id} value={op.name}>
+                              {op.name} (₹{op.piece_rate || 0}/pc)
+                            </option>
+                          ))}
+                        </select>
+
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="OK"
+                          title="OK Pcs"
+                          value={row.qty_ok}
+                          onChange={(e) =>
+                            setKarigarWorkSplits((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, qty_ok: e.target.value } : item))
+                            )
+                          }
+                          className="sm:col-span-2 px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
+                        />
+
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="₹/pc"
+                          title="Rate per piece"
+                          value={row.rate_per_piece}
+                          onChange={(e) =>
+                            setKarigarWorkSplits((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, rate_per_piece: e.target.value } : item
+                              )
+                            )
+                          }
+                          className="sm:col-span-2 px-2 py-1 text-[11px] rounded border border-[#CFE0D5] font-mono"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setKarigarWorkSplits((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="sm:col-span-1 p-1 text-rose-600 hover:bg-rose-50 rounded flex justify-center"
+                          title="Remove row"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {activeStage.stage === 'packing' && (() => {
                 const batchQcs = qcInspections.filter(
