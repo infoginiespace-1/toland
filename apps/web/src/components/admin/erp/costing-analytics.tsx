@@ -420,10 +420,10 @@ export function CostingAnalytics({
           </div>
 
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="w-full min-w-[900px] text-sm text-left">
               <thead className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
                 <tr>
-                  <th className="px-4 py-3">Lot / Style</th>
+                  <th className="px-4 py-3 sticky left-0 bg-gray-50 z-10 min-w-[200px]">Lot / Style</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Fabric</th>
                   <th className="px-4 py-3 text-right">Trims</th>
@@ -452,7 +452,7 @@ export function CostingAnalytics({
                     const mrp = Number(c.product?.mrp || c.product?.base_price || 0);
                     return (
                       <tr key={c.id} className="hover:bg-gray-50/70">
-                        <td className="px-4 py-3 font-semibold text-gray-900">{cleanName}</td>
+                        <td className="px-4 py-3 font-semibold text-gray-900 sticky left-0 bg-white z-10 min-w-[200px]" title={cleanName}>{cleanName}</td>
                         <td className="px-4 py-3">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${

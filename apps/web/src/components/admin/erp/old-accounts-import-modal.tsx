@@ -280,7 +280,7 @@ export function OldAccountsImportModal({
               </div>
 
               <div className="border border-[#CFE0D5] rounded-xl overflow-hidden">
-                <div className="max-h-72 overflow-y-auto">
+                <div className="overflow-x-auto max-h-72 overflow-y-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-primary text-white text-[11px] uppercase sticky top-0">
                       <tr>

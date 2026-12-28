@@ -273,7 +273,7 @@ export function ProductLotImportButton() {
                   </div>
 
                   <div className="border border-[#CFE0D5] rounded-xl overflow-hidden">
-                    <div className="max-h-72 overflow-y-auto">
+                    <div className="overflow-x-auto max-h-72 overflow-y-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#14532D] text-white sticky top-0">
                           <tr>

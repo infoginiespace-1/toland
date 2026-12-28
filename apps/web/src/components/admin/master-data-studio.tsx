@@ -527,7 +527,7 @@ export function MasterDataStudio() {
                         {col}
                       </th>
                     ))}
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                    <th className="py-2.5 px-3 text-right sticky right-0 bg-gray-50 z-10">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -559,14 +559,14 @@ export function MasterDataStudio() {
                         return (
                           <td
                             key={col}
-                            className="py-2.5 px-3 max-w-[180px] truncate text-gray-800 font-medium"
+                            className="py-2.5 px-3 min-w-[130px] max-w-[260px] break-words text-gray-800 font-medium"
                             title={display}
                           >
                             {display}
                           </td>
                         );
                       })}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap sticky right-0 bg-white z-10">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"

@@ -494,7 +494,7 @@ export function PriceTagBarcodeModal({
             </div>
 
             {/* Size Ratio Breakdown Table */}
-            <div className="border border-slate-300 rounded-xl overflow-hidden text-xs">
+            <div className="overflow-x-auto border border-slate-300 rounded-xl overflow-hidden text-xs">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-100 border-b border-slate-300 text-3xs uppercase font-black">
                   <tr>

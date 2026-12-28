@@ -247,7 +247,7 @@ export function OperationRatesModal({
                 </label>
               </div>
 
-              <div className="border border-[#CFE0D5] rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto border border-[#CFE0D5] rounded-2xl overflow-hidden">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F7FAF8] text-[10px] font-bold uppercase text-muted border-b border-[#E8EFEA]">
                     <tr>

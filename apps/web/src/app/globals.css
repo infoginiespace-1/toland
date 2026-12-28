@@ -69,6 +69,26 @@ body {
   background: #94A3B8;
 }
 
+/* Clear, visible horizontal scrollbar for wide ERP/CRM tables */
+.overflow-x-auto {
+  scrollbar-width: thin;
+  scrollbar-color: #94A3B8 #F1F5F9;
+}
+.overflow-x-auto::-webkit-scrollbar {
+  height: 8px;
+}
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: #F1F5F9;
+  border-radius: 9999px;
+}
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #94A3B8;
+  border-radius: 9999px;
+}
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background: #14532D;
+}
+
 /* Sensex-style Infinite Marquee Ticker */
 @keyframes marquee-scroll {
   0% { transform: translateX(0%); }

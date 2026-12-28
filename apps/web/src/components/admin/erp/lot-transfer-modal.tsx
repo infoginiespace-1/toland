@@ -189,7 +189,7 @@ export function LotTransferModal({
                   Move All Available
                 </button>
               </div>
-              <div className="max-h-64 overflow-y-auto">
+              <div className="overflow-x-auto max-h-64 overflow-y-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-primary text-white text-[11px] uppercase sticky top-0">
                     <tr>

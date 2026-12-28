@@ -670,7 +670,7 @@ export function PayrollManager({
             </div>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
@@ -770,7 +770,7 @@ export function PayrollManager({
       {/* Tab 3: Operation Rates Master */}
       {activeTab === 'rates' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-gray-500 text-xs font-semibold uppercase border-b border-gray-200">
                 <tr>
