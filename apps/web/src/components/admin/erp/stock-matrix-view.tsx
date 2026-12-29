@@ -17,11 +17,14 @@ import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provi
 import {
   classifyLotGarmentCategory,
   classifyLotOrigin,
+  compareLotNumbers,
   GARMENT_CATEGORY_META,
   GarmentCategoryKey,
   GarmentCategoryMeta,
   LotOriginKey,
   LotOriginMeta,
+  resolveLotDisplay,
+  ResolvedLotDisplay,
 } from '@/lib/lot-classification';
 
 export interface MatrixVariantItem {
@@ -80,7 +83,7 @@ export function StockMatrixView({
   const [categoryFilter, setCategoryFilter] = useState<'all' | GarmentCategoryKey>('all');
   const [originFilter, setOriginFilter] = useState<'all' | LotOriginKey>('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
-  const [sortBy, setSortBy] = useState<'lot' | 'latest'>('latest');
+  const [sortBy, setSortBy] = useState<'lot_asc' | 'lot_desc' | 'latest' | 'lot'>('lot_asc');
 
   const productionSet = useMemo(
     () => new Set(productionProductIds),
@@ -164,6 +167,18 @@ export function StockMatrixView({
     [products]
   );
 
+  const sortedProductsForFilter = useMemo(() => {
+    return [...products]
+      .map((p) => ({
+        ...p,
+        lotDisplay: resolveLotDisplay({ name: p.name, slug: p.slug }),
+      }))
+      .sort((a, b) => {
+        const cmp = compareLotNumbers(a.lotDisplay.lotNumber, b.lotDisplay.lotNumber, 'asc');
+        return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
+      });
+  }, [products]);
+
   const groupedRows = useMemo(() => {
     const map = new Map<
       string,
@@ -179,6 +194,8 @@ export function StockMatrixView({
         lastUpdatedAt?: string | null;
         category: GarmentCategoryMeta;
         origin: LotOriginMeta;
+        lotDisplay: ResolvedLotDisplay;
+        skus: string[];
         bySize: Record<string, MatrixVariantItem>;
         totalQty: number;
       }
@@ -209,11 +226,25 @@ export function StockMatrixView({
             categoryName: prodMeta?.category?.name,
           }),
           origin: classifyLotOrigin(productionSet.has(v.product_id)),
+          lotDisplay: resolveLotDisplay({
+            name: prodName,
+            slug: prodMeta?.slug,
+            skus: v.sku ? [v.sku] : [],
+          }),
+          skus: v.sku ? [v.sku] : [],
           bySize: {},
           totalQty: 0,
         });
       }
       const row = map.get(key)!;
+      if (v.sku && !row.lotDisplay.lotBadge) {
+        row.skus.push(v.sku);
+        row.lotDisplay = resolveLotDisplay({
+          name: row.product_name,
+          slug: prodMeta?.slug,
+          skus: row.skus,
+        });
+      }
       if (ts && (!row.lastUpdatedAt || new Date(ts).getTime() > new Date(row.lastUpdatedAt).getTime())) {
         row.lastUpdatedAt = ts;
       }
@@ -222,7 +253,11 @@ export function StockMatrixView({
     }
 
     return Array.from(map.values()).sort((a, b) => {
-      if (sortBy === 'latest') {
+      if (sortBy === 'lot_asc' || sortBy === 'lot_desc') {
+        const dir = sortBy === 'lot_asc' ? 'asc' : 'desc';
+        const lotCmp = compareLotNumbers(a.lotDisplay.lotNumber, b.lotDisplay.lotNumber, dir);
+        if (lotCmp !== 0) return lotCmp;
+      } else if (sortBy === 'latest') {
         const ta = a.lastUpdatedAt ? new Date(a.lastUpdatedAt).getTime() : 0;
         const tb = b.lastUpdatedAt ? new Date(b.lastUpdatedAt).getTime() : 0;
         if (tb !== ta) return tb - ta;
@@ -424,12 +459,12 @@ export function StockMatrixView({
           <select
             value={lotFilter}
             onChange={(e) => setLotFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold max-w-[200px]"
+            className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold max-w-[220px]"
           >
             <option value="all">All Lots / Styles</option>
-            {products.map((p) => (
+            {sortedProductsForFilter.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.lotDisplay.lotBadge ? `${p.lotDisplay.lotBadge} — ${p.name}` : p.name}
               </option>
             ))}
           </select>
@@ -482,11 +517,13 @@ export function StockMatrixView({
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'lot' | 'latest')}
+            onChange={(e) => setSortBy(e.target.value as 'lot_asc' | 'lot_desc' | 'latest' | 'lot')}
             className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold"
           >
+            <option value="lot_asc">Sort: Lot No. (1 → 99)</option>
+            <option value="lot_desc">Sort: Lot No. (99 → 1)</option>
             <option value="latest">Sort: Latest Entry First</option>
-            <option value="lot">Sort: Lot A–Z</option>
+            <option value="lot">Sort: Style Name A–Z</option>
           </select>
         </div>
 
@@ -559,7 +596,12 @@ export function StockMatrixView({
                     <td className="py-2.5 px-4 font-bold text-slate-900">
                       <div className="flex items-center gap-1.5">
                         <Package className="w-3.5 h-3.5 text-[#14532D] shrink-0" />
-                        <span className="truncate max-w-[220px]" title={row.product_name}>
+                        {row.lotDisplay.lotBadge && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#14532D] text-white text-[10px] font-black font-mono shrink-0">
+                            {row.lotDisplay.lotBadge}
+                          </span>
+                        )}
+                        <span className="truncate max-w-[210px]" title={row.product_name}>
                           {row.product_name}
                         </span>
                       </div>

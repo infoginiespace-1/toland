@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   classifyLotGarmentCategory,
   classifyLotOrigin,
+  compareLotNumbers,
   extractLotNumber,
   evaluateBatchForCleanup,
+  resolveLotDisplay,
 } from '../apps/web/src/lib/lot-classification.ts';
 
 describe('Lot Garment Categorization, Origin & Cleanup Suite', () => {
@@ -89,5 +91,25 @@ describe('Lot Garment Categorization, Origin & Cleanup Suite', () => {
       stages: [],
     });
     assert.equal(keepOutsideRange.action, 'keep');
+  });
+
+  it('resolves Lot # badge from name, slug, or variant SKU and sorts numerically', () => {
+    const fromSku = resolveLotDisplay({
+      name: "TOLAND Men's Regular Fit Slub Denim",
+      skus: ['TPL-DARKBLUE-34-12'],
+    });
+    assert.equal(fromSku.lotNumber, 12);
+    assert.equal(fromSku.lotBadge, 'Lot 12');
+
+    const fromHp = resolveLotDisplay({
+      name: 'TOLAND Half Pant — Lot 30 (Half Pant)',
+      slug: 'toland-half-pant-lot-30hp',
+    });
+    assert.equal(fromHp.lotNumber, 30);
+    assert.equal(fromHp.lotBadge, 'Lot 30');
+
+    const nums = [10, null, 2, 1, 79];
+    nums.sort((a, b) => compareLotNumbers(a, b, 'asc'));
+    assert.deepEqual(nums, [1, 2, 10, 79, null]);
   });
 });

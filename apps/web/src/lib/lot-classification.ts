@@ -96,6 +96,75 @@ export function extractLotNumber(text: string | null | undefined): number | null
   return Number.isFinite(num) ? num : null;
 }
 
+export interface ResolvedLotDisplay {
+  lotCode: string | null;
+  lotNumber: number | null;
+  lotBadge: string | null;
+}
+
+/**
+ * Extracts a clean Lot # badge & numeric lot number from product name, slug, or variant SKUs (TPL-COLOR-SIZE-LOT).
+ */
+export function resolveLotDisplay(input: {
+  name?: string | null;
+  slug?: string | null;
+  skus?: Array<string | null | undefined>;
+}): ResolvedLotDisplay {
+  const name = String(input.name ?? '').trim();
+  const slug = String(input.slug ?? '').trim();
+
+  // 1. Try explicit "Lot XX" in name or slug
+  const explicitNameMatch = name.match(/\blot[\s\-_#]*([0-9]{1,4}(?:\s*\(?hp\)?)?)/i);
+  const explicitSlugMatch = slug.match(/\blot[\-_]*([0-9]{1,4}(?:hp)?)\b/i);
+
+  let lotCode: string | null = null;
+  if (explicitNameMatch?.[1]) {
+    lotCode = explicitNameMatch[1].replace(/[^a-z0-9]/gi, '').toUpperCase();
+  } else if (explicitSlugMatch?.[1]) {
+    lotCode = explicitSlugMatch[1].replace(/[^a-z0-9]/gi, '').toUpperCase();
+  }
+
+  // 2. Fallback to variant SKU 4th token: TPL-COLOR-SIZE-LOT
+  if (!lotCode && Array.isArray(input.skus)) {
+    for (const rawSku of input.skus) {
+      const s = String(rawSku ?? '').trim().toUpperCase();
+      const parts = s.split('-').filter(Boolean);
+      if (parts.length === 4 && parts[0] === 'TPL' && /\d/.test(parts[3])) {
+        lotCode = parts[3];
+        break;
+      }
+    }
+  }
+
+  // 3. Fallback to standalone numeric token in name (e.g. "30 (Half Pant)")
+  const lotNumber =
+    extractLotNumber(lotCode) ?? extractLotNumber(name) ?? extractLotNumber(slug);
+
+  if (!lotCode && lotNumber !== null) {
+    const isHp = /half[\s-]*pant|\bhp\b/i.test(`${name} ${slug}`);
+    lotCode = isHp ? `${lotNumber}HP` : String(lotNumber);
+  }
+
+  return {
+    lotCode,
+    lotNumber,
+    lotBadge: lotCode ? `Lot ${lotCode}` : null,
+  };
+}
+
+export function compareLotNumbers(
+  aNum: number | null,
+  bNum: number | null,
+  direction: 'asc' | 'desc' = 'asc'
+): number {
+  if (aNum !== null && bNum !== null) {
+    return direction === 'asc' ? aNum - bNum : bNum - aNum;
+  }
+  if (aNum !== null) return -1;
+  if (bNum !== null) return 1;
+  return 0;
+}
+
 export type LotOriginKey = 'in_house_production' | 'direct_stock';
 
 export interface LotOriginMeta {

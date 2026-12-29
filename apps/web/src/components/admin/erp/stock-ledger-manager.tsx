@@ -94,7 +94,10 @@ export function StockLedgerManager({
       ? matrixSnapshot.sizes
       : ['28', '30', '32', '34', '36', '38'];
     return [
+      { header: 'Lot No.', accessor: (r: any) => r.lotDisplay?.lotBadge || '-' },
       { header: 'Lot / Style', accessor: (r: any) => r.product_name || 'Unnamed Lot' },
+      { header: 'Category', accessor: (r: any) => r.category?.label || '-' },
+      { header: 'Stock Origin', accessor: (r: any) => r.origin?.label || '-' },
       { header: 'Color', accessor: (r: any) => r.color || 'Standard' },
       { header: 'Fit', accessor: (r: any) => r.fit || 'Regular' },
       { header: 'Wash / Fabric', accessor: (r: any) => r.wash || '-' },
