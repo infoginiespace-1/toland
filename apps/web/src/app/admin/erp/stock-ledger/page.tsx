@@ -1,12 +1,14 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { StockLedgerManager } from '@/components/admin/erp/stock-ledger-manager';
-import { hasActiveStageWork } from '@/lib/lot-classification';
+import { computeProductWipMap, hasActiveStageWork } from '@/lib/lot-classification';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminStockLedgerPage() {
   const supabase = createClient();
+  const adminDb = createAdminClient() as any;
 
   const [
     { data: ledger },
@@ -24,7 +26,7 @@ export default async function AdminStockLedgerPage() {
         .from('raw_materials')
         .select('id, name, unit, stock_qty')
         .order('name', { ascending: true }),
-      supabase
+      adminDb
         .from('product_variants')
         .select(`
           id,
@@ -39,14 +41,16 @@ export default async function AdminStockLedgerPage() {
           updated_at,
           product:products (name)
         `)
-        .order('created_at', { ascending: false }),
-      supabase
+        .order('created_at', { ascending: false })
+        .range(0, 4999),
+      adminDb
         .from('products')
         .select('id, name, slug, base_price, mrp, created_at, updated_at, category:categories(name)')
-        .order('name', { ascending: true }),
-      supabase
+        .order('name', { ascending: true })
+        .range(0, 1999),
+      adminDb
         .from('production_orders')
-        .select('id, product_id, status, stages:production_stages(qty_in, qty_out, wastage, assigned_to, ended_at)')
+        .select('id, product_id, status, planned_qty, stages:production_stages(stage, qty_in, qty_out, wastage, assigned_to, started_at, ended_at)')
         .neq('status', 'cancelled'),
     ]);
 
@@ -64,6 +68,8 @@ export default async function AdminStockLedgerPage() {
     )
   );
 
+  const wipByProductId = computeProductWipMap((productionOrders || []) as any[]);
+
   return (
     <div className="space-y-6">
       <StockLedgerManager
@@ -72,6 +78,7 @@ export default async function AdminStockLedgerPage() {
         variants={(variants || []) as any[]}
         products={(products || []) as any[]}
         productionProductIds={productionProductIds}
+        wipByProductId={wipByProductId}
       />
     </div>
   );

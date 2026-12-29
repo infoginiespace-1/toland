@@ -4,6 +4,7 @@ import {
   classifyLotGarmentCategory,
   classifyLotOrigin,
   compareLotNumbers,
+  computeProductWipMap,
   extractLotNumber,
   evaluateBatchForCleanup,
   matchesLotSearch,
@@ -136,5 +137,31 @@ describe('Lot Garment Categorization, Origin & Cleanup Suite', () => {
       }),
       false
     );
+    assert.equal(extractLotNumber('TOLAND Design 70'), 70);
+    assert.equal(extractLotNumber('L-70 Straight Fit'), 70);
+  });
+
+  it('computes active WIP stage and piece count per product', () => {
+    const wip = computeProductWipMap([
+      {
+        product_id: 'prod-70',
+        status: 'in_progress',
+        planned_qty: 336,
+        stages: [
+          { stage: 'cutting', qty_in: 336, qty_out: 336, ended_at: '2026-10-03T18:00:00Z' },
+          { stage: 'washing', qty_in: 335, qty_out: 335, ended_at: '2026-12-15T18:00:00Z' },
+          { stage: 'finishing', qty_in: 335, qty_out: 199, started_at: '2026-12-17T09:00:00Z' },
+        ],
+      },
+      {
+        product_id: 'prod-done',
+        status: 'completed',
+        planned_qty: 100,
+        stages: [{ stage: 'packing', qty_in: 100, qty_out: 100, ended_at: '2026-12-01T18:00:00Z' }],
+      },
+    ]);
+    assert.equal(wip['prod-70']?.totalWipQty, 335);
+    assert.equal(wip['prod-70']?.currentStageLabel, 'Press & Pack');
+    assert.equal(wip['prod-done'], undefined);
   });
 });

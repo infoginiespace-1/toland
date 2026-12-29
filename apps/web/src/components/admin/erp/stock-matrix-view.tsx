@@ -24,6 +24,7 @@ import {
   LotOriginKey,
   LotOriginMeta,
   matchesLotSearch,
+  ProductWipSummary,
   resolveLotDisplay,
   ResolvedLotDisplay,
 } from '@/lib/lot-classification';
@@ -68,12 +69,14 @@ export function StockMatrixView({
   variants,
   products,
   productionProductIds = [],
+  wipByProductId = {},
   onRefresh,
   onMatrixSnapshot,
 }: {
   variants: MatrixVariantItem[];
   products: MatrixProductItem[];
   productionProductIds?: string[];
+  wipByProductId?: Record<string, ProductWipSummary>;
   onRefresh: () => void;
   onMatrixSnapshot?: (snap: { rows: any[]; sizes: string[]; totalPieces: number }) => void;
 }) {
@@ -85,11 +88,49 @@ export function StockMatrixView({
   const [originFilter, setOriginFilter] = useState<'all' | LotOriginKey>('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [sortBy, setSortBy] = useState<'lot_asc' | 'lot_desc' | 'latest' | 'lot'>('lot_asc');
+  const [syncingLot70, setSyncingLot70] = useState(false);
+  const [showEmptyLots, setShowEmptyLots] = useState(false);
 
   const productionSet = useMemo(
     () => new Set(productionProductIds),
     [productionProductIds]
   );
+
+  const variantProductIds = useMemo(
+    () => new Set(variants.map((v) => v.product_id)),
+    [variants]
+  );
+
+  const emptyLots = useMemo(() => {
+    return products
+      .filter((p) => !variantProductIds.has(p.id))
+      .map((p) => ({
+        ...p,
+        lotDisplay: resolveLotDisplay({ name: p.name, slug: p.slug }),
+        wip: wipByProductId[p.id] || null,
+      }))
+      .sort((a, b) => {
+        const cmp = compareLotNumbers(a.lotDisplay.lotNumber, b.lotDisplay.lotNumber, 'asc');
+        return cmp !== 0 ? cmp : a.name.localeCompare(b.name);
+      });
+  }, [products, variantProductIds, wipByProductId]);
+
+  const handleSyncLot70 = async () => {
+    setSyncingLot70(true);
+    try {
+      const res = await fetch('/api/admin/erp/production/sync-lot-70', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lot 70 sync failed');
+      showAppToast(data.message || 'Lot 70 synced from Tracker!', 'success');
+      onRefresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Failed to sync Lot 70', 'error');
+    } finally {
+      setSyncingLot70(false);
+    }
+  };
 
   // Add / Upsert Lot+Color+Sizes Modal
   const [addOpen, setAddOpen] = useState(false);
@@ -546,32 +587,82 @@ export function StockMatrixView({
         </button>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            { key: 'all', label: 'All Categories' },
-            { key: 'denim_jeans', label: GARMENT_CATEGORY_META.denim_jeans.label },
-            { key: 'half_pant', label: GARMENT_CATEGORY_META.half_pant.label },
-            { key: 'shirt', label: GARMENT_CATEGORY_META.shirt.label },
-            { key: 'cotton_linen', label: GARMENT_CATEGORY_META.cotton_linen.label },
-            { key: 'other', label: GARMENT_CATEGORY_META.other.label },
-          ] as const
-        ).map((cat) => (
-          <button
-            key={cat.key}
-            type="button"
-            onClick={() => setCategoryFilter(cat.key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
-              categoryFilter === cat.key
-                ? 'bg-[#14532D] text-white border-[#14532D] shadow-sm'
-                : 'bg-white text-gray-700 border-[#CFE0D5] hover:bg-[#F0F7F2]'
-            }`}
-          >
-            {cat.label} ({categoryCounts[cat.key] || 0})
-          </button>
-        ))}
+      {/* Category Filter Pills + Sync Lot 70 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { key: 'all', label: 'All Categories' },
+              { key: 'denim_jeans', label: GARMENT_CATEGORY_META.denim_jeans.label },
+              { key: 'half_pant', label: GARMENT_CATEGORY_META.half_pant.label },
+              { key: 'shirt', label: GARMENT_CATEGORY_META.shirt.label },
+              { key: 'cotton_linen', label: GARMENT_CATEGORY_META.cotton_linen.label },
+              { key: 'other', label: GARMENT_CATEGORY_META.other.label },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => setCategoryFilter(cat.key)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                categoryFilter === cat.key
+                  ? 'bg-[#14532D] text-white border-[#14532D] shadow-sm'
+                  : 'bg-white text-gray-700 border-[#CFE0D5] hover:bg-[#F0F7F2]'
+              }`}
+            >
+              {cat.label} ({categoryCounts[cat.key] || 0})
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          disabled={syncingLot70}
+          onClick={handleSyncLot70}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
+        >
+          {syncingLot70 && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          <span>Sync Lot 70 (Tracker WIP)</span>
+        </button>
       </div>
+
+      {/* Lots Without Size x Color Matrix Alert */}
+      {emptyLots.length > 0 && (
+        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-amber-900">
+              {emptyLots.length} Lot(s) me abhi Size × Color variants nahi bane hain (isliye table me nahi dikh rahe)
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowEmptyLots((v) => !v)}
+              className="text-xs font-bold text-amber-800 underline cursor-pointer"
+            >
+              {showEmptyLots ? 'Hide List' : 'View Lots & Add Sizes'}
+            </button>
+          </div>
+          {showEmptyLots && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {emptyLots.slice(0, 24).map((ep) => (
+                <button
+                  key={ep.id}
+                  type="button"
+                  onClick={() => openAddModal({ product_id: ep.id })}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-xs font-semibold text-gray-800 hover:bg-amber-100 transition cursor-pointer"
+                >
+                  <span>{ep.lotDisplay.lotBadge ? `${ep.lotDisplay.lotBadge} — ` : ''}{ep.name}</span>
+                  {ep.wip && (
+                    <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                      WIP {ep.wip.totalWipQty}
+                    </span>
+                  )}
+                  <span className="text-[#14532D] font-bold">+ Add</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Matrix Table */}
       <div className="bg-white rounded-xl border border-[#CFE0D5] shadow-sm overflow-hidden">
@@ -625,6 +716,11 @@ export function StockMatrixView({
                         >
                           {row.origin.shortLabel}
                         </span>
+                        {wipByProductId[row.product_id] && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-blue-50 text-blue-700 border-blue-200">
+                            WIP: {wipByProductId[row.product_id].totalWipQty} pcs ({wipByProductId[row.product_id].currentStageLabel})
+                          </span>
+                        )}
                       </div>
                       <span className="text-[10px] font-normal text-gray-500 block pl-5">
                         {[

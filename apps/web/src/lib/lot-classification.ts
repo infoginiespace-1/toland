@@ -89,7 +89,8 @@ export function extractLotNumber(text: string | null | undefined): number | null
   const s = String(text ?? '').trim();
   if (!s) return null;
   const lotMatch =
-    s.match(/\blot[\s\-_#]*(\d{1,4})\b/i) ||
+    s.match(/\b(?:lot|design)[\s\-_#]*(\d{1,4})\b/i) ||
+    s.match(/(?:^|[\s\-_])l[\-_]?(\d{1,4})(?:hp)?(?:$|[\s\-_])/i) ||
     s.match(/(?:^|[\s\-_])(\d{1,4})(?:hp)?(?:$|[\s\-_])/i);
   if (!lotMatch?.[1]) return null;
   const num = Number(lotMatch[1]);
@@ -113,9 +114,9 @@ export function resolveLotDisplay(input: {
   const name = String(input.name ?? '').trim();
   const slug = String(input.slug ?? '').trim();
 
-  // 1. Try explicit "Lot XX" in name or slug
-  const explicitNameMatch = name.match(/\blot[\s\-_#]*([0-9]{1,4}(?:\s*\(?hp\)?)?)/i);
-  const explicitSlugMatch = slug.match(/\blot[\-_]*([0-9]{1,4}(?:hp)?)\b/i);
+  // 1. Try explicit "Lot XX" / "Design XX" / "L-XX" in name or slug
+  const explicitNameMatch = name.match(/\b(?:lot|design)[\s\-_#]*([0-9]{1,4}(?:\s*\(?hp\)?)?)/i);
+  const explicitSlugMatch = slug.match(/\b(?:lot|design)[\-_]*([0-9]{1,4}(?:hp)?)\b/i);
 
   let lotCode: string | null = null;
   if (explicitNameMatch?.[1]) {
@@ -372,4 +373,83 @@ export function evaluateBatchForCleanup(
         ? `${category.label}: No cutting/stitching/washing record — keep in Stock Ledger only`
         : 'No active stage work (Cutting/Stitching/Washing) — keep in Stock Ledger only',
   };
+}
+
+export interface ProductWipSummary {
+  totalWipQty: number;
+  currentStageLabel: string;
+  activeBatchesCount: number;
+}
+
+const STAGE_LABELS: Record<string, string> = {
+  cutting: 'Cutting',
+  stitching: 'Stitching',
+  washing: 'Washing',
+  finishing: 'Press & Pack',
+  packing: 'Packing',
+};
+
+const STAGE_RANK: Record<string, number> = {
+  cutting: 1,
+  stitching: 2,
+  washing: 3,
+  finishing: 4,
+  packing: 5,
+};
+
+export function computeProductWipMap(
+  orders: Array<{
+    product_id?: string | null;
+    status?: string | null;
+    planned_qty?: number | null;
+    stages?: BatchStageSnapshot[] | null;
+  }>
+): Record<string, ProductWipSummary> {
+  const result: Record<string, ProductWipSummary> = {};
+
+  for (const o of orders || []) {
+    const pid = o.product_id ? String(o.product_id) : '';
+    if (!pid) continue;
+    const status = String(o.status || '').toLowerCase();
+    if (status === 'completed' || status === 'cancelled') continue;
+
+    const active = status === 'in_progress' || hasActiveStageWork(o.stages);
+    if (!active) continue;
+
+    const stages = Array.isArray(o.stages) ? o.stages : [];
+    const touchedStages = stages
+      .filter(
+        (s) =>
+          Number(s.qty_in || 0) > 0 ||
+          Number(s.qty_out || 0) > 0 ||
+          Boolean(s.ended_at) ||
+          Boolean(s.started_at)
+      )
+      .sort(
+        (a, b) =>
+          (STAGE_RANK[String(b.stage || '').toLowerCase()] || 0) -
+          (STAGE_RANK[String(a.stage || '').toLowerCase()] || 0)
+      );
+
+    const topStage = touchedStages[0];
+    const stageKey = String(topStage?.stage || 'cutting').toLowerCase();
+    const stageLabel = STAGE_LABELS[stageKey] || 'In Production';
+    const wipQty =
+      Number(topStage?.qty_in || 0) ||
+      Number(topStage?.qty_out || 0) ||
+      Number(o.planned_qty || 0);
+
+    if (!result[pid]) {
+      result[pid] = {
+        totalWipQty: 0,
+        currentStageLabel: stageLabel,
+        activeBatchesCount: 0,
+      };
+    }
+    result[pid].totalWipQty += wipQty;
+    result[pid].activeBatchesCount += 1;
+    result[pid].currentStageLabel = stageLabel;
+  }
+
+  return result;
 }

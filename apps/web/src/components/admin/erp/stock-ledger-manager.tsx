@@ -28,6 +28,7 @@ import { BulkStockImportModal } from '@/components/admin/erp/bulk-stock-import-m
 import { PressPackChallanModal } from '@/components/admin/erp/press-pack-challan-modal';
 import { LotTransferModal } from '@/components/admin/erp/lot-transfer-modal';
 import { StockMatrixView, MatrixProductItem } from '@/components/admin/erp/stock-matrix-view';
+import { ProductWipSummary } from '@/lib/lot-classification';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 
 interface LedgerItem {
@@ -65,6 +66,7 @@ interface StockLedgerManagerProps {
   variants: VariantItem[];
   products?: MatrixProductItem[];
   productionProductIds?: string[];
+  wipByProductId?: Record<string, ProductWipSummary>;
 }
 
 export function StockLedgerManager({
@@ -73,6 +75,7 @@ export function StockLedgerManager({
   variants,
   products = [],
   productionProductIds = [],
+  wipByProductId = {},
 }: StockLedgerManagerProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'matrix' | 'ledger'>('matrix');
@@ -358,6 +361,7 @@ export function StockLedgerManager({
           variants={variants}
           products={products}
           productionProductIds={productionProductIds}
+          wipByProductId={wipByProductId}
           onRefresh={() => router.refresh()}
           onMatrixSnapshot={handleMatrixSnapshot}
         />
