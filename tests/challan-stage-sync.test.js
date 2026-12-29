@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   mergeAssignedMasterNames,
   computeStageDeltaPatch,
+  findMatchingProductionOrderForLot,
 } from '../apps/web/src/lib/challan-stage-sync.ts';
 import { encodeStageAssignedWithMeta, decodeStageMeta } from '../apps/web/src/lib/production-stages-helper.ts';
 
@@ -62,5 +63,23 @@ describe('Karigar Challan & Work Slip -> Production Stage Sync Suite', () => {
     assert.equal(reversed.qty_in, 0);
     assert.equal(reversed.qty_out, 0);
     assert.equal(reversed.wastage, 0);
+  });
+
+  it('matches production orders by product name, batch_no, or variant SKU and prefers in_progress', () => {
+    const skusByProd = new Map([['p72', ['TPL-BLACK-32-72']]]);
+    const orders = [
+      { id: 'po-done', product_id: 'p71', batch_no: 'BATCH-71', status: 'completed', product: { name: 'TOLAND Denim' } },
+      { id: 'po-active', product_id: 'p71', batch_no: 'LOT-71', status: 'in_progress', product: { name: 'TOLAND Denim' } },
+      { id: 'po-sku', product_id: 'p72', batch_no: 'BATCH-A', status: 'planned', product: { name: 'TOLAND Straight Fit' } },
+    ];
+
+    const m71 = findMatchingProductionOrderForLot('71', orders, skusByProd);
+    assert.equal(m71?.id, 'po-active');
+
+    const m72 = findMatchingProductionOrderForLot('Lot 72', orders, skusByProd);
+    assert.equal(m72?.id, 'po-sku');
+
+    const m99 = findMatchingProductionOrderForLot('99', orders, skusByProd);
+    assert.equal(m99, null);
   });
 });

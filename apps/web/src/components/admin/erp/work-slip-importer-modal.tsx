@@ -45,7 +45,9 @@ export function WorkSlipImporterModal({
   const [summary, setSummary] = useState<any | null>(null);
   const [slips, setSlips] = useState<ExtractedWorkSlip[]>([]);
   const [karigars, setKarigars] = useState<Array<{ id: string; name: string; department: string }>>([]);
-  const [batches, setBatches] = useState<Array<{ id: string; batch_no: string; status: string; product_name: string }>>([]);
+  const [batches, setBatches] = useState<
+    Array<{ id: string; batch_no: string; status: string; product_name: string; lot_number?: number | null }>
+  >([]);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   if (!isOpen) return null;
@@ -79,7 +81,26 @@ export function WorkSlipImporterModal({
   };
 
   const updateSlip = (idx: number, patch: Partial<ExtractedWorkSlip>) => {
-    setSlips((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+    setSlips((prev) =>
+      prev.map((s, i) => {
+        if (i !== idx) return s;
+        const next = { ...s, ...patch };
+        if (patch.lot_no !== undefined && patch.production_order_id === undefined) {
+          const m = String(patch.lot_no || '').match(/(\d{1,4})/);
+          const num = m ? Number(m[1]) : null;
+          if (num !== null) {
+            const rank: Record<string, number> = { in_progress: 1, planned: 2, completed: 3 };
+            const found = [...batches]
+              .filter((b) => b.lot_number === num)
+              .sort((a, b) => (rank[a.status] || 9) - (rank[b.status] || 9))[0];
+            next.production_order_id = found ? found.id : '__NONE__';
+          } else {
+            next.production_order_id = '__NONE__';
+          }
+        }
+        return next;
+      })
+    );
   };
 
   const selectedSlips = slips.filter((s) => s.selected && s.worker_name.trim() && s.qty > 0);
@@ -250,16 +271,26 @@ export function WorkSlipImporterModal({
                           <select
                             value={s.production_order_id || '__NONE__'}
                             onChange={(e) => updateSlip(idx, { production_order_id: e.target.value })}
-                            className="w-full px-2 py-1 rounded border border-[#CFE0D5] bg-white text-[10px]"
+                            className={`w-full px-2 py-1 rounded border bg-white text-[10px] ${
+                              !s.production_order_id || s.production_order_id === '__NONE__'
+                                ? 'border-amber-300 text-amber-800'
+                                : 'border-[#CFE0D5] text-emerald-800 font-semibold'
+                            }`}
                             title="Linked Production Batch"
                           >
-                            <option value="__NONE__">No Batch Link</option>
+                            <option value="__NONE__">No Batch Link (Create Batch First)</option>
                             {batches.map((b) => (
                               <option key={b.id} value={b.id}>
-                                {b.batch_no} ({b.status}) — {b.product_name.slice(0, 22)}
+                                {b.lot_number ? `Lot ${b.lot_number} • ` : ''}
+                                {b.batch_no} ({b.status}) — {b.product_name.slice(0, 20)}
                               </option>
                             ))}
                           </select>
+                          {(!s.production_order_id || s.production_order_id === '__NONE__') && (
+                            <span className="block text-[9px] text-amber-700 leading-tight">
+                              Batch nahi mila — sirf Wage Challan save hoga (Stage update nahi hoga)
+                            </span>
+                          )}
                         </td>
                         <td className="p-2 min-w-[160px] space-y-1">
                           <input

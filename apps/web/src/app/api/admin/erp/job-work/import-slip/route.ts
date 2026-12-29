@@ -2,10 +2,14 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { parseLotMetadata } from '@/lib/sku-helper';
-import { extractLotNumber, resolveLotDisplay } from '@/lib/lot-classification';
-import { syncChallanToProductionStage } from '@/lib/challan-stage-sync';
+import {
+  findMatchingProductionOrderForLot,
+  resolveOrderLotNumber,
+  syncChallanToProductionStage,
+} from '@/lib/challan-stage-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -84,34 +88,6 @@ function buildWorkSlipChallanNo(workerName: string, dateIso: string, lotNo: stri
   return `TLD-WS-${hash}`;
 }
 
-function matchProductionOrderForLot(lotNo: string, orders: any[]): any | null {
-  const targetNum = extractLotNumber(lotNo);
-  if (targetNum === null) return null;
-
-  const statusRank: Record<string, number> = {
-    in_progress: 1,
-    planned: 2,
-    completed: 3,
-  };
-
-  const candidates = (orders || [])
-    .filter((o) => String(o?.status || '').toLowerCase() !== 'cancelled')
-    .filter((o) => {
-      const disp = resolveLotDisplay({
-        name: o?.product?.name,
-        slug: o?.product?.slug,
-      });
-      return disp.lotNumber === targetNum;
-    })
-    .sort(
-      (a, b) =>
-        (statusRank[String(a?.status || '').toLowerCase()] || 9) -
-        (statusRank[String(b?.status || '').toLowerCase()] || 9)
-    );
-
-  return candidates[0] || null;
-}
-
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('erp_job_work');
@@ -123,6 +99,7 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createClient() as any;
+    const adminDb = createAdminClient() as any;
     const contentType = request.headers.get('content-type') || '';
 
     // -------------------------------------------------------------------------
@@ -146,12 +123,26 @@ export async function POST(request: NextRequest) {
       let stagesSynced = 0;
       const createdKarigarCache = new Map<string, string>();
 
-      const { data: activeOrders } = await supabase
-        .from('production_orders')
-        .select('id, order_no, batch_no, status, product:products(id, name, slug)')
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false });
+      const [{ data: activeOrders }, { data: varSkus }] = await Promise.all([
+        adminDb
+          .from('production_orders')
+          .select('id, product_id, order_no, batch_no, status, product:products(id, name, slug)')
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: false })
+          .range(0, 1999),
+        adminDb
+          .from('product_variants')
+          .select('product_id, sku')
+          .range(0, 4999),
+      ]);
       const poList: any[] = activeOrders || [];
+      const skusByProductId = new Map<string, string[]>();
+      for (const v of varSkus || []) {
+        if (!v?.product_id || !v?.sku) continue;
+        const pid = String(v.product_id);
+        if (!skusByProductId.has(pid)) skusByProductId.set(pid, []);
+        skusByProductId.get(pid)!.push(String(v.sku));
+      }
 
       for (const s of slips) {
         if (s.selected === false) continue;
@@ -223,7 +214,7 @@ export async function POST(request: NextRequest) {
             ? poList.find((o) => o.id === explicitPoId) || { id: explicitPoId }
             : explicitPoId === '__NONE__'
             ? null
-            : matchProductionOrderForLot(lotNo, poList);
+            : findMatchingProductionOrderForLot(lotNo, poList, skusByProductId);
         const productionOrderId = matchedPo?.id || null;
 
         const { error: chErr } = await supabase.from('erp_job_work_challans').insert({
@@ -361,23 +352,34 @@ Return JSON with this exact schema:
       );
     }
 
-    const [{ data: karigars }, { data: products }, { data: existingChallans }, { data: operations }, { data: productionOrders }] = await Promise.all([
+    const [{ data: karigars }, { data: products }, { data: existingChallans }, { data: operations }, { data: productionOrders }, { data: varSkus }] = await Promise.all([
       supabase.from('erp_karigars').select('id, name, department, rate_per_piece').order('name'),
-      supabase.from('products').select('id, name'),
+      adminDb.from('products').select('id, name').range(0, 1999),
       supabase.from('erp_job_work_challans').select('challan_no'),
       supabase.from('erp_production_operations').select('name, section, piece_rate').eq('is_active', true),
-      supabase
+      adminDb
         .from('production_orders')
-        .select('id, order_no, batch_no, status, product:products(id, name, slug)')
+        .select('id, product_id, order_no, batch_no, status, product:products(id, name, slug)')
         .neq('status', 'cancelled')
         .order('created_at', { ascending: false })
-        .limit(200),
+        .range(0, 1999),
+      adminDb
+        .from('product_variants')
+        .select('product_id, sku')
+        .range(0, 4999),
     ]);
 
     const kList: any[] = karigars || [];
     const pList: any[] = products || [];
     const opList: any[] = operations || [];
     const poList: any[] = productionOrders || [];
+    const skusByProductId = new Map<string, string[]>();
+    for (const v of varSkus || []) {
+      if (!v?.product_id || !v?.sku) continue;
+      const pid = String(v.product_id);
+      if (!skusByProductId.has(pid)) skusByProductId.set(pid, []);
+      skusByProductId.get(pid)!.push(String(v.sku));
+    }
     const existingNoSet = new Set((existingChallans || []).map((c: any) => c.challan_no));
 
     const enriched = (Array.isArray(parsed.slips) ? parsed.slips : []).map((s: any, idx: number) => {
@@ -403,7 +405,7 @@ Return JSON with this exact schema:
         inferOperationRateFromList(workType, stage, opList) ||
         Number(matchedK?.rate_per_piece || 0);
 
-      const matchedPo = matchProductionOrderForLot(lotNo, poList);
+      const matchedPo = findMatchingProductionOrderForLot(lotNo, poList, skusByProductId);
 
       return {
         row_id: idx + 1,
@@ -433,6 +435,7 @@ Return JSON with this exact schema:
         batch_no: o.batch_no || o.order_no,
         status: o.status,
         product_name: o.product?.name || '',
+        lot_number: resolveOrderLotNumber(o, skusByProductId),
       })),
     });
   } catch (err: any) {

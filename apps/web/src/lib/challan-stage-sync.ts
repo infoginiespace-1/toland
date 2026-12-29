@@ -179,3 +179,89 @@ export async function syncChallanToProductionStage(
 
   return true;
 }
+
+function extractLotNumLocal(text: string | null | undefined): number | null {
+  const s = String(text ?? '').trim();
+  if (!s) return null;
+  const m =
+    s.match(/\b(?:lot|design)[\s\-_#]*(\d{1,4})\b/i) ||
+    s.match(/(?:^|[\s\-_])l[\-_]?(\d{1,4})(?:hp)?(?:$|[\s\-_])/i) ||
+    s.match(/(?:^|[\s\-_])(\d{1,4})(?:hp)?(?:$|[\s\-_])/i);
+  if (!m?.[1]) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
+function extractLotFromSku(sku: string | null | undefined): number | null {
+  const parts = String(sku ?? '')
+    .trim()
+    .toUpperCase()
+    .split('-')
+    .filter(Boolean);
+  if (parts.length === 4 && parts[0] === 'TPL' && /\d/.test(parts[3])) {
+    return extractLotNumLocal(parts[3]);
+  }
+  return null;
+}
+
+export function resolveOrderLotNumber(
+  order: {
+    product_id?: string | null;
+    batch_no?: string | null;
+    order_no?: string | null;
+    product?: { name?: string | null; slug?: string | null } | null;
+  },
+  skusByProductId?: Map<string, string[]>
+): number | null {
+  const fromName = extractLotNumLocal(order?.product?.name);
+  if (fromName !== null) return fromName;
+
+  const fromSlug = extractLotNumLocal(order?.product?.slug);
+  if (fromSlug !== null) return fromSlug;
+
+  const fromBatch = extractLotNumLocal(order?.batch_no);
+  if (fromBatch !== null) return fromBatch;
+
+  const fromOrderNo = extractLotNumLocal(order?.order_no);
+  if (fromOrderNo !== null) return fromOrderNo;
+
+  const pid = order?.product_id ? String(order.product_id) : '';
+  if (pid && skusByProductId?.has(pid)) {
+    for (const sku of skusByProductId.get(pid) || []) {
+      const fromSku = extractLotFromSku(sku);
+      if (fromSku !== null) return fromSku;
+    }
+  }
+  return null;
+}
+
+export function findMatchingProductionOrderForLot<
+  T extends {
+    id: string;
+    product_id?: string | null;
+    batch_no?: string | null;
+    order_no?: string | null;
+    status?: string | null;
+    product?: { name?: string | null; slug?: string | null } | null;
+  }
+>(lotNo: string, orders: T[], skusByProductId?: Map<string, string[]>): T | null {
+  const targetNum = extractLotNumLocal(lotNo);
+  if (targetNum === null) return null;
+
+  const statusRank: Record<string, number> = {
+    in_progress: 1,
+    planned: 2,
+    completed: 3,
+  };
+
+  const candidates = (orders || [])
+    .filter((o) => String(o?.status || '').toLowerCase() !== 'cancelled')
+    .filter((o) => resolveOrderLotNumber(o, skusByProductId) === targetNum)
+    .sort(
+      (a, b) =>
+        (statusRank[String(a?.status || '').toLowerCase()] || 9) -
+        (statusRank[String(b?.status || '').toLowerCase()] || 9)
+    );
+
+  return candidates[0] || null;
+}
