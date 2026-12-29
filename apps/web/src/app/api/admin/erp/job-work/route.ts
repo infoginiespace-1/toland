@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { postAccountingVoucher, round2 } from '@/lib/accounting';
 import { logUserActivity } from '@/lib/activity-logger';
+import { syncChallanToProductionStage } from '@/lib/challan-stage-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -123,6 +125,24 @@ export async function POST(request: NextRequest) {
       .single()) as any;
 
     if (error) throw error;
+
+    // Sync issued qty & karigar name to linked production stage
+    if (production_order_id && process_stage) {
+      const { data: kRow } = (await supabase
+        .from('erp_karigars')
+        .select('name')
+        .eq('id', karigar_id)
+        .maybeSingle()) as any;
+
+      await syncChallanToProductionStage(supabase as any, {
+        productionOrderId: String(production_order_id),
+        stage: String(process_stage),
+        karigarName: kRow?.name || null,
+        deltaIn: Math.round(Number(qty_issued)),
+        markStarted: true,
+      });
+    }
+
     await logUserActivity({
       user: auth.user,
       entityType: 'job_work_challan',
@@ -130,6 +150,8 @@ export async function POST(request: NextRequest) {
       action: 'challan_issued',
       description: `Issued job-work challan ${challanNo} (${qty_issued} pcs, ${process_stage})`,
     });
+    revalidatePath('/admin/erp/job-work');
+    revalidatePath('/admin/erp/production');
     return NextResponse.json({ success: true, challan });
   } catch (err: any) {
     console.error('[Admin ERP JobWork POST Error]:', err);
@@ -252,31 +274,38 @@ export async function PUT(request: NextRequest) {
 
     if (error) throw error;
 
-    // Sync returned/rejected quantities to linked production_stages row if present
+    // Sync returned/rejected quantities, karigar & stage status to linked production_stages row
     if (
       existing.production_order_id &&
       existing.process_stage &&
       (qty_returned !== undefined || qty_rejected !== undefined)
     ) {
-      const { data: stageRow } = (await supabase
-        .from('production_stages')
-        .select('id, qty_out, wastage')
-        .eq('production_order_id', existing.production_order_id)
-        .eq('stage', existing.process_stage)
-        .maybeSingle()) as any;
-
-      if (stageRow) {
-        const deltaReturned = nextReturned - Number(existing.qty_returned || 0);
-        const deltaRejected = nextRejected - Number(existing.qty_rejected || 0);
-        await (supabase.from('production_stages') as any)
-          .update({
-            qty_out: Math.max(0, Number(stageRow.qty_out || 0) + deltaReturned),
-            wastage: Math.max(0, Number(stageRow.wastage || 0) + deltaRejected),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', stageRow.id);
+      let karigarName: string | null = null;
+      if (existing.karigar_id) {
+        const { data: kRow } = (await supabase
+          .from('erp_karigars')
+          .select('name')
+          .eq('id', existing.karigar_id)
+          .maybeSingle()) as any;
+        karigarName = kRow?.name || null;
       }
+
+      const deltaReturned = nextReturned - Number(existing.qty_returned || 0);
+      const deltaRejected = nextRejected - Number(existing.qty_rejected || 0);
+
+      await syncChallanToProductionStage(supabase as any, {
+        productionOrderId: String(existing.production_order_id),
+        stage: String(existing.process_stage),
+        karigarName,
+        deltaOut: deltaReturned,
+        deltaWastage: deltaRejected,
+        markStarted: true,
+        markEnded: nextStatus === 'completed',
+      });
     }
+
+    revalidatePath('/admin/erp/job-work');
+    revalidatePath('/admin/erp/production');
 
     const deltaPaid = round2(Math.max(0, nextPaid - Number(existing.paid_amount || 0)));
     if (deltaPaid > 0) {
@@ -319,9 +348,31 @@ export async function DELETE(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
     const table = entity === 'karigar' ? 'erp_karigars' : 'erp_job_work_challans';
+
+    // Reverse stage quantities if deleting a linked job-work challan
+    if (entity !== 'karigar') {
+      const { data: existingChallan } = (await supabase
+        .from('erp_job_work_challans')
+        .select('id, production_order_id, process_stage, qty_issued, qty_returned, qty_rejected')
+        .eq('id', id)
+        .maybeSingle()) as any;
+
+      if (existingChallan?.production_order_id && existingChallan?.process_stage) {
+        await syncChallanToProductionStage(supabase as any, {
+          productionOrderId: String(existingChallan.production_order_id),
+          stage: String(existingChallan.process_stage),
+          deltaIn: -Number(existingChallan.qty_issued || 0),
+          deltaOut: -Number(existingChallan.qty_returned || 0),
+          deltaWastage: -Number(existingChallan.qty_rejected || 0),
+        });
+      }
+    }
+
     const { error } = await supabase.from(table).delete().eq('id', id);
     if (error) throw error;
 
+    revalidatePath('/admin/erp/job-work');
+    revalidatePath('/admin/erp/production');
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });

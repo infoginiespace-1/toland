@@ -19,6 +19,8 @@ interface ExtractedWorkSlip {
   work_date: string;
   lot_no: string;
   matched_lot_name: string;
+  production_order_id?: string;
+  matched_batch_no?: string;
   work_type: string;
   process_stage: string;
   qty: number;
@@ -43,6 +45,7 @@ export function WorkSlipImporterModal({
   const [summary, setSummary] = useState<any | null>(null);
   const [slips, setSlips] = useState<ExtractedWorkSlip[]>([]);
   const [karigars, setKarigars] = useState<Array<{ id: string; name: string; department: string }>>([]);
+  const [batches, setBatches] = useState<Array<{ id: string; batch_no: string; status: string; product_name: string }>>([]);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   if (!isOpen) return null;
@@ -64,6 +67,7 @@ export function WorkSlipImporterModal({
       if (!res.ok) throw new Error(data.error || 'Failed to read work slip');
       setSlips(Array.isArray(data.slips) ? data.slips : []);
       setKarigars(Array.isArray(data.karigars) ? data.karigars : []);
+      setBatches(Array.isArray(data.batches) ? data.batches : []);
       setAllowDuplicate(false);
       showAppToast(`Extracted ${data.slips?.length || 0} work slip(s)`, 'success');
     } catch (err: any) {
@@ -101,7 +105,10 @@ export function WorkSlipImporterModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sync failed');
       setSummary(data.summary);
-      showAppToast(`Assigned ${data.summary.challans_created} work challan(s)!`, 'success');
+      showAppToast(
+        `Assigned ${data.summary.challans_created} challan(s) & synced ${data.summary.stages_synced || 0} production stage(s)!`,
+        'success'
+      );
       onImported();
     } catch (err: any) {
       setError(err?.message || 'Sync failed');
@@ -240,6 +247,19 @@ export function WorkSlipImporterModal({
                             placeholder="Lot #"
                             className="w-full px-2 py-1 rounded border border-[#CFE0D5]"
                           />
+                          <select
+                            value={s.production_order_id || '__NONE__'}
+                            onChange={(e) => updateSlip(idx, { production_order_id: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-[#CFE0D5] bg-white text-[10px]"
+                            title="Linked Production Batch"
+                          >
+                            <option value="__NONE__">No Batch Link</option>
+                            {batches.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.batch_no} ({b.status}) — {b.product_name.slice(0, 22)}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="p-2 min-w-[160px] space-y-1">
                           <input

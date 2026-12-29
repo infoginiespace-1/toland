@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { verifyApiPermission } from '@/lib/admin-auth';
 import { parseLotMetadata } from '@/lib/sku-helper';
+import { extractLotNumber, resolveLotDisplay } from '@/lib/lot-classification';
+import { syncChallanToProductionStage } from '@/lib/challan-stage-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -82,6 +84,34 @@ function buildWorkSlipChallanNo(workerName: string, dateIso: string, lotNo: stri
   return `TLD-WS-${hash}`;
 }
 
+function matchProductionOrderForLot(lotNo: string, orders: any[]): any | null {
+  const targetNum = extractLotNumber(lotNo);
+  if (targetNum === null) return null;
+
+  const statusRank: Record<string, number> = {
+    in_progress: 1,
+    planned: 2,
+    completed: 3,
+  };
+
+  const candidates = (orders || [])
+    .filter((o) => String(o?.status || '').toLowerCase() !== 'cancelled')
+    .filter((o) => {
+      const disp = resolveLotDisplay({
+        name: o?.product?.name,
+        slug: o?.product?.slug,
+      });
+      return disp.lotNumber === targetNum;
+    })
+    .sort(
+      (a, b) =>
+        (statusRank[String(a?.status || '').toLowerCase()] || 9) -
+        (statusRank[String(b?.status || '').toLowerCase()] || 9)
+    );
+
+  return candidates[0] || null;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const auth = await verifyApiPermission('erp_job_work');
@@ -113,7 +143,15 @@ export async function POST(request: NextRequest) {
       let karigarsCreated = 0;
       let challansCreated = 0;
       let skippedDuplicates = 0;
+      let stagesSynced = 0;
       const createdKarigarCache = new Map<string, string>();
+
+      const { data: activeOrders } = await supabase
+        .from('production_orders')
+        .select('id, order_no, batch_no, status, product:products(id, name, slug)')
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false });
+      const poList: any[] = activeOrders || [];
 
       for (const s of slips) {
         if (s.selected === false) continue;
@@ -179,10 +217,19 @@ export async function POST(request: NextRequest) {
           : challanNo;
         const totalWage = Math.round(qty * rate * 100) / 100;
 
+        const explicitPoId = String(s.production_order_id || '').trim();
+        const matchedPo =
+          explicitPoId && explicitPoId !== '__NONE__'
+            ? poList.find((o) => o.id === explicitPoId) || { id: explicitPoId }
+            : explicitPoId === '__NONE__'
+            ? null
+            : matchProductionOrderForLot(lotNo, poList);
+        const productionOrderId = matchedPo?.id || null;
+
         const { error: chErr } = await supabase.from('erp_job_work_challans').insert({
           challan_no: finalChallanNo,
           karigar_id: karigarId,
-          production_order_id: null,
+          production_order_id: productionOrderId,
           process_stage: stage,
           qty_issued: qty,
           qty_returned: qty,
@@ -196,9 +243,22 @@ export async function POST(request: NextRequest) {
         });
         if (chErr) throw chErr;
         challansCreated++;
+
+        if (productionOrderId) {
+          const synced = await syncChallanToProductionStage(supabase, {
+            productionOrderId,
+            stage,
+            karigarName: workerName,
+            deltaIn: qty,
+            deltaOut: qty,
+            markStarted: true,
+          });
+          if (synced) stagesSynced++;
+        }
       }
 
       revalidatePath('/admin/erp/job-work');
+      revalidatePath('/admin/erp/production');
 
       return NextResponse.json({
         success: true,
@@ -206,6 +266,7 @@ export async function POST(request: NextRequest) {
           karigars_created: karigarsCreated,
           challans_created: challansCreated,
           skipped_duplicates: skippedDuplicates,
+          stages_synced: stagesSynced,
         },
       });
     }
@@ -300,16 +361,23 @@ Return JSON with this exact schema:
       );
     }
 
-    const [{ data: karigars }, { data: products }, { data: existingChallans }, { data: operations }] = await Promise.all([
+    const [{ data: karigars }, { data: products }, { data: existingChallans }, { data: operations }, { data: productionOrders }] = await Promise.all([
       supabase.from('erp_karigars').select('id, name, department, rate_per_piece').order('name'),
       supabase.from('products').select('id, name'),
       supabase.from('erp_job_work_challans').select('challan_no'),
       supabase.from('erp_production_operations').select('name, section, piece_rate').eq('is_active', true),
+      supabase
+        .from('production_orders')
+        .select('id, order_no, batch_no, status, product:products(id, name, slug)')
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false })
+        .limit(200),
     ]);
 
     const kList: any[] = karigars || [];
     const pList: any[] = products || [];
     const opList: any[] = operations || [];
+    const poList: any[] = productionOrders || [];
     const existingNoSet = new Set((existingChallans || []).map((c: any) => c.challan_no));
 
     const enriched = (Array.isArray(parsed.slips) ? parsed.slips : []).map((s: any, idx: number) => {
@@ -335,6 +403,8 @@ Return JSON with this exact schema:
         inferOperationRateFromList(workType, stage, opList) ||
         Number(matchedK?.rate_per_piece || 0);
 
+      const matchedPo = matchProductionOrderForLot(lotNo, poList);
+
       return {
         row_id: idx + 1,
         selected: true,
@@ -342,6 +412,8 @@ Return JSON with this exact schema:
         work_date: workDate,
         lot_no: lotNo,
         matched_lot_name: matchedP?.name || '',
+        production_order_id: matchedPo?.id || '__NONE__',
+        matched_batch_no: matchedPo?.batch_no || matchedPo?.order_no || '',
         work_type: workType,
         process_stage: stage,
         qty,
@@ -356,6 +428,12 @@ Return JSON with this exact schema:
       success: true,
       slips: enriched,
       karigars: kList,
+      batches: poList.map((o) => ({
+        id: o.id,
+        batch_no: o.batch_no || o.order_no,
+        status: o.status,
+        product_name: o.product?.name || '',
+      })),
     });
   } catch (err: any) {
     console.error('[Job Work Import Slip Error]:', err);
