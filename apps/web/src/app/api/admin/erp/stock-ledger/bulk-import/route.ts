@@ -431,7 +431,7 @@ export async function POST(request: NextRequest) {
       {
         sku: string;
         lotCode: string;
-        garmentType: 'half_pant' | 'jeans';
+        garmentType: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans';
         product: any;
         fit: string;
         color: string;

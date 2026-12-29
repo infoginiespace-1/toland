@@ -26,7 +26,7 @@ export interface BulkMatrixRow {
   row_index: number;
   lot_raw: string;
   lot_code: string;
-  garment_type: 'half_pant' | 'jeans';
+  garment_type: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans';
   fit?: string;
   color: string;
   location?: string;
@@ -321,7 +321,7 @@ export function BulkStockImportModal({
       {
         lotRaw: string;
         lotCode: string;
-        garmentType: 'half_pant' | 'jeans';
+        garmentType: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans';
         pcs: number;
         colors: Set<string>;
         pdfMrp: number;

@@ -1,14 +1,20 @@
 import React from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { StockLedgerManager } from '@/components/admin/erp/stock-ledger-manager';
+import { hasActiveStageWork } from '@/lib/lot-classification';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminStockLedgerPage() {
   const supabase = createClient();
 
-  const [{ data: ledger }, { data: rawMaterials }, { data: variants }, { data: products }] =
-    await Promise.all([
+  const [
+    { data: ledger },
+    { data: rawMaterials },
+    { data: variants },
+    { data: products },
+    { data: productionOrders },
+  ] = await Promise.all([
       supabase
         .from('stock_ledger')
         .select('*')
@@ -36,9 +42,27 @@ export default async function AdminStockLedgerPage() {
         .order('created_at', { ascending: false }),
       supabase
         .from('products')
-        .select('id, name, slug, base_price, mrp, created_at, updated_at')
+        .select('id, name, slug, base_price, mrp, created_at, updated_at, category:categories(name)')
         .order('name', { ascending: true }),
+      supabase
+        .from('production_orders')
+        .select('id, product_id, status, stages:production_stages(qty_in, qty_out, wastage, assigned_to, ended_at)')
+        .neq('status', 'cancelled'),
     ]);
+
+  const productionProductIds = Array.from(
+    new Set(
+      ((productionOrders || []) as any[])
+        .filter(
+          (po) =>
+            po.product_id &&
+            (po.status === 'in_progress' ||
+              po.status === 'completed' ||
+              hasActiveStageWork(po.stages))
+        )
+        .map((po) => String(po.product_id))
+    )
+  );
 
   return (
     <div className="space-y-6">
@@ -47,6 +71,7 @@ export default async function AdminStockLedgerPage() {
         rawMaterials={(rawMaterials || []) as any[]}
         variants={(variants || []) as any[]}
         products={(products || []) as any[]}
+        productionProductIds={productionProductIds}
       />
     </div>
   );

@@ -271,6 +271,70 @@ export function ProductionManager({
   const [cancelModalOrder, setCancelModalOrder] = useState<ProductionOrder | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
+  // Lot 1-79 Audit & Cleanup Modal
+  const [cleanupModalOpen, setCleanupModalOpen] = useState(false);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [cleanupExecuting, setCleanupExecuting] = useState(false);
+  const [cleanupOnlyRange, setCleanupOnlyRange] = useState(true);
+  const [cleanupAudit, setCleanupAudit] = useState<{
+    total: number;
+    keepCount: number;
+    removeCount: number;
+    byCategory: Record<string, { keep: number; remove: number }>;
+    keep: Array<{ id: string; batchLabel: string; productName: string; category: { label: string }; reason: string }>;
+    remove: Array<{ id: string; batchLabel: string; productName: string; category: { label: string }; reason: string }>;
+  } | null>(null);
+
+  const loadCleanupAudit = async (onlyRangeVal: boolean) => {
+    setCleanupLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/erp/production/lot-cleanup?minLot=1&maxLot=79&onlyRange=${onlyRangeVal}`
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Audit failed');
+      setCleanupAudit(data);
+    } catch (err: any) {
+      showAppToast(err?.message || 'Failed to audit batches', 'error');
+    } finally {
+      setCleanupLoading(false);
+    }
+  };
+
+  const openCleanupModal = () => {
+    setCleanupModalOpen(true);
+    loadCleanupAudit(cleanupOnlyRange);
+  };
+
+  const executeLotCleanup = async () => {
+    if (!cleanupAudit || cleanupAudit.removeCount === 0) return;
+    setCleanupExecuting(true);
+    try {
+      const res = await fetch('/api/admin/erp/production/lot-cleanup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          minLot: 1,
+          maxLot: 79,
+          onlyRange: cleanupOnlyRange,
+          batchIds: cleanupAudit.remove.map((r) => r.id),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Cleanup failed');
+      showAppToast(
+        data.message || `${data.removedCount} batches cleaned (Stock Ledger preserved)`,
+        'success'
+      );
+      setCleanupModalOpen(false);
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Failed to clean batches', 'error');
+    } finally {
+      setCleanupExecuting(false);
+    }
+  };
+
   const handleToggleProductActive = async (targetProductId: string, nextActive: boolean) => {
     try {
       setPublishingId(targetProductId);
@@ -717,6 +781,14 @@ export function ProductionManager({
               { label: 'Completed', value: completedOrders.length },
             ]}
           />
+          <button
+            type="button"
+            onClick={openCleanupModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-amber-300 bg-amber-50 text-amber-800 rounded-lg hover:bg-amber-100 text-sm font-semibold transition shadow-subtle w-fit cursor-pointer"
+          >
+            <Tag className="w-4 h-4" />
+            Lot 1–79 Audit &amp; Cleanup
+          </button>
           <Link
             href="/admin/erp/bundles"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#CFE0D5] bg-white text-[#14532D] rounded-lg hover:bg-[#F0F7F2] text-sm font-semibold transition shadow-subtle w-fit"
@@ -2373,6 +2445,118 @@ export function ProductionManager({
             />
           </div>
         </form>
+      </ModalDialog>
+
+      {/* Lot 1-79 Audit & Cleanup Modal */}
+      <ModalDialog
+        open={cleanupModalOpen}
+        onClose={() => setCleanupModalOpen(false)}
+        title="Lot 1–79 Production Batch Audit & Cleanup"
+        subtitle="Active Cutting/Stitching/Washing batches stay; unrecorded batches move to Stock Ledger only."
+        maxWidthClass="max-w-2xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setCleanupModalOpen(false)}
+              className="px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 rounded-lg border border-gray-200 cursor-pointer"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              disabled={cleanupLoading || cleanupExecuting || !cleanupAudit || cleanupAudit.removeCount === 0}
+              onClick={executeLotCleanup}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition disabled:opacity-50 cursor-pointer"
+            >
+              {cleanupExecuting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>
+                Remove {cleanupAudit?.removeCount || 0} Unrecorded Batches (Keep Stock Ledger)
+              </span>
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F0F7F2] p-3 rounded-xl border border-[#CFE0D5]">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cleanupOnlyRange}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setCleanupOnlyRange(next);
+                  loadCleanupAudit(next);
+                }}
+                className="rounded border-[#CFE0D5]"
+              />
+              <span>Only audit Lot 1 to Lot 79 (recommended)</span>
+            </label>
+            <span className="text-[11px] font-semibold text-emerald-700">
+              100% Safe: Stock Ledger &amp; Variant Qty untouched
+            </span>
+          </div>
+
+          {cleanupLoading ? (
+            <div className="py-10 flex items-center justify-center gap-2 text-xs text-gray-500">
+              <Loader2 className="w-4 h-4 animate-spin text-[#14532D]" />
+              <span>Scanning batches &amp; stage records...</span>
+            </div>
+          ) : cleanupAudit ? (
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="p-3 rounded-xl border border-gray-200 bg-gray-50">
+                  <span className="text-[10px] font-bold uppercase text-gray-500">Total Batches</span>
+                  <p className="text-lg font-black text-gray-900">{cleanupAudit.total}</p>
+                </div>
+                <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50">
+                  <span className="text-[10px] font-bold uppercase text-emerald-700">Keep (Active)</span>
+                  <p className="text-lg font-black text-emerald-700">{cleanupAudit.keepCount}</p>
+                </div>
+                <div className="p-3 rounded-xl border border-amber-200 bg-amber-50">
+                  <span className="text-[10px] font-bold uppercase text-amber-800">Remove from Prod</span>
+                  <p className="text-lg font-black text-amber-800">{cleanupAudit.removeCount}</p>
+                </div>
+              </div>
+
+              {Object.keys(cleanupAudit.byCategory || {}).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(cleanupAudit.byCategory).map(([catName, counts]) => (
+                    <span
+                      key={catName}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-gray-200 text-gray-700"
+                    >
+                      {catName}: <b className="text-emerald-700">{counts.keep} keep</b> /{' '}
+                      <b className="text-amber-700">{counts.remove} remove</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="max-h-60 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+                {cleanupAudit.remove.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-gray-500">
+                    All batches in this scope have active production stage records! Nothing to clean.
+                  </div>
+                ) : (
+                  cleanupAudit.remove.map((item) => (
+                    <div key={item.id} className="p-2.5 flex items-start justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-bold text-gray-900 truncate">
+                          {item.batchLabel} — {item.productName}
+                        </p>
+                        <p className="text-[11px] text-amber-700">{item.reason}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold shrink-0">
+                        {item.category.label}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
       </ModalDialog>
     </div>
   );

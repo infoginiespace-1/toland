@@ -1,0 +1,93 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  classifyLotGarmentCategory,
+  classifyLotOrigin,
+  extractLotNumber,
+  evaluateBatchForCleanup,
+} from '../apps/web/src/lib/lot-classification.ts';
+
+describe('Lot Garment Categorization, Origin & Cleanup Suite', () => {
+  it('classifies Denim Jeans, Half Pant, Shirt, and Cotton/Linen accurately', () => {
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Denim — Lot 12' }).key,
+      'denim_jeans'
+    );
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Half Pant — Lot 30 (Half Pant)' }).key,
+      'half_pant'
+    );
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Formal Check Shirt — Lot 45' }).key,
+      'shirt'
+    );
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Cotton Lenin Trouser — Lot 58' }).key,
+      'cotton_linen'
+    );
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Pure Cotton Chino — Lot 61' }).key,
+      'cotton_linen'
+    );
+    // Cotton Denim should stay denim_jeans
+    assert.equal(
+      classifyLotGarmentCategory({ name: 'TOLAND Cotton Denim Jeans — Lot 04' }).key,
+      'denim_jeans'
+    );
+  });
+
+  it('extracts lot numbers cleanly across formats', () => {
+    assert.equal(extractLotNumber('TOLAND Denim — Lot 34'), 34);
+    assert.equal(extractLotNumber('Lot 03'), 3);
+    assert.equal(extractLotNumber('30 (Half Pant)'), 30);
+    assert.equal(extractLotNumber('Random Style'), null);
+  });
+
+  it('labels In-House Production vs Direct Stock (No Production)', () => {
+    const prod = classifyLotOrigin(true);
+    assert.equal(prod.key, 'in_house_production');
+    assert.equal(prod.label, 'In-House Production');
+
+    const direct = classifyLotOrigin(false);
+    assert.equal(direct.key, 'direct_stock');
+    assert.equal(direct.label, 'Direct Stock (No Production)');
+  });
+
+  it('keeps active Lot 1-79 batches and marks unrecorded Shirt/Half Pant/Cotton-Linen batches for removal without touching stock', () => {
+    const keepActive = evaluateBatchForCleanup({
+      id: 'b1',
+      batch_no: 'BATCH-12',
+      status: 'in_progress',
+      product_name: 'TOLAND Denim — Lot 12',
+      stages: [],
+    });
+    assert.equal(keepActive.action, 'keep');
+
+    const keepWithStageWork = evaluateBatchForCleanup({
+      id: 'b2',
+      batch_no: 'BATCH-18',
+      status: 'planned',
+      product_name: 'TOLAND Denim — Lot 18',
+      stages: [{ stage: 'cutting', qty_in: 120, qty_out: 118 }],
+    });
+    assert.equal(keepWithStageWork.action, 'keep');
+
+    const removeUnrecordedShirt = evaluateBatchForCleanup({
+      id: 'b3',
+      batch_no: 'BATCH-45',
+      status: 'planned',
+      product_name: 'TOLAND Shirt — Lot 45',
+      stages: [{ stage: 'cutting', qty_in: 0, qty_out: 0 }],
+    });
+    assert.equal(removeUnrecordedShirt.action, 'remove');
+
+    const keepOutsideRange = evaluateBatchForCleanup({
+      id: 'b4',
+      batch_no: 'BATCH-85',
+      status: 'planned',
+      product_name: 'TOLAND Denim — Lot 85',
+      stages: [],
+    });
+    assert.equal(keepOutsideRange.action, 'keep');
+  });
+});

@@ -64,6 +64,7 @@ interface StockLedgerManagerProps {
   rawMaterials: RawMaterial[];
   variants: VariantItem[];
   products?: MatrixProductItem[];
+  productionProductIds?: string[];
 }
 
 export function StockLedgerManager({
@@ -71,6 +72,7 @@ export function StockLedgerManager({
   rawMaterials,
   variants,
   products = [],
+  productionProductIds = [],
 }: StockLedgerManagerProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'matrix' | 'ledger'>('matrix');
@@ -352,6 +354,7 @@ export function StockLedgerManager({
         <StockMatrixView
           variants={variants}
           products={products}
+          productionProductIds={productionProductIds}
           onRefresh={() => router.refresh()}
           onMatrixSnapshot={handleMatrixSnapshot}
         />
@@ -517,9 +520,22 @@ export function StockLedgerManager({
                         {itemLabel}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="capitalize px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[11px]">
-                          {entry.reason.replace('_', ' ')}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="capitalize px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[11px]">
+                            {entry.reason.replace('_', ' ')}
+                          </span>
+                          {entry.item_type === 'finished_variant' && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                entry.ref_id
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-orange-50 text-orange-700 border-orange-200'
+                              }`}
+                            >
+                              {entry.ref_id ? 'Production Batch' : 'Direct Stock'}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap font-mono font-bold">
                         <span

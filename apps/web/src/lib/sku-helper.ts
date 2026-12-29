@@ -18,7 +18,7 @@ export interface TolandSkuInput {
 export interface ParsedLotMeta {
   lotRaw: string;
   lotCode: string;
-  garmentType: 'half_pant' | 'jeans';
+  garmentType: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans';
   garmentLabel: string;
   defaultProductName: string;
   defaultSlug: string;
@@ -83,14 +83,42 @@ export function parseLotMetadata(
     .replace(/\s+/g, ' ')
     .trim() || lotCode;
 
-  const garmentType: 'half_pant' | 'jeans' = isHalfPant ? 'half_pant' : 'jeans';
-  const garmentLabel = isHalfPant ? 'Denim Half Pant' : 'Denim Jeans';
+  const rawLower = `${rawStr} ${garmentTypeHint || ''}`.toLowerCase();
+  const isShirt = !isHalfPant && /\bshirts?\b|shirting|overshirt/.test(rawLower);
+  const isCottonLinen =
+    !isHalfPant &&
+    !isShirt &&
+    (/\blinen\b|\blenin\b|\bchino\b|\btrouser\b|\bkhaki\b|non[\s-]*denim/.test(rawLower) ||
+      (/\bcotton\b/.test(rawLower) && !/\bdenim\b|\bjeans\b/.test(rawLower)));
+
+  const garmentType: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans' = isHalfPant
+    ? 'half_pant'
+    : isShirt
+    ? 'shirt'
+    : isCottonLinen
+    ? 'cotton_linen'
+    : 'jeans';
+  const garmentLabel = isHalfPant
+    ? 'Denim Half Pant'
+    : isShirt
+    ? 'Shirt'
+    : isCottonLinen
+    ? 'Cotton / Linen Pant'
+    : 'Denim Jeans';
   const defaultProductName = isHalfPant
     ? `TOLAND Half Pant — Lot ${displayLotNum}`
+    : isShirt
+    ? `TOLAND Shirt — Lot ${displayLotNum}`
+    : isCottonLinen
+    ? `TOLAND Cotton / Linen — Lot ${displayLotNum}`
     : `TOLAND Denim — Lot ${displayLotNum}`;
 
   const slugSuffix = isHalfPant
     ? `toland-half-pant-lot-${lotCode.toLowerCase()}`
+    : isShirt
+    ? `toland-shirt-lot-${lotCode.toLowerCase()}`
+    : isCottonLinen
+    ? `toland-cotton-linen-lot-${lotCode.toLowerCase()}`
     : `toland-denim-lot-${lotCode.toLowerCase()}`;
 
   return {
@@ -102,6 +130,10 @@ export function parseLotMetadata(
     defaultSlug: slugSuffix.replace(/[^a-z0-9-]+/g, '-').replace(/(^-|-$)/g, ''),
     categoryKeywords: isHalfPant
       ? ['half pant', 'half-pant', 'shorts', 'half']
+      : isShirt
+      ? ['shirt', 'shirts']
+      : isCottonLinen
+      ? ['cotton', 'linen', 'chino', 'trouser']
       : ['mens-jeans', "men's jeans", 'jeans', 'denim'],
   };
 }
@@ -111,10 +143,16 @@ export function parseLotMetadata(
  */
 export function inferCategoryKeywordsFromFit(
   fit: string | null | undefined,
-  garmentType: 'half_pant' | 'jeans' = 'jeans'
+  garmentType: 'half_pant' | 'shirt' | 'cotton_linen' | 'jeans' = 'jeans'
 ): string[] {
   if (garmentType === 'half_pant') {
     return ['half pant', 'half-pant', 'shorts', 'half'];
+  }
+  if (garmentType === 'shirt') {
+    return ['shirt', 'shirts'];
+  }
+  if (garmentType === 'cotton_linen') {
+    return ['cotton', 'linen', 'chino', 'trouser'];
   }
   const f = String(fit || '').toLowerCase();
   if (f.includes('cargo')) return ['cargo', 'utility'];

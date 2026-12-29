@@ -14,6 +14,15 @@ import {
   Package,
 } from 'lucide-react';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
+import {
+  classifyLotGarmentCategory,
+  classifyLotOrigin,
+  GARMENT_CATEGORY_META,
+  GarmentCategoryKey,
+  GarmentCategoryMeta,
+  LotOriginKey,
+  LotOriginMeta,
+} from '@/lib/lot-classification';
 
 export interface MatrixVariantItem {
   id: string;
@@ -37,6 +46,7 @@ export interface MatrixProductItem {
   mrp?: number;
   created_at?: string | null;
   updated_at?: string | null;
+  category?: { name?: string | null } | null;
 }
 
 const DEFAULT_SIZES = ['28', '30', '32', '34', '36', '38', '40'];
@@ -53,11 +63,13 @@ function sortSizeLabels(a: string, b: string): number {
 export function StockMatrixView({
   variants,
   products,
+  productionProductIds = [],
   onRefresh,
   onMatrixSnapshot,
 }: {
   variants: MatrixVariantItem[];
   products: MatrixProductItem[];
+  productionProductIds?: string[];
   onRefresh: () => void;
   onMatrixSnapshot?: (snap: { rows: any[]; sizes: string[]; totalPieces: number }) => void;
 }) {
@@ -65,8 +77,15 @@ export function StockMatrixView({
   const [lotFilter, setLotFilter] = useState('all');
   const [colorFilter, setColorFilter] = useState('all');
   const [sizeFilter, setSizeFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | GarmentCategoryKey>('all');
+  const [originFilter, setOriginFilter] = useState<'all' | LotOriginKey>('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [sortBy, setSortBy] = useState<'lot' | 'latest'>('latest');
+
+  const productionSet = useMemo(
+    () => new Set(productionProductIds),
+    [productionProductIds]
+  );
 
   // Add / Upsert Lot+Color+Sizes Modal
   const [addOpen, setAddOpen] = useState(false);
@@ -158,6 +177,8 @@ export function StockMatrixView({
         mrp?: number | null;
         base_price?: number | null;
         lastUpdatedAt?: string | null;
+        category: GarmentCategoryMeta;
+        origin: LotOriginMeta;
         bySize: Record<string, MatrixVariantItem>;
         totalQty: number;
       }
@@ -169,16 +190,25 @@ export function StockMatrixView({
       const prodMeta = productById.get(v.product_id);
       const ts = v.updated_at || v.created_at || prodMeta?.updated_at || prodMeta?.created_at || null;
       if (!map.has(key)) {
+        const prodName = v.product?.name || prodMeta?.name || 'Unnamed Lot';
         map.set(key, {
           key,
           product_id: v.product_id,
-          product_name: v.product?.name || prodMeta?.name || 'Unnamed Lot',
+          product_name: prodName,
           color,
           fit: v.fit || '',
           wash: v.wash || '',
           mrp: prodMeta?.mrp ?? null,
           base_price: prodMeta?.base_price ?? null,
           lastUpdatedAt: ts,
+          category: classifyLotGarmentCategory({
+            name: prodName,
+            slug: prodMeta?.slug,
+            fit: v.fit,
+            wash: v.wash,
+            categoryName: prodMeta?.category?.name,
+          }),
+          origin: classifyLotOrigin(productionSet.has(v.product_id)),
           bySize: {},
           totalQty: 0,
         });
@@ -200,20 +230,36 @@ export function StockMatrixView({
       const pCmp = a.product_name.localeCompare(b.product_name);
       return pCmp !== 0 ? pCmp : a.color.localeCompare(b.color);
     });
-  }, [filteredVariants, productById, sortBy]);
+  }, [filteredVariants, productById, productionSet, sortBy]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: groupedRows.length };
+    for (const r of groupedRows) {
+      counts[r.category.key] = (counts[r.category.key] || 0) + 1;
+    }
+    return counts;
+  }, [groupedRows]);
+
+  const visibleRows = useMemo(() => {
+    return groupedRows.filter((r) => {
+      if (categoryFilter !== 'all' && r.category.key !== categoryFilter) return false;
+      if (originFilter !== 'all' && r.origin.key !== originFilter) return false;
+      return true;
+    });
+  }, [groupedRows, categoryFilter, originFilter]);
 
   const totalPieces = useMemo(
-    () => filteredVariants.reduce((s, v) => s + Number(v.stock_qty || 0), 0),
-    [filteredVariants]
+    () => visibleRows.reduce((s, r) => s + Number(r.totalQty || 0), 0),
+    [visibleRows]
   );
 
   useEffect(() => {
     onMatrixSnapshot?.({
-      rows: groupedRows,
+      rows: visibleRows,
       sizes: displaySizes,
       totalPieces,
     });
-  }, [groupedRows, displaySizes, totalPieces, onMatrixSnapshot]);
+  }, [visibleRows, displaySizes, totalPieces, onMatrixSnapshot]);
 
   const openAddModal = (preset?: { product_id?: string; color?: string }) => {
     setUseNewLot(false);
@@ -425,6 +471,16 @@ export function StockMatrixView({
           </label>
 
           <select
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value as 'all' | LotOriginKey)}
+            className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold"
+          >
+            <option value="all">All Stock Origins</option>
+            <option value="in_house_production">In-House Production</option>
+            <option value="direct_stock">Direct Stock (No Production)</option>
+          </select>
+
+          <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'lot' | 'latest')}
             className="px-2.5 py-1.5 text-xs border border-[#CFE0D5] rounded-lg bg-[#F0F7F2] font-semibold"
@@ -444,9 +500,36 @@ export function StockMatrixView({
         </button>
       </div>
 
+      {/* Category Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { key: 'all', label: 'All Categories' },
+            { key: 'denim_jeans', label: GARMENT_CATEGORY_META.denim_jeans.label },
+            { key: 'half_pant', label: GARMENT_CATEGORY_META.half_pant.label },
+            { key: 'shirt', label: GARMENT_CATEGORY_META.shirt.label },
+            { key: 'cotton_linen', label: GARMENT_CATEGORY_META.cotton_linen.label },
+            { key: 'other', label: GARMENT_CATEGORY_META.other.label },
+          ] as const
+        ).map((cat) => (
+          <button
+            key={cat.key}
+            type="button"
+            onClick={() => setCategoryFilter(cat.key)}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+              categoryFilter === cat.key
+                ? 'bg-[#14532D] text-white border-[#14532D] shadow-sm'
+                : 'bg-white text-gray-700 border-[#CFE0D5] hover:bg-[#F0F7F2]'
+            }`}
+          >
+            {cat.label} ({categoryCounts[cat.key] || 0})
+          </button>
+        ))}
+      </div>
+
       {/* Matrix Table */}
       <div className="bg-white rounded-xl border border-[#CFE0D5] shadow-sm overflow-hidden">
-        {groupedRows.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <div className="p-12 text-center text-gray-500 text-xs">
             No matching Lot / Color / Size stock found. Click <b>Add Lot / Color / Size</b> to insert stock.
           </div>
@@ -467,7 +550,7 @@ export function StockMatrixView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {groupedRows.map((row) => {
+                {visibleRows.map((row) => {
                   const prodInfo = productById.get(row.product_id);
                   const mrpVal = Number(prodInfo?.mrp || 0);
                   const baseVal = Number(prodInfo?.base_price || 0);
@@ -478,6 +561,18 @@ export function StockMatrixView({
                         <Package className="w-3.5 h-3.5 text-[#14532D] shrink-0" />
                         <span className="truncate max-w-[220px]" title={row.product_name}>
                           {row.product_name}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 pl-5 mt-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${row.category.badgeClass}`}
+                        >
+                          {row.category.shortLabel}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${row.origin.badgeClass}`}
+                        >
+                          {row.origin.shortLabel}
                         </span>
                       </div>
                       <span className="text-[10px] font-normal text-gray-500 block pl-5">
