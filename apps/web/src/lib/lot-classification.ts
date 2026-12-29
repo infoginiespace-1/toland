@@ -165,6 +165,59 @@ export function compareLotNumbers(
   return 0;
 }
 
+export function matchesLotSearch(
+  query: string,
+  item: {
+    name?: string | null;
+    slug?: string | null;
+    color?: string | null;
+    size?: string | null;
+    sku?: string | null;
+    fit?: string | null;
+    wash?: string | null;
+    skus?: Array<string | null | undefined>;
+  }
+): boolean {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return true;
+
+  const lotDisplay = resolveLotDisplay({
+    name: item.name,
+    slug: item.slug,
+    skus: item.skus || (item.sku ? [item.sku] : []),
+  });
+
+  // Explicit lot query like "lot 41", "lot-66", "#6", "lot 30hp"
+  const explicitLotQuery = q.match(/^(?:lot[\s\-_#]*|#)(\d{1,4})\s*(hp)?$/i);
+  if (explicitLotQuery) {
+    const targetNum = Number(explicitLotQuery[1]);
+    const wantsHp = Boolean(explicitLotQuery[2]);
+    if (lotDisplay.lotNumber === targetNum) {
+      if (!wantsHp || (lotDisplay.lotCode && lotDisplay.lotCode.includes('HP'))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const hay = [
+    item.name,
+    item.slug,
+    item.color,
+    item.size,
+    item.sku,
+    item.fit,
+    item.wash,
+    lotDisplay.lotBadge,
+    lotDisplay.lotCode,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  return hay.includes(q);
+}
+
 export type LotOriginKey = 'in_house_production' | 'direct_stock';
 
 export interface LotOriginMeta {

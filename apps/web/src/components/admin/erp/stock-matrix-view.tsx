@@ -23,6 +23,7 @@ import {
   GarmentCategoryMeta,
   LotOriginKey,
   LotOriginMeta,
+  matchesLotSearch,
   resolveLotDisplay,
   ResolvedLotDisplay,
 } from '@/lib/lot-classification';
@@ -136,6 +137,11 @@ export function StockMatrixView({
     return Array.from(set).sort(sortSizeLabels);
   }, [variants]);
 
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products]
+  );
+
   const filteredVariants = useMemo(() => {
     return variants.filter((v) => {
       const color = (v.color || 'Standard').trim() || 'Standard';
@@ -144,13 +150,21 @@ export function StockMatrixView({
       if (sizeFilter !== 'all' && v.size.trim().toLowerCase() !== sizeFilter.toLowerCase()) return false;
       if (onlyInStock && Number(v.stock_qty || 0) <= 0) return false;
       if (search.trim()) {
-        const q = search.toLowerCase();
-        const hay = `${v.product?.name || ''} ${color} ${v.size} ${v.sku || ''} ${v.fit || ''} ${v.wash || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const prodMeta = productById.get(v.product_id);
+        const ok = matchesLotSearch(search, {
+          name: v.product?.name || prodMeta?.name,
+          slug: prodMeta?.slug,
+          color,
+          size: v.size,
+          sku: v.sku,
+          fit: v.fit,
+          wash: v.wash,
+        });
+        if (!ok) return false;
       }
       return true;
     });
-  }, [variants, lotFilter, colorFilter, sizeFilter, onlyInStock, search]);
+  }, [variants, productById, lotFilter, colorFilter, sizeFilter, onlyInStock, search]);
 
   const displaySizes = useMemo(() => {
     if (sizeFilter !== 'all') return [sizeFilter];
@@ -161,11 +175,6 @@ export function StockMatrixView({
     if (set.size === 0) return DEFAULT_SIZES;
     return Array.from(set).sort(sortSizeLabels);
   }, [filteredVariants, sizeFilter]);
-
-  const productById = useMemo(
-    () => new Map(products.map((p) => [p.id, p])),
-    [products]
-  );
 
   const sortedProductsForFilter = useMemo(() => {
     return [...products]

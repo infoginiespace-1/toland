@@ -6,6 +6,7 @@ import {
   compareLotNumbers,
   extractLotNumber,
   evaluateBatchForCleanup,
+  matchesLotSearch,
   resolveLotDisplay,
 } from '../apps/web/src/lib/lot-classification.ts';
 
@@ -111,5 +112,29 @@ describe('Lot Garment Categorization, Origin & Cleanup Suite', () => {
     const nums = [10, null, 2, 1, 79];
     nums.sort((a, b) => compareLotNumbers(a, b, 'asc'));
     assert.deepEqual(nums, [1, 2, 10, 79, null]);
+  });
+
+  it('matches "lot 41", "lot 66", and "lot 6" across SKU, slug, and zero-padded names', () => {
+    assert.equal(
+      matchesLotSearch('lot 41', {
+        name: "TOLAND Men's Regular Fit Slub Denim",
+        sku: 'TPL-DARKBLUE-34-41',
+      }),
+      true
+    );
+    assert.equal(
+      matchesLotSearch('lot 6', {
+        name: 'TOLAND Denim — Lot 06',
+        sku: 'TPL-BLACK-32-06',
+      }),
+      true
+    );
+    assert.equal(
+      matchesLotSearch('lot 66', {
+        name: 'TOLAND Denim — Lot 06',
+        sku: 'TPL-BLACK-32-06',
+      }),
+      false
+    );
   });
 });
