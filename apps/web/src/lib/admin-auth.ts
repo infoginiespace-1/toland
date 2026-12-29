@@ -91,6 +91,7 @@ export async function verifyApiPermission(
 export async function triggerBridgeEndpoint(
   path: '/health' | '/trigger-queue' | '/resume' | '/pause'
 ): Promise<void> {
+  if (process.env.EVOLUTION_API_URL) return;
   const bridgeUrl =
     process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
   const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';

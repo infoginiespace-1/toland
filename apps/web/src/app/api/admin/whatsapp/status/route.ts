@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission } from '@/lib/admin-auth';
+import { getWhatsAppLiveStatus } from '@/lib/whatsapp-provider';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,43 +11,22 @@ export async function GET() {
     return NextResponse.json({ error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' }, { status: auth.status });
   }
 
-  const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
-  const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
-
-  // 1. Try querying the bridge directly (live status)
+  // 1. Try querying Evolution API or Bridge directly (live status)
   let bridgeWaking = false;
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const res = await fetch(`${bridgeUrl}/status`, {
-      headers: {
-        'x-bridge-secret': secret,
-      },
-      signal: controller.signal,
-      cache: 'no-store',
+  const liveStatus = await getWhatsAppLiveStatus(8000);
+  if (liveStatus) {
+    return NextResponse.json({
+      success: true,
+      source: liveStatus.source,
+      bridge_waking: false,
+      status: liveStatus.status,
+      connected_phone: liveStatus.connected_phone,
+      last_seen: liveStatus.last_seen,
+      queue: liveStatus.queue,
+      uptime: liveStatus.uptime,
     });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json({
-        success: true,
-        source: 'bridge_live',
-        bridge_waking: false,
-        status: data.status,
-        connected_phone: data.connected_phone,
-        last_seen: data.last_seen,
-        queue: data.queue,
-        uptime: data.uptime,
-      });
-    }
-    bridgeWaking = true;
-  } catch (bridgeErr) {
-    // Bridge offline or sleeping, trigger non-blocking wake-up ping & fall back to DB
-    bridgeWaking = true;
-    fetch(`${bridgeUrl}/health`, { cache: 'no-store' }).catch(() => {});
   }
+  bridgeWaking = true;
 
   // 2. Fallback: Query wa_sessions, wa_settings & queue counters from Supabase with admin privileges
   try {

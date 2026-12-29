@@ -1,5 +1,6 @@
 import { COPILOT_AUTHORIZED_LAST10 } from '@/lib/rbac';
 import { triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { getEvolutionConfig, sendWhatsAppText } from '@/lib/whatsapp-provider';
 
 export interface StockAdjustResult {
   ok: boolean;
@@ -11,6 +12,14 @@ const LOW_VARIANT_THRESHOLD = 5;
 
 async function notifyLowStockWhatsApp(messageBody: string, metadata: Record<string, any>) {
   try {
+    const evo = getEvolutionConfig();
+    if (evo.enabled) {
+      await Promise.allSettled(
+        COPILOT_AUTHORIZED_LAST10.map((last10) => sendWhatsAppText(`91${last10}`, messageBody))
+      );
+      return;
+    }
+
     const bridgeUrl =
       process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
     const { createAdminClient } = await import('@/lib/supabase/admin');

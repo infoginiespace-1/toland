@@ -6,6 +6,7 @@ import {
   normalizeIndianPhone,
 } from '@/lib/auth-helpers';
 import { SOLE_SUPER_ADMIN_LAST10 } from '@/lib/rbac';
+import { sendWhatsAppOtp } from '@/lib/whatsapp-provider';
 
 export async function POST(request: Request) {
   try {
@@ -86,29 +87,8 @@ export async function POST(request: Request) {
       throw new Error('Could not generate OTP. Please try again.');
     }
 
-    // Deliver directly via WhatsApp Bridge
-    const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
-    let bridgeDelivered = false;
-
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      const bridgeRes = await fetch(`${bridgeUrl}/send-otp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-bridge-secret': process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev',
-        },
-        body: JSON.stringify({ phone: formattedPhone, otp }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      if (bridgeRes.ok) {
-        bridgeDelivered = true;
-      }
-    } catch (e) {
-      console.log('[send-otp] Bridge push error, falling back to database queue:', (e as any)?.message);
-    }
+    // Deliver directly via Evolution API (or WhatsApp Bridge fallback)
+    const bridgeDelivered = await sendWhatsAppOtp(formattedPhone, otp);
 
     // Fallback queue in wa_messages if bridge was offline
     if (!bridgeDelivered) {

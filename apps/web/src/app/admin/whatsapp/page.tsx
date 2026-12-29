@@ -13,6 +13,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+import { getWhatsAppLiveStatus } from '@/lib/whatsapp-provider';
+
 export const dynamic = 'force-dynamic';
 
 export default async function AdminWhatsAppPage() {
@@ -23,9 +25,6 @@ export default async function AdminWhatsAppPage() {
     supabase = createClient();
   }
 
-  const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
-  const secret = process.env.WHATSAPP_BRIDGE_SECRET || 'toland_bridge_secret_dev';
-
   // Compute IST midnight ISO string for accurate Sent Today counter
   const istOffsetMs = 5.5 * 60 * 60 * 1000;
   const istNow = new Date(Date.now() + istOffsetMs);
@@ -33,24 +32,7 @@ export default async function AdminWhatsAppPage() {
     Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) - istOffsetMs
   ).toISOString();
 
-  const fetchBridgeStatus = async () => {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${bridgeUrl}/status`, {
-        headers: { 'x-bridge-secret': secret },
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      if (res.ok) return await res.json();
-    } catch {
-      // Trigger non-blocking wake-up ping if bridge is cold-starting
-      fetch(`${bridgeUrl}/health`, { cache: 'no-store' }).catch(() => {});
-      return null;
-    }
-    return null;
-  };
+  const fetchBridgeStatus = async () => getWhatsAppLiveStatus(2500);
 
   const [
     { data: sessionData },
