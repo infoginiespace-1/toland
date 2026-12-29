@@ -6,7 +6,7 @@ import {
   normalizeIndianPhone,
 } from '@/lib/auth-helpers';
 import { SOLE_SUPER_ADMIN_LAST10 } from '@/lib/rbac';
-import { sendWhatsAppOtp } from '@/lib/whatsapp-provider';
+import { sendWhatsAppOtpDetailed } from '@/lib/whatsapp-provider';
 
 export async function POST(request: Request) {
   try {
@@ -88,7 +88,19 @@ export async function POST(request: Request) {
     }
 
     // Deliver directly via Evolution API (or WhatsApp Bridge fallback)
-    const bridgeDelivered = await sendWhatsAppOtp(formattedPhone, otp);
+    const dispatchResult = await sendWhatsAppOtpDetailed(formattedPhone, otp);
+    const bridgeDelivered = dispatchResult.ok;
+
+    if (!bridgeDelivered && dispatchResult.mode === 'evolution') {
+      return NextResponse.json(
+        {
+          error:
+            dispatchResult.error ||
+            'WhatsApp Evolution API is currently disconnected. Please scan QR in Evolution Manager.',
+        },
+        { status: 503 }
+      );
+    }
 
     // Fallback queue in wa_messages if bridge was offline
     if (!bridgeDelivered) {

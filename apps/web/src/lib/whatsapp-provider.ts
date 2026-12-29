@@ -48,34 +48,56 @@ export function normalizeDigitsForWhatsApp(phone: string): string {
   return digits.length >= 10 ? `91${digits.slice(-10)}` : digits;
 }
 
-export async function sendWhatsAppOtp(phone: string, otp: string): Promise<boolean> {
+export async function sendWhatsAppOtpDetailed(
+  phone: string,
+  otp: string
+): Promise<{ ok: boolean; mode: 'evolution' | 'bridge'; error?: string }> {
   const evo = getEvolutionConfig();
   const digits = normalizeDigitsForWhatsApp(phone);
   const otpText = `Your TOLAND verification code is *${otp}*.\nValid for 5 minutes. Do not share this code with anyone.`;
 
   if (evo.enabled) {
-    try {
-      const inst = await resolveEvolutionInstance(evo.url, evo.apiKey, evo.instance);
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(
-        `${evo.url}/message/sendText/${encodeURIComponent(inst)}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: evo.apiKey,
-          },
-          body: JSON.stringify({ number: digits, text: otpText }),
-          signal: controller.signal,
-          cache: 'no-store',
+    const inst = await resolveEvolutionInstance(evo.url, evo.apiKey, evo.instance);
+    let lastErr = 'Evolution API unreachable';
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        const res = await fetch(
+          `${evo.url}/message/sendText/${encodeURIComponent(inst)}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: evo.apiKey,
+            },
+            body: JSON.stringify({ number: digits, text: otpText }),
+            signal: controller.signal,
+            cache: 'no-store',
+          }
+        );
+        clearTimeout(timeout);
+        if (res.ok) {
+          return { ok: true, mode: 'evolution' };
         }
-      );
-      clearTimeout(timeout);
-      return res.ok;
-    } catch {
-      return false;
+        const errBody = await res.json().catch(() => ({}));
+        lastErr =
+          errBody?.response?.message?.[0] ||
+          errBody?.message ||
+          errBody?.error ||
+          `Evolution API returned HTTP ${res.status}`;
+        if (res.status < 500 && res.status !== 408) break;
+      } catch (e: any) {
+        lastErr = e?.message || 'Evolution API timeout';
+      }
     }
+
+    return {
+      ok: false,
+      mode: 'evolution',
+      error: `WhatsApp OTP could not be delivered (${lastErr}). Please ensure Evolution instance "${inst}" is connected.`,
+    };
   }
 
   const bridgeUrl = process.env.WHATSAPP_BRIDGE_URL || 'https://toland-whatsapp-bridge.onrender.com';
@@ -93,10 +115,15 @@ export async function sendWhatsAppOtp(phone: string, otp: string): Promise<boole
       signal: controller.signal,
     });
     clearTimeout(timeout);
-    return res.ok;
+    return { ok: res.ok, mode: 'bridge' };
   } catch {
-    return false;
+    return { ok: false, mode: 'bridge' };
   }
+}
+
+export async function sendWhatsAppOtp(phone: string, otp: string): Promise<boolean> {
+  const res = await sendWhatsAppOtpDetailed(phone, otp);
+  return res.ok;
 }
 
 export async function sendWhatsAppText(phone: string, text: string): Promise<boolean> {
