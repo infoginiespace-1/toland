@@ -264,7 +264,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
                         <div className="w-10 h-10 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] overflow-hidden shrink-0 flex items-center justify-center">
                           {imgUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={imgUrl} alt={cat.name} className="w-full h-full object-cover" />
+                            <img src={imgUrl} alt={cat.name} className="w-full h-full object-contain" />
                           ) : (
                             <Layers className="w-4 h-4 text-primary/40" />
                           )}

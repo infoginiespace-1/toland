@@ -622,7 +622,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         {/* Products Grid */}
         <div className="lg:col-span-3 min-w-0">
           {filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {filteredProducts.map((product: any) => {
                 const discount = product.mrp
                   ? Math.round(((product.mrp - product.base_price) / product.mrp) * 100)
@@ -665,7 +665,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                           <img
                             src={getMediaUrl(product.images[0].path)}
                             alt={product.name}
-                            className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"
                           />
                         ) : (
@@ -687,7 +687,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                           {product.category?.name || 'Denim'}
                         </span>
                         <Link href={`/products/${product.slug}`} className="block">
-                          <h3 className="text-xs sm:text-sm font-bold text-text line-clamp-1 sm:line-clamp-2 group-hover:text-primary transition-colors">
+                          <h3 className="text-[11px] sm:text-xs font-bold text-text line-clamp-1 group-hover:text-primary transition-colors">
                             {product.name}
                           </h3>
                         </Link>

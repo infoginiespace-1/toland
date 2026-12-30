@@ -340,7 +340,7 @@ export function ProductsTableClient({
                       <img
                         src={imageUrl}
                         alt={product.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     ) : (
                       <Layers className="w-6 h-6 text-primary/40" />
@@ -512,7 +512,7 @@ export function ProductsTableClient({
                             <img
                               src={imageUrl}
                               alt={product.name}
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-contain"
                             />
                           ) : (
                             <Layers className="w-5 h-5 text-primary/40" />

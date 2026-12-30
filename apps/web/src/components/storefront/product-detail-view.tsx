@@ -515,7 +515,7 @@ export function ProductDetailView({
         <div className="space-y-3 sm:space-y-4">
           {/* Main Visual Display (Universal 1:1 Square Studio Canvas) */}
           <div
-            className="relative aspect-square max-h-[500px] sm:max-h-[560px] rounded-2xl sm:rounded-3xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
+            className="relative aspect-square max-w-[260px] sm:max-w-[300px] max-h-[260px] sm:max-h-[300px] rounded-2xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
             onClick={toggleAutoPlay}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -765,7 +765,7 @@ export function ProductDetailView({
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-text tracking-tight">
+            <h1 className="text-base sm:text-lg font-bold text-text tracking-tight leading-snug">
               {product.name}
             </h1>
 
@@ -811,7 +811,7 @@ export function ProductDetailView({
           {/* Pricing Box */}
           <div className="p-4 rounded-xl bg-surface-alt border border-border flex items-center justify-between">
             <div className="flex items-baseline gap-3">
-              <div className="text-3xl font-bold text-slate-900">₹{currentPrice}</div>
+              <div className="text-lg sm:text-xl font-bold text-slate-900">₹{currentPrice}</div>
               {product.mrp && (
                 <div className="text-sm text-muted line-through">MRP ₹{product.mrp}</div>
               )}
@@ -1155,7 +1155,7 @@ export function ProductDetailView({
               <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
               <span>Verified Customer Feedback</span>
             </div>
-            <h2 className="text-2xl font-extrabold text-text tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-text tracking-tight">
               Customer Reviews ({totalReviewsCount})
             </h2>
             <p className="text-xs text-muted mt-1">

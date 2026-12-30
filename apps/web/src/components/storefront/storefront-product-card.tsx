@@ -191,7 +191,7 @@ export function StorefrontProductCard({
               <img
                 src={primaryImage}
                 alt={product.name}
-                className={`w-full h-full object-cover object-top transition-all duration-500 ${
+                className={`w-full h-full object-contain p-1 transition-all duration-500 ${
                   secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
                 }`}
                 loading="lazy"
@@ -201,7 +201,7 @@ export function StorefrontProductCard({
                 <img
                   src={secondaryImage}
                   alt={`${product.name} alternate view`}
-                  className="hidden sm:block absolute inset-0 w-full h-full object-cover object-top opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                  className="hidden sm:block absolute inset-0 w-full h-full object-contain p-1 opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
                   loading="lazy"
                 />
               )}
@@ -249,7 +249,7 @@ export function StorefrontProductCard({
           </div>
 
           <Link href={`/products/${product.slug}`} className="block">
-            <h3 className="text-xs sm:text-sm font-semibold text-text line-clamp-1 group-hover:text-primary transition-colors">
+            <h3 className="text-[11px] sm:text-xs font-semibold text-text line-clamp-1 group-hover:text-primary transition-colors">
               {product.name}
             </h3>
           </Link>
@@ -284,7 +284,7 @@ export function StorefrontProductCard({
 
         <div className="pt-2 border-t border-border flex items-center justify-between gap-1.5">
           <div className="min-w-0">
-            <div className="text-sm sm:text-base font-bold text-slate-900 truncate">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
               ₹{displayPrice}
             </div>
             {mrpPrice > displayPrice && (

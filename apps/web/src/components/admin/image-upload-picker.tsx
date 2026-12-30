@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { autoFitImageForUpload } from '@/lib/image-auto-fit';
 import { UploadCloud, X, Loader2, Image as ImageIcon, Video, CheckCircle2, Sparkles } from 'lucide-react';
 
 interface ImageUploadPickerProps {
@@ -90,32 +91,29 @@ export function ImageUploadPicker({
       let fileToUpload = file;
       if (isFileImage && !isFileGif) {
         if (bucket === 'banners' || aspectRatio === 'video') {
-          // Standard: 16:9 Landscape Banner (1920x1080)
-          fileToUpload = await normalizeImageToMaster(
-            file,
-            BANNER_STANDARD_WIDTH,
-            BANNER_STANDARD_HEIGHT,
-            'cover',
-            0.92
-          );
+          fileToUpload = await autoFitImageForUpload(file, {
+            width: 1600,
+            height: 1000,
+            bgHex: '#FFFFFF',
+            paddingRatio: 0.02,
+            trimWhitespace: false,
+          });
         } else if (folder === 'categories' || (bucket as string) === 'categories') {
-          // Standard: 1:1 Square Category/Icon (500x500)
-          fileToUpload = await normalizeImageToMaster(
-            file,
-            CATEGORY_STANDARD_WIDTH,
-            CATEGORY_STANDARD_HEIGHT,
-            'contain',
-            0.92
-          );
+          fileToUpload = await autoFitImageForUpload(file, {
+            width: 1000,
+            height: 1000,
+            bgHex: '#F5F4F0',
+            paddingRatio: 0.04,
+            trimWhitespace: true,
+          });
         } else if (aspectRatio === 'square' || bucket === 'product-images' || aspectRatio === 'portrait') {
-          // Standard: 1:1 Square Product Media Canvas (1000x1000)
-          fileToUpload = await normalizeImageToMaster(
-            file,
-            PRODUCT_STANDARD_WIDTH,
-            PRODUCT_STANDARD_HEIGHT,
-            'contain',
-            0.92
-          );
+          fileToUpload = await autoFitImageForUpload(file, {
+            width: 1000,
+            height: 1000,
+            bgHex: '#FFFFFF',
+            paddingRatio: 0.04,
+            trimWhitespace: true,
+          });
         }
       }
 
@@ -210,14 +208,14 @@ export function ImageUploadPicker({
                 muted
                 playsInline
                 controls
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={previewUrl}
                 alt="Uploaded media preview"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             )}
 
@@ -537,18 +535,17 @@ export async function uploadProductMediaFiles(
       continue;
     }
 
-    // Auto-normalize all image media directly to 1:1 Square Product Master Standard (1000x1000)
     if (isFileImage && !isFileGif) {
       onStatus?.(
-        `Auto-adjusting #${newImages.length + 1} (${file.name}) to 1:1 Square Master Canvas (${PRODUCT_STANDARD_WIDTH}×${PRODUCT_STANDARD_HEIGHT}px)...`
+        `Auto-fitting #${newImages.length + 1} (${file.name}) cleanly without cropping...`
       );
-      file = await normalizeImageToMaster(
-        file,
-        PRODUCT_STANDARD_WIDTH,
-        PRODUCT_STANDARD_HEIGHT,
-        'contain',
-        0.92
-      );
+      file = await autoFitImageForUpload(file, {
+        width: 1000,
+        height: 1000,
+        bgHex: '#FFFFFF',
+        paddingRatio: 0.04,
+        trimWhitespace: true,
+      });
     }
 
     onStatus?.(`Uploading #${newImages.length + 1} (${file.name}) to Supabase...`);
@@ -684,14 +681,14 @@ export function MultiImageUploadPicker({
                   loop
                   muted
                   playsInline
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={mediaUrl}
                   alt={`Product media ${idx + 1}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               )}
 
