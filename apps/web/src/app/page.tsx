@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { HeroSlider } from '@/components/storefront/hero-slider';
+import { CategoryCircleSlider } from '@/components/storefront/category-circle-slider';
 import { TestimonialsSection } from '@/components/storefront/testimonials-section';
 import { QuickWishlistButton } from '@/components/storefront/quick-wishlist-button';
 import { getMediaUrl } from '@/lib/media';
@@ -123,71 +124,17 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 2. CATEGORIES OVERVIEW */}
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="flex items-end justify-between mb-8">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-accent">Browse By Fit</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">Denim Categories</h2>
-          </div>
-          <Link
-            href="/products"
-            className="text-xs font-semibold text-primary hover:text-accent flex items-center gap-1 transition-colors uppercase tracking-wider"
-          >
-            <span>View All</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {(categories as any[]) && (categories as any[]).length > 0 ? (
-            (categories as any[]).map((category: any) => {
-              const catImgUrl = category.image_path
-                ? getMediaUrl(category.image_path, 'product-images')
-                : null;
-              return (
-                <Link
-                  key={category.id}
-                  href={`/products?category=${category.slug}`}
-                  className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-white to-surface-alt border border-border hover:border-primary/40 hover:shadow-card transition-all flex flex-col justify-between"
-                >
-                  <div className="relative aspect-[4/3] w-full bg-[#F5F4F0] overflow-hidden border-b border-border/60 flex items-center justify-center">
-                    {catImgUrl ? (
-                      <img
-                        src={catImgUrl}
-                        alt={category.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                        <Layers className="w-6 h-6" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 sm:p-5 flex flex-col justify-between flex-1">
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                        Toland Collection
-                      </span>
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-primary transition-colors">
-                        {category.name}
-                      </h3>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 mt-3 border-t border-border/70 text-xs font-semibold text-primary">
-                      <span>Explore Fit</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })
-          ) : (
-            <div className="col-span-full py-8 text-center text-sm text-muted">Loading categories...</div>
-          )}
-        </div>
-      </section>
+      {/* 2. CATEGORIES OVERVIEW (Swiggy/Zomato Style Circle Ball Slider) */}
+      <CategoryCircleSlider
+        categories={(categories as any[]).map((category: any) => ({
+          id: String(category.id),
+          name: String(category.name ?? ''),
+          slug: String(category.slug ?? ''),
+          imageUrl: category.image_path
+            ? getMediaUrl(category.image_path, 'product-images')
+            : null,
+        }))}
+      />
 
       {/* 3. FEATURED PRODUCTS GRID */}
       <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-12 sm:pb-16">
