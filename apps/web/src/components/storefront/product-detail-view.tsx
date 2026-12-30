@@ -310,9 +310,7 @@ export function ProductDetailView({
   const rawDesc = (product?.description || '')
     .replace(/\[DISABLE_AUTO_SLIDE\]/g, '')
     .trim();
-  const displayDescription = /bulk registered from/i.test(rawDesc)
-    ? `Crafted in-house at TOLAND Nalanda — authentic heavyweight ${selectedVariant?.fit || 'Regular'} fit denim with reinforced bartacks & enzyme wash.`
-    : rawDesc;
+  const displayDescription = /bulk registered from/i.test(rawDesc) ? '' : rawDesc;
 
   // Auto-Slide Timer: advances every 3.8s when allowed & active
   useEffect(() => {

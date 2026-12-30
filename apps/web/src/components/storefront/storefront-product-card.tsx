@@ -71,7 +71,13 @@ function resolveSwatchHex(color?: string | null): string {
   return '#475569';
 }
 
-export function StorefrontProductCard({ product }: { product: ProductCardItem }) {
+export function StorefrontProductCard({
+  product,
+  showDiscountBadge = true,
+}: {
+  product: ProductCardItem;
+  showDiscountBadge?: boolean;
+}) {
   const { addToCart } = useCart();
   const variants = product.variants || [];
 
@@ -110,7 +116,6 @@ export function StorefrontProductCard({ product }: { product: ProductCardItem })
   const activeStock = Number(activeVariant?.stock_qty ?? 0);
   const isAllOutOfStock = variants.length > 0 && totalStock <= 0;
   const isSelectedOutOfStock = variants.length > 0 && activeStock <= 0;
-  const isLowStock = !isAllOutOfStock && activeStock > 0 && activeStock <= 5;
 
   const primaryImage = product.images[0] || '';
   const secondaryImage = product.images[1] || '';
@@ -154,20 +159,16 @@ export function StorefrontProductCard({ product }: { product: ProductCardItem })
       {/* 1:1 Image Container with 2nd-Image Hover Preview */}
       <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
         <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 flex flex-col gap-1 pointer-events-none">
-          {discountPercent > 0 && (
+          {showDiscountBadge && discountPercent > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase bg-danger text-white shadow-subtle w-fit">
               {discountPercent}% OFF
             </span>
           )}
-          {isAllOutOfStock ? (
+          {isAllOutOfStock && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-900/85 text-white shadow-subtle w-fit">
               Sold Out
             </span>
-          ) : isLowStock ? (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-subtle w-fit">
-              Only {activeStock} left
-            </span>
-          ) : null}
+          )}
         </div>
 
         <QuickWishlistButton

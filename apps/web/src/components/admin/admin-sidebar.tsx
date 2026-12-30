@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Search,
   UserCheck,
+  Sliders,
 } from 'lucide-react';
 import {
   ROLE_META,
@@ -88,8 +89,9 @@ const FLAT_NAV_SECTIONS: FlatNavSection[] = [
   },
   {
     id: 'admin',
-    label: 'Team & Access',
+    label: 'Settings & Team',
     items: [
+      { key: 'store_settings', permissionKey: 'dashboard', label: 'Store Settings', href: '/admin/settings', icon: Sliders },
       { key: 'users', permissionKey: 'users', label: 'Users & Roles', href: '/admin/users', icon: ShieldCheck },
     ],
   },

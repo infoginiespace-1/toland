@@ -8,6 +8,7 @@ import { CouponOfferStrip } from '@/components/storefront/coupon-offer-strip';
 import { TestimonialsSection } from '@/components/storefront/testimonials-section';
 import type { ProductCardItem } from '@/components/storefront/storefront-product-card';
 import { getMediaUrl } from '@/lib/media';
+import { getStoreSettings } from '@/lib/store-settings';
 import {
   ArrowRight,
   Sparkles,
@@ -50,7 +51,7 @@ function mapProductCard(product: any): ProductCardItem {
 export default async function HomePage() {
   const supabase = createClient();
 
-  const [categoriesRes, featuredRes, newestRes, bannersRes, reviewsRes, couponsRes] = await Promise.all([
+  const [categoriesRes, featuredRes, newestRes, bannersRes, reviewsRes, couponsRes, storeSettings] = await Promise.all([
     supabase
       .from('categories')
       .select('*')
@@ -97,6 +98,7 @@ export default async function HomePage() {
       .eq('is_active', true)
       .limit(1)
       .maybeSingle(),
+    getStoreSettings(),
   ]);
 
   const categories = categoriesRes.data || [];
@@ -106,14 +108,16 @@ export default async function HomePage() {
   const reviews = (reviewsRes.data || []) as any[];
   const activeCoupon = (couponsRes.data || null) as any;
 
+  const hasActiveBanners = banners.some((b) => b.is_active !== false);
+
   return (
     <div className="flex flex-col">
       {/* 1. MOBILE-FIRST HERO SECTION */}
       <section className="relative overflow-hidden bg-gradient-to-b from-surface-alt via-white to-white border-b border-border py-6 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+          <div className={`grid grid-cols-1 ${hasActiveBanners ? 'lg:grid-cols-12' : ''} gap-6 lg:gap-10 items-center`}>
             {/* Left Content */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5 order-last lg:order-first">
+            <div className={`${hasActiveBanners ? 'lg:col-span-7 order-last lg:order-first' : 'max-w-3xl'} space-y-4 sm:space-y-5`}>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
                 <Sparkles className="w-3.5 h-3.5 text-accent" />
                 <span>Direct-to-Wardrobe Denim &amp; Apparel</span>
@@ -162,10 +166,12 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Right Hero Visual Showcase - Appears first on mobile */}
-            <div className="lg:col-span-5 relative order-first lg:order-last">
-              <HeroSlider banners={banners} />
-            </div>
+            {/* Right Hero Visual Showcase - Only shown when Admin uploads active banners */}
+            {hasActiveBanners && (
+              <div className="lg:col-span-5 relative order-first lg:order-last">
+                <HeroSlider banners={banners} />
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -186,6 +192,7 @@ export default async function HomePage() {
       <HomepageProductShowcase
         featuredProducts={featuredProducts}
         newestProducts={newestProducts}
+        showDiscountBadge={storeSettings.show_discount_badge}
       />
 
       {/* 4. D2C TRUST STRIP & DYNAMIC COUPON BANNER */}

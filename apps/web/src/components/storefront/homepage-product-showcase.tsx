@@ -11,6 +11,7 @@ import {
 interface HomepageProductShowcaseProps {
   featuredProducts: ProductCardItem[];
   newestProducts: ProductCardItem[];
+  showDiscountBadge?: boolean;
 }
 
 type TabKey = 'featured' | 'new_arrivals' | 'under_999';
@@ -18,6 +19,7 @@ type TabKey = 'featured' | 'new_arrivals' | 'under_999';
 export function HomepageProductShowcase({
   featuredProducts,
   newestProducts,
+  showDiscountBadge = true,
 }: HomepageProductShowcaseProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('featured');
 
@@ -101,7 +103,11 @@ export function HomepageProductShowcase({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
         {displayed.length > 0 ? (
           displayed.map((product) => (
-            <StorefrontProductCard key={product.id} product={product} />
+            <StorefrontProductCard
+              key={product.id}
+              product={product}
+              showDiscountBadge={showDiscountBadge}
+            />
           ))
         ) : (
           <div className="col-span-full py-12 text-center text-sm text-muted">

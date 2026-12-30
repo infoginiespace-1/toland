@@ -74,11 +74,11 @@ export function FloatingWhatsAppConcierge() {
               </div>
               <div>
                 <div className="text-xs font-black tracking-wide flex items-center gap-1.5">
-                  <span>TOLAND Factory Desk</span>
+                  <span>TOLAND Store Support</span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 </div>
                 <p className="text-[11px] text-white/80">
-                  Direct Mill Support · Nalanda, Bihar
+                  Order Help &amp; Sizing Support
                 </p>
               </div>
             </div>

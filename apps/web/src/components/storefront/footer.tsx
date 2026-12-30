@@ -144,12 +144,12 @@ export function StorefrontFooter() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-primary transition-colors">
-                  Nalanda Facility Tour
+                  About TOLAND
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-primary transition-colors">
-                  Visit Factory Showroom
+                  Contact Us
                 </Link>
               </li>
             </ul>

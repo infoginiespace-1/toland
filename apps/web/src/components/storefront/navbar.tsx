@@ -71,6 +71,9 @@ export function StorefrontNavbar() {
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [categoryLinks, setCategoryLinks] = useState(CATEGORY_LINKS);
+  const [announcementText, setAnnouncementText] = useState(
+    'FREE EXPRESS SHIPPING OVER ₹999 • CASH ON DELIVERY AVAILABLE • 7-DAY SIZE EXCHANGE'
+  );
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const categoriesRef = useRef<HTMLDivElement>(null);
@@ -108,6 +111,15 @@ export function StorefrontNavbar() {
 
     loadUser();
 
+    fetch('/api/admin/settings')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.settings?.announcement_text) {
+          setAnnouncementText(String(d.settings.announcement_text));
+        }
+      })
+      .catch(() => {});
+
     supabase
       .from('categories')
       .select('id, name, slug')
@@ -117,8 +129,8 @@ export function StorefrontNavbar() {
         if (data && data.length > 0) {
           setCategoryLinks([
             {
-              name: 'All Denim Collection',
-              desc: 'Complete Nalanda factory catalog',
+              name: 'All Collection',
+              desc: 'Complete TOLAND catalog',
               href: '/products',
             },
             ...data.map((c: any) => ({
@@ -198,53 +210,12 @@ export function StorefrontNavbar() {
   return (
     <>
       <header className="sticky top-0 z-50 w-full max-w-full bg-white/95 backdrop-blur-md border-b border-border shadow-subtle overflow-x-clip">
-      {/* Top Announcement Ribbon - Continuous Smooth Ticker */}
-      <div className="w-full max-w-full bg-primary text-white text-[11px] font-medium py-1.5 overflow-hidden group-marquee border-b border-primary-hover relative cursor-default">
-        <div className="animate-marquee-infinite flex items-center gap-10 whitespace-nowrap">
-          <div className="flex items-center gap-8 shrink-0">
-            <span className="flex items-center gap-1.5">
-              <span>🏭</span> FACTORY DIRECT DENIM · NALANDA (BIHAR)
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>⚡</span> 24-HOUR DISPATCH ACROSS INDIA
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>📦</span> FREE EXPRESS SHIPPING OVER ₹999
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>💳</span> CASH ON DELIVERY AVAILABLE
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>🛡️</span> 7-DAY DOORSTEP SIZE EXCHANGE
-            </span>
-          </div>
-          <div className="flex items-center gap-8 shrink-0" aria-hidden="true">
-            <span className="flex items-center gap-1.5">
-              <span>🏭</span> FACTORY DIRECT DENIM · NALANDA (BIHAR)
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>⚡</span> 24-HOUR DISPATCH ACROSS INDIA
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>📦</span> FREE EXPRESS SHIPPING OVER ₹999
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>💳</span> CASH ON DELIVERY AVAILABLE
-            </span>
-            <span className="text-white/40">✦</span>
-            <span className="flex items-center gap-1.5">
-              <span>🛡️</span> 7-DAY DOORSTEP SIZE EXCHANGE
-            </span>
-          </div>
+      {/* Top Announcement Ribbon */}
+      {announcementText && (
+        <div className="w-full max-w-full bg-primary text-white text-[11px] font-medium py-1.5 px-4 text-center tracking-wide border-b border-primary-hover overflow-hidden">
+          <p className="truncate">{announcementText}</p>
         </div>
-      </div>
+      )}
 
       {/* Main Header Row */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
