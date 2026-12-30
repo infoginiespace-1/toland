@@ -172,7 +172,7 @@ export default async function CodConfirmPage({ params }: ConfirmPageProps) {
         <div className="text-center text-xs text-muted space-y-1">
           <p className="flex items-center justify-center gap-1 font-semibold text-text">
             <Sparkles className="w-3.5 h-3.5 text-primary" />
-            <span>TOLAND DENIM & APPAREL · 100% Factory Direct Quality</span>
+            <span>TOLAND™ · A brand specially designed for Bihar</span>
           </p>
           <p className="text-[11px]">
             Manufactured in Nalanda, Bihar · 7-Day Easy Doorstep Return & Size Exchange

@@ -184,14 +184,14 @@ export function StorefrontProductCard({
           className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20"
         />
 
-        <Link href={`/products/${product.slug}`} className="block w-full h-full relative">
+        <Link href={`/products/${product.slug}`} className="block w-full h-full p-1 relative">
           {primaryImage ? (
-            <>
+            <div className="w-full h-full rounded-xl overflow-hidden relative bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={primaryImage}
                 alt={product.name}
-                className={`w-full h-full object-contain p-1 transition-all duration-500 ${
+                className={`w-full h-full object-contain rounded-xl transition-all duration-500 ${
                   secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
                 }`}
                 loading="lazy"
@@ -201,11 +201,11 @@ export function StorefrontProductCard({
                 <img
                   src={secondaryImage}
                   alt={`${product.name} alternate view`}
-                  className="hidden sm:block absolute inset-0 w-full h-full object-contain p-1 opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                  className="hidden sm:block absolute inset-0 w-full h-full object-contain rounded-xl opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
                   loading="lazy"
                 />
               )}
-            </>
+            </div>
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center bg-gradient-to-br from-surface-alt to-white">
               <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-2">

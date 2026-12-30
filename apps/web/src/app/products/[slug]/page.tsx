@@ -133,7 +133,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 w-full min-w-0 overflow-x-hidden">
       {/* Schema.org Product Structured Data for Google Shopping */}
       <script
         type="application/ld+json"
@@ -157,7 +157,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       )}
 
       {/* Breadcrumbs */}
-      <nav className="flex items-center gap-2 text-xs font-semibold text-muted">
+      <nav className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-muted overflow-x-auto scrollbar-none whitespace-nowrap">
         <Link href="/" className="hover:text-text transition-colors">
           Home
         </Link>

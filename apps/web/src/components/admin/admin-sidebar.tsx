@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { TolandLogo } from '@/components/ui/toland-logo';
 import {
   LayoutDashboard,
   Package,
@@ -153,18 +154,11 @@ export function AdminSidebar({
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white text-slate-900 select-none">
       {/* Brand Header */}
-      <div className="p-4 border-b border-[#DCE7E0] flex items-center justify-between">
-        <Link href="/admin" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#14532D] flex items-center justify-center font-bold text-white text-sm tracking-wider shadow-sm">
-            T
-          </div>
-          <div>
-            <div className="font-extrabold text-sm tracking-wide uppercase text-slate-900">
-              TOLAND
-            </div>
-            <div className="text-[11px] text-[#14532D] font-semibold">
-              Storefront Admin
-            </div>
+      <div className="p-4 border-b border-[#DCE7E0] flex items-center justify-between gap-2">
+        <Link href="/admin" className="min-w-0">
+          <TolandLogo size="xs" />
+          <div className="text-[10px] text-[#14532D] font-bold uppercase tracking-wider mt-1">
+            Storefront Admin
           </div>
         </Link>
         <button
@@ -284,13 +278,13 @@ export function AdminSidebar({
 
   return (
     <>
-      <div className="lg:hidden bg-white text-slate-900 px-4 py-3 flex items-center justify-between sticky top-0 z-40 border-b border-[#DCE7E0]">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#14532D] flex items-center justify-center font-bold text-white text-xs">
-            T
-          </div>
-          <span className="font-bold text-sm tracking-wide">TOLAND Admin</span>
-        </div>
+      <div className="lg:hidden bg-white text-slate-900 px-4 py-2.5 flex items-center justify-between sticky top-0 z-40 border-b border-[#DCE7E0]">
+        <Link href="/admin" className="flex items-center gap-2 min-w-0">
+          <TolandLogo size="xs" showTagline={false} />
+          <span className="text-[11px] font-bold text-[#14532D] uppercase tracking-wider border-l border-[#DCE7E0] pl-2">
+            Admin
+          </span>
+        </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(true)}

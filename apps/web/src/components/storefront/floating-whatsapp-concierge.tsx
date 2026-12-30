@@ -60,7 +60,7 @@ export function FloatingWhatsAppConcierge() {
   return (
     <div
       className={`fixed right-3 sm:right-6 z-40 flex flex-col items-end transition-all ${
-        isProductDetail ? 'bottom-24 sm:bottom-6' : 'bottom-16 sm:bottom-6'
+        isProductDetail ? 'bottom-32 sm:bottom-6' : 'bottom-16 sm:bottom-6'
       }`}
     >
       {/* Concierge Modal Card */}

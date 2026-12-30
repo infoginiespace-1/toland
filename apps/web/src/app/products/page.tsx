@@ -658,16 +658,18 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
                       <Link
                         href={`/products/${product.slug}`}
-                        className="block w-full h-full"
+                        className="block w-full h-full p-1"
                       >
                         {product.images && product.images.length > 0 ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={getMediaUrl(product.images[0].path)}
-                            alt={product.name}
-                            className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-500"
-                            loading="lazy"
-                          />
+                          <div className="w-full h-full rounded-xl overflow-hidden bg-white">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={getMediaUrl(product.images[0].path)}
+                              alt={product.name}
+                              className="w-full h-full object-contain rounded-xl group-hover:scale-105 transition-transform duration-500"
+                              loading="lazy"
+                            />
+                          </div>
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center bg-gradient-to-br from-surface to-surface-alt">
                             <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-2 sm:mb-3 group-hover:scale-105 transition-transform">

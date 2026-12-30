@@ -25,6 +25,7 @@ import {
 import { SearchModal } from '@/components/storefront/search-modal';
 import { WishlistDrawer } from '@/components/storefront/wishlist-drawer';
 import { MobileBottomNav } from '@/components/storefront/mobile-bottom-nav';
+import { TolandLogo } from '@/components/ui/toland-logo';
 import { isTeamRole, resolveUserPermissions, resolveUserRole } from '@/lib/rbac';
 
 const CATEGORY_LINKS = [
@@ -231,13 +232,8 @@ export function StorefrontNavbar() {
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <Link href="/" className="flex flex-col shrink-0">
-              <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-none">
-                TOLAND
-              </span>
-              <span className="text-[11px] tracking-[0.2em] font-semibold text-muted uppercase mt-0.5">
-                Denim &amp; Apparel
-              </span>
+            <Link href="/" className="flex items-center shrink-0">
+              <TolandLogo size="sm" />
             </Link>
           </div>
 

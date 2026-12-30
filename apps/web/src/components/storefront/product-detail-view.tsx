@@ -130,6 +130,7 @@ export function ProductDetailView({
   const [notifyPhone, setNotifyPhone] = useState('');
   const [notifyLoading, setNotifyLoading] = useState(false);
   const [notifyFeedback, setNotifyFeedback] = useState<string | null>(null);
+  const [showFullDesc, setShowFullDesc] = useState(false);
 
   const handleNotifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -489,7 +490,7 @@ export function ProductDetailView({
       : '5.0';
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8 sm:space-y-12 w-full min-w-0">
       {/* Toast Notification */}
       {addedToast && (
         <div className="fixed bottom-6 right-6 z-50 p-4 rounded-xl bg-primary text-white shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-300">
@@ -510,9 +511,9 @@ export function ProductDetailView({
       )}
 
       {/* Main Product Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-start w-full min-w-0">
         {/* Left: Product Imagery / Visual Showcase */}
-        <div className="space-y-3 sm:space-y-4">
+        <div className="space-y-3 sm:space-y-4 min-w-0 w-full">
           {/* Main Visual Display (Universal 1:1 Square Studio Canvas) */}
           <div
             className="relative aspect-square max-w-[260px] sm:max-w-[300px] max-h-[260px] sm:max-h-[300px] rounded-2xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
@@ -757,7 +758,7 @@ export function ProductDetailView({
         </div>
 
         {/* Right: Specifications, Variant Selectors & Buying Actions */}
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6 min-w-0 w-full">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-accent">
@@ -765,7 +766,7 @@ export function ProductDetailView({
               </span>
             </div>
 
-            <h1 className="text-base sm:text-lg font-bold text-text tracking-tight leading-snug">
+            <h1 className="text-base sm:text-lg font-bold text-text tracking-tight leading-snug break-words">
               {product.name}
             </h1>
 
@@ -785,9 +786,24 @@ export function ProductDetailView({
               </span>
             </a>
 
-            <p className="text-xs sm:text-sm text-muted leading-relaxed pt-1">
-              {displayDescription}
-            </p>
+            <div className="pt-1 space-y-1">
+              <p
+                className={`text-xs sm:text-sm text-muted leading-relaxed break-words ${
+                  showFullDesc ? '' : 'line-clamp-3 sm:line-clamp-none'
+                }`}
+              >
+                {displayDescription}
+              </p>
+              {displayDescription && displayDescription.length > 140 && (
+                <button
+                  type="button"
+                  onClick={() => setShowFullDesc((v) => !v)}
+                  className="sm:hidden text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                >
+                  {showFullDesc ? 'Show less' : 'Read full details'}
+                </button>
+              )}
+            </div>
 
             {/* Live Social Proof & Scarcity Badges */}
             <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -809,15 +825,15 @@ export function ProductDetailView({
           </div>
 
           {/* Pricing Box */}
-          <div className="p-4 rounded-xl bg-surface-alt border border-border flex items-center justify-between">
-            <div className="flex items-baseline gap-3">
+          <div className="p-3 sm:p-4 rounded-xl bg-surface-alt border border-border flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2.5 sm:gap-3">
               <div className="text-lg sm:text-xl font-bold text-slate-900">₹{currentPrice}</div>
               {product.mrp && (
-                <div className="text-sm text-muted line-through">MRP ₹{product.mrp}</div>
+                <div className="text-xs sm:text-sm text-muted line-through">MRP ₹{product.mrp}</div>
               )}
             </div>
-            <div className="text-right">
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-success bg-success/15 px-2.5 py-1 rounded-full border border-success/30">
+            <div className="text-left sm:text-right">
+              <span className="inline-block text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold text-success bg-success/15 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-success/30 whitespace-nowrap">
                 GST Included (12%)
               </span>
               <div className="text-[11px] text-muted mt-1">HSN Code: {product.hsn_code || '620342'}</div>
@@ -867,11 +883,11 @@ export function ProductDetailView({
 
           {/* Size Selector & Size Chart Trigger */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-text">
                 Select Waist Size:
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => setFitFinderOpen(true)}
@@ -987,23 +1003,23 @@ export function ProductDetailView({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="w-full py-3.5 px-4 rounded-xl border border-border bg-white text-text text-xs font-bold uppercase tracking-wider hover:bg-surface-alt transition-colors shadow-subtle flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 sm:py-3.5 px-2.5 sm:px-4 rounded-xl border border-border bg-white text-text text-[11px] sm:text-xs font-bold uppercase tracking-wider hover:bg-surface-alt transition-colors shadow-subtle flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                 >
-                  <ShoppingBag className="w-4 h-4 text-primary" />
-                  <span>Add to Cart</span>
+                  <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary shrink-0" />
+                  <span className="truncate">Add to Cart</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="w-full py-3.5 px-4 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary-hover transition-colors shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 sm:py-3.5 px-2.5 sm:px-4 rounded-xl bg-primary text-white text-[11px] sm:text-xs font-bold uppercase tracking-wider hover:bg-primary-hover transition-colors shadow-md flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                 >
-                  <Zap className="w-4 h-4" />
-                  <span>Buy It Now</span>
+                  <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span className="truncate">Buy It Now</span>
                 </button>
               </div>
             )}

@@ -6,6 +6,7 @@ import { TOLAND_SUPPORT_EMAIL, TOLAND_WHATSAPP_DISPLAY } from '@/lib/brand-confi
 import { notFound, useParams } from 'next/navigation';
 import { Printer, ArrowLeft, ShieldCheck, Truck, Phone, FileText, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { TolandLogo } from '@/components/ui/toland-logo';
 
 export default function OrderInvoicePage() {
   const params = useParams();
@@ -104,10 +105,8 @@ export default function OrderInvoicePage() {
         {/* Header: Brand & GSTIN */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-slate-900">
           <div>
-            <div className="text-3xl font-black tracking-tight text-slate-900 leading-none">
-              TOLAND
-            </div>
-            <div className="text-2xs uppercase tracking-widest font-extrabold text-slate-500 mt-1">
+            <TolandLogo size="lg" />
+            <div className="text-2xs uppercase tracking-widest font-extrabold text-slate-500 mt-2">
               TOLAND Pvt. Ltd. · Denim Manufacturers
             </div>
             <p className="text-xs text-slate-600 max-w-sm mt-2 leading-relaxed">
