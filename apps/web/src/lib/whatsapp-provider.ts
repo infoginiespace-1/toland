@@ -129,12 +129,12 @@ export async function sendWhatsAppOtp(phone: string, otp: string): Promise<boole
 export async function sendWhatsAppText(phone: string, text: string): Promise<boolean> {
   const evo = getEvolutionConfig();
   const digits = normalizeDigitsForWhatsApp(phone);
-  if (!evo.enabled) return false;
+  if (!evo.enabled || !digits) return false;
 
   try {
     const inst = await resolveEvolutionInstance(evo.url, evo.apiKey, evo.instance);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 20000);
     const res = await fetch(
       `${evo.url}/message/sendText/${encodeURIComponent(inst)}`,
       {
@@ -144,6 +144,51 @@ export async function sendWhatsAppText(phone: string, text: string): Promise<boo
           apikey: evo.apiKey,
         },
         body: JSON.stringify({ number: digits, text }),
+        signal: controller.signal,
+        cache: 'no-store',
+      }
+    );
+    clearTimeout(timeout);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendWhatsAppMedia(
+  phone: string,
+  options: {
+    mediatype: 'image' | 'document';
+    mimetype: string;
+    media: string;
+    fileName?: string;
+    caption?: string;
+  }
+): Promise<boolean> {
+  const evo = getEvolutionConfig();
+  const digits = normalizeDigitsForWhatsApp(phone);
+  if (!evo.enabled || !digits || !options.media) return false;
+
+  try {
+    const inst = await resolveEvolutionInstance(evo.url, evo.apiKey, evo.instance);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    const res = await fetch(
+      `${evo.url}/message/sendMedia/${encodeURIComponent(inst)}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: evo.apiKey,
+        },
+        body: JSON.stringify({
+          number: digits,
+          mediatype: options.mediatype,
+          mimetype: options.mimetype,
+          caption: options.caption || '',
+          media: options.media,
+          ...(options.fileName ? { fileName: options.fileName } : {}),
+        }),
         signal: controller.signal,
         cache: 'no-store',
       }
