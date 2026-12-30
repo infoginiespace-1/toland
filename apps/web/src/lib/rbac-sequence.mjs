@@ -13,8 +13,7 @@ export const ERP_STAGE_ORDER = [
 ];
 
 export const COMMAND_PERMISSION_ITEMS = [
-  { key: 'dashboard', label: 'Main Dashboard', href: '/admin', description: 'Live workspace overview' },
-  { key: 'erp_sales_analytics', label: 'Sales & Profit Reports', href: '/admin/erp/sales-analytics', description: 'D2C vs B2B revenue, margins & top styles' },
+  { key: 'dashboard', label: 'Main Dashboard', href: '/admin', description: 'Live storefront overview' },
 ];
 
 export const STOREFRONT_PERMISSION_ITEMS = [
@@ -25,6 +24,7 @@ export const STOREFRONT_PERMISSION_ITEMS = [
   { key: 'orders', label: 'Online Orders', href: '/admin/orders', description: 'Process D2C orders & shipments' },
   { key: 'returns', label: 'Returns & Exchanges', href: '/admin/returns', description: '7-day return & exchange tickets' },
   { key: 'reviews', label: 'Customer Reviews', href: '/admin/reviews', description: 'Approve or manage customer reviews' },
+  { key: 'customers', label: 'Customers', href: '/admin/customers', description: 'D2C buyers, order count & total spend' },
 ];
 
 export const ERP_PERMISSION_ITEMS = [

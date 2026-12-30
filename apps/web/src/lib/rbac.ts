@@ -64,6 +64,7 @@ export type AdminModule =
   | 'wa_campaigns'
   | 'wa_autoreplies'
   | 'wa_settings'
+  | 'customers'
   | 'users';
 
 export const SOLE_SUPER_ADMIN_LAST10 = '8797186001';
@@ -173,26 +174,14 @@ export const PERMISSION_GROUPS: PermissionGroupMeta[] = [
   {
     id: 'command',
     label: 'Overview',
-    description: 'Executive overview & sales reports',
+    description: 'Storefront dashboard & live metrics',
     items: COMMAND_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'storefront',
     label: 'Storefront',
-    description: 'Products, categories, banners, coupons, orders & returns',
+    description: 'Products, categories, banners, coupons, orders, returns, reviews & customers',
     items: STOREFRONT_PERMISSION_ITEMS as PermissionTabMeta[],
-  },
-  {
-    id: 'erp',
-    label: 'Factory & ERP',
-    description: '1. Materials → 2. Design → 3. Production → 4. B2B → 5. Accounts & Staff',
-    items: ERP_PERMISSION_ITEMS as PermissionTabMeta[],
-  },
-  {
-    id: 'crm',
-    label: 'Sales & CRM',
-    description: 'Leads, field sales, follow-ups & customers',
-    items: CRM_PERMISSION_ITEMS as PermissionTabMeta[],
   },
   {
     id: 'whatsapp',

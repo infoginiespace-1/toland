@@ -5,7 +5,6 @@ import {
   isPrimarySuperAdmin,
   resolveUserPermissions,
   resolveUserRole,
-  PERMISSION_GROUPS,
   ROLE_META,
   type AdminModule,
 } from '@/lib/rbac';
@@ -14,34 +13,33 @@ import {
   ShoppingBag,
   TrendingUp,
   MessageSquare,
-  Users,
   Plus,
   ArrowRight,
   AlertTriangle,
-  QrCode,
-  Tag,
-  Layers,
-  Sparkles,
   Star,
-  Factory,
-  Boxes,
-  ClipboardList,
-  Store,
-  Contact,
-  CalendarClock,
-  ShieldCheck,
+  UserCheck,
+  Tag,
+  RotateCcw,
+  Clock,
+  CheckCircle2,
+  Truck,
+  XCircle,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
+function formatInr(val: number): string {
+  return `₹${Math.round(val || 0).toLocaleString('en-IN')}`;
+}
+
 export default async function AdminDashboardPage() {
-  const supabase = createClient();
+  const supabase = createClient() as any;
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const { data: profileRow } = user
-    ? await (supabase as any)
+    ? await supabase
         .from('profiles')
         .select('role, permissions, name')
         .eq('id', user.id)
@@ -67,230 +65,124 @@ export default async function AdminDashboardPage() {
   const role = resolveUserRole(effectiveAuth);
   const permissions = resolveUserPermissions(effectiveAuth);
   const permSet = new Set<AdminModule>(permissions);
-
   const can = (m: AdminModule) => isSuperAdmin || permSet.has(m);
-  const canAny = (mods: AdminModule[]) => isSuperAdmin || mods.some((m) => permSet.has(m));
 
-  const showStorefront = canAny(['orders', 'products', 'reviews', 'returns', 'coupons', 'categories', 'banners']);
-  const showErp = false;
-  const showMarketplaces = false;
-  const showCrm = false;
-  const showWhatsapp = canAny(['wa_inbox', 'wa_campaigns', 'wa_templates', 'wa_autoreplies', 'wa_settings']);
+  const now = new Date();
+  const todayPrefix = now.toISOString().slice(0, 10);
+  const monthPrefix = now.toISOString().slice(0, 7);
 
-  // Fetch ONLY data for modules the logged-in user has access to
   const [
     productsRes,
-    ordersCountRes,
+    variantsRes,
+    ordersRes,
+    orderItemsRes,
     reviewsRes,
-    recentOrdersRes,
-    allOrdersRes,
+    returnsRes,
     waCountRes,
-    recentWaRes,
     waSessionRes,
-    rawMatRes,
-    prodOrdersRes,
-    poRes,
-    expensesRes,
-    mktOrdersRes,
-    mktSettleRes,
-    leadsRes,
-    customersRes,
-    followupsRes,
-    returnsHistoryRes,
-    machinesRes,
-    fieldCollectionsRes,
-    fieldExpensesRes,
-    leaveRequestsRes,
-    salarySlipsRes,
   ] = await Promise.all([
     can('products')
-      ? supabase.from('products').select('*', { count: 'exact', head: true })
-      : Promise.resolve({ count: 0 }),
-    can('orders')
-      ? supabase.from('orders').select('*', { count: 'exact', head: true })
-      : Promise.resolve({ count: 0 }),
-    can('reviews')
-      ? supabase.from('reviews').select('rating, status', { count: 'exact' })
-      : Promise.resolve({ data: [], count: 0 }),
+      ? supabase.from('products').select('id, name, slug, is_active, base_price')
+      : Promise.resolve({ data: [] }),
+    can('products')
+      ? supabase
+          .from('product_variants')
+          .select('id, product_id, sku, size, color, stock_qty, price, product:products(id, name, slug, is_active)')
+          .order('stock_qty', { ascending: true })
+      : Promise.resolve({ data: [] }),
     can('orders')
       ? supabase
           .from('orders')
-          .select('id, order_no, total, status, payment_method, address_snapshot, created_at')
+          .select('id, order_no, total, status, payment_method, payment_status, address_snapshot, created_at')
           .order('created_at', { ascending: false })
-          .limit(6)
+          .limit(500)
       : Promise.resolve({ data: [] }),
     can('orders')
-      ? supabase.from('orders').select('total, status, payment_method, payment_status')
-      : Promise.resolve({ data: [] }),
-    showWhatsapp
-      ? supabase.from('wa_messages').select('*', { count: 'exact', head: true })
-      : Promise.resolve({ count: 0 }),
-    showWhatsapp
       ? supabase
-          .from('wa_messages')
-          .select('id, phone, body, status, created_at, template_key')
-          .order('created_at', { ascending: false })
-          .limit(5)
+          .from('order_items')
+          .select('product_id, name, qty, price, total')
+          .limit(1000)
       : Promise.resolve({ data: [] }),
-    showWhatsapp
-      ? supabase
-          .from('wa_sessions')
-          .select('*')
-          .order('updated_at', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    showErp
-      ? supabase.from('raw_materials').select('id, stock_qty, unit_price, reorder_level')
-      : Promise.resolve({ data: [] }),
-    showErp
-      ? supabase.from('production_orders').select('id, status, planned_qty')
-      : Promise.resolve({ data: [] }),
-    showErp
-      ? supabase.from('purchase_orders').select('id, status, total_amount, paid_amount')
-      : Promise.resolve({ data: [] }),
-    can('erp_expenses')
-      ? (supabase as any).from('erp_expenses').select('id, amount, expense_date')
-      : Promise.resolve({ data: [] }),
-    showMarketplaces
-      ? (supabase as any).from('erp_marketplace_orders').select('id, channel, total_order_value')
-      : Promise.resolve({ data: [] }),
-    showMarketplaces
-      ? (supabase as any).from('erp_marketplace_settlements').select('id, channel, gross_sales, net_bank_payout')
-      : Promise.resolve({ data: [] }),
-    showCrm
-      ? supabase.from('leads').select('id, stage, value')
-      : Promise.resolve({ data: [] }),
-    showCrm
-      ? supabase.from('customers_crm').select('id', { count: 'exact', head: true })
-      : Promise.resolve({ count: 0 }),
-    showCrm
-      ? supabase.from('followups').select('id, done, due_at')
+    can('reviews')
+      ? supabase.from('reviews').select('id, rating, status')
       : Promise.resolve({ data: [] }),
     can('returns')
-      ? supabase
-          .from('order_status_history')
-          .select('order_id, status, created_at')
-          .in('status', [
-            'return_requested',
-            'exchange_requested',
-            'exchange_approved',
-            'exchange_dispatched',
-            'return_refunded',
-            'return_rejected',
-          ])
-          .order('created_at', { ascending: true })
+      ? supabase.from('order_returns').select('id, order_id, status')
       : Promise.resolve({ data: [] }),
-    can('erp_machines')
-      ? (supabase as any).from('erp_machines').select('id, status')
-      : Promise.resolve({ data: [] }),
-    can('crm_field_sales')
-      ? (supabase as any).from('field_collections').select('id, status')
-      : Promise.resolve({ data: [] }),
-    can('crm_field_sales')
-      ? (supabase as any).from('field_expenses').select('id, status')
-      : Promise.resolve({ data: [] }),
-    can('erp_payroll')
-      ? (supabase as any).from('erp_leave_requests').select('id, status')
-      : Promise.resolve({ data: [] }),
-    can('erp_payroll')
-      ? (supabase as any).from('erp_salary_slips').select('id, payment_status')
-      : Promise.resolve({ data: [] }),
+    can('wa_inbox')
+      ? supabase.from('whatsapp_messages').select('id', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0 }),
+    can('wa_inbox')
+      ? supabase.from('whatsapp_sessions').select('status, connected_phone').limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
-  const productsCount = (productsRes as any)?.count || 0;
-  const ordersCount = (ordersCountRes as any)?.count || 0;
-  const allReviews = ((reviewsRes as any)?.data || []) as any[];
-  const reviewsCount = (reviewsRes as any)?.count || allReviews.length || 0;
-  const recentOrders = ((recentOrdersRes as any)?.data || []) as any[];
-  const allOrders = ((allOrdersRes as any)?.data || []) as any[];
+  const products = (productsRes.data || []) as any[];
+  const variants = (variantsRes.data || []) as any[];
+  const orders = (ordersRes.data || []) as any[];
+  const orderItems = (orderItemsRes.data || []) as any[];
+  const reviews = (reviewsRes.data || []) as any[];
+  const returns = (returnsRes.data || []) as any[];
+  const waMessagesCount = waCountRes?.count || 0;
+  const isWaConnected = waSessionRes?.data?.status === 'connected';
 
-  const totalGrossRevenue = allOrders
-    .filter((o) => o.status !== 'cancelled')
-    .reduce((acc, o) => acc + Number(o.total || 0), 0);
+  // Storefront KPIs
+  const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+  const todayOrders = activeOrders.filter((o) => String(o.created_at || '').startsWith(todayPrefix));
+  const monthOrders = activeOrders.filter((o) => String(o.created_at || '').startsWith(monthPrefix));
 
-  const avgStoreRating =
-    allReviews.length > 0
-      ? (allReviews.reduce((sum, r) => sum + (r.rating || 5), 0) / allReviews.length).toFixed(1)
-      : '5.0';
+  const todayRevenue = todayOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const monthRevenue = monthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const totalRevenue = activeOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const avgOrderValue = activeOrders.length > 0 ? totalRevenue / activeOrders.length : 0;
 
-  const waMessagesCount = (waCountRes as any)?.count || 0;
-  const recentMessages = ((recentWaRes as any)?.data || []) as any[];
-  const waSession = (waSessionRes as any)?.data as any;
-  const isWaConnected = waSession?.status === 'connected';
+  // Order Pipeline counts
+  const pendingCount = orders.filter((o) => o.status === 'pending').length;
+  const packedCount = orders.filter((o) => o.status === 'confirmed' || o.status === 'packed').length;
+  const shippedCount = orders.filter((o) => o.status === 'shipped').length;
+  const deliveredCount = orders.filter((o) => o.status === 'delivered').length;
+  const cancelledCount = orders.filter((o) => o.status === 'cancelled').length;
 
-  // ERP Metrics
-  const rawMaterials = ((rawMatRes as any)?.data || []) as any[];
-  const totalRawStockValue = rawMaterials.reduce(
-    (s, m) => s + Number(m.stock_qty || 0) * Number(m.unit_price || 0),
-    0
-  );
-  const lowRawCount = rawMaterials.filter(
-    (m) => Number(m.stock_qty || 0) <= Number(m.reorder_level || 0)
-  ).length;
-  const productionOrders = ((prodOrdersRes as any)?.data || []) as any[];
-  const activeBatches = productionOrders.filter((p) => p.status === 'in_progress');
-  const activeBatchPcs = activeBatches.reduce((s, p) => s + Number(p.planned_qty || 0), 0);
-  const openPos = (((poRes as any)?.data || []) as any[]).filter(
-    (po) => po.status === 'ordered' || po.status === 'partial'
-  );
-  const totalExpenses = (((expensesRes as any)?.data || []) as any[]).reduce(
-    (s, e) => s + Number(e.amount || 0),
-    0
-  );
-
-  // Marketplaces Metrics
-  const mktOrders = ((mktOrdersRes as any)?.data || []) as any[];
-  const mktSettlements = ((mktSettleRes as any)?.data || []) as any[];
-  const mktGross = mktSettlements.reduce((s, r) => s + Number(r.gross_sales || 0), 0);
-  const mktNet = mktSettlements.reduce((s, r) => s + Number(r.net_bank_payout || 0), 0);
-
-  // CRM Metrics
-  const leads = ((leadsRes as any)?.data || []) as any[];
-  const activeLeads = leads.filter((l) => l.stage !== 'lost' && l.stage !== 'converted');
-  const crmPipelineVal = activeLeads.reduce((s, l) => s + Number(l.value || 0), 0);
-  const customersCount = (customersRes as any)?.count || 0;
-  const pendingFollowupsList = (((followupsRes as any)?.data || []) as any[]).filter(
-    (f) => !f.done
-  );
-  const pendingFollowupsCount = pendingFollowupsList.length;
-  const overdueFollowupsCount = pendingFollowupsList.filter(
-    (f) => f.due_at && new Date(f.due_at).getTime() < Date.now()
-  ).length;
-
-  // Priority Action Queue metrics
-  const pendingUpiCount = allOrders.filter(
+  // Action queue counts
+  const pendingUpiCount = orders.filter(
     (o) =>
       o.payment_method === 'upi' &&
       o.payment_status === 'pending' &&
       o.status !== 'cancelled' &&
       o.status !== 'returned'
   ).length;
-  const pendingOrdersCount = allOrders.filter((o) => o.status === 'pending').length;
-  const pendingReviewsCount = allReviews.filter((r) => r.status === 'pending').length;
+  const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
+  const pendingReturnsCount = returns.filter((r) => String(r.status || '').endsWith('_requested')).length;
 
-  const returnStatusByOrder = new Map<string, string>();
-  for (const r of ((returnsHistoryRes as any)?.data || []) as any[]) {
-    returnStatusByOrder.set(r.order_id, r.status);
+  // Low stock SKUs (stock <= 5) for active products
+  const lowStockVariants = variants
+    .filter((v) => v.product?.is_active !== false && Number(v.stock_qty ?? 0) <= 5)
+    .slice(0, 8);
+  const outOfStockCount = variants.filter(
+    (v) => v.product?.is_active !== false && Number(v.stock_qty ?? 0) <= 0
+  ).length;
+
+  // Top Selling Products
+  const productSalesMap = new Map<string, { name: string; qty: number; revenue: number }>();
+  for (const item of orderItems) {
+    const key = String(item.product_id || item.name || 'unknown');
+    const prev = productSalesMap.get(key) || {
+      name: String(item.name || 'Product'),
+      qty: 0,
+      revenue: 0,
+    };
+    prev.qty += Number(item.qty || 1);
+    prev.revenue += Number(item.total ?? Number(item.price || 0) * Number(item.qty || 1));
+    productSalesMap.set(key, prev);
   }
-  const pendingReturnsCount = Array.from(returnStatusByOrder.values()).filter((st) =>
-    st.endsWith('_requested')
-  ).length;
-  const breakdownMachinesCount = (((machinesRes as any)?.data || []) as any[]).filter(
-    (m) => m.status === 'breakdown'
-  ).length;
-  const pendingFieldVasooliCount = (((fieldCollectionsRes as any)?.data || []) as any[]).filter(
-    (c) => c.status === 'pending_verification'
-  ).length;
-  const pendingFieldExpensesCount = (((fieldExpensesRes as any)?.data || []) as any[]).filter(
-    (e) => e.status === 'pending'
-  ).length;
-  const pendingLeavesCount = (((leaveRequestsRes as any)?.data || []) as any[]).filter(
-    (l) => l.status === 'pending'
-  ).length;
-  const pendingSalariesCount = (((salarySlipsRes as any)?.data || []) as any[]).filter(
-    (s) => s.payment_status === 'pending'
-  ).length;
+  const topProducts = Array.from(productSalesMap.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5);
+
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((s, r) => s + Number(r.rating || 5), 0) / reviews.length).toFixed(1)
+      : '5.0';
 
   const actionQueueItems = [
     can('orders') && pendingUpiCount > 0
@@ -303,11 +195,11 @@ export default async function AdminDashboardPage() {
           badge: 'bg-rose-600 text-white',
         }
       : null,
-    can('orders') && pendingOrdersCount > 0
+    can('orders') && pendingCount > 0
       ? {
           key: 'pending_orders',
           label: 'Orders Pending Pack',
-          count: pendingOrdersCount,
+          count: pendingCount,
           href: '/admin/orders',
           tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
           badge: 'bg-[#14532D] text-white',
@@ -333,74 +225,14 @@ export default async function AdminDashboardPage() {
           badge: 'bg-[#14532D] text-white',
         }
       : null,
-    can('crm_followups') && overdueFollowupsCount > 0
+    can('products') && outOfStockCount > 0
       ? {
-          key: 'followups',
-          label: 'Overdue CRM Follow-ups',
-          count: overdueFollowupsCount,
-          href: '/admin/crm/followups',
+          key: 'oos',
+          label: 'Out-of-Stock Variants',
+          count: outOfStockCount,
+          href: '/admin/products',
           tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
           badge: 'bg-rose-600 text-white',
-        }
-      : null,
-    can('crm_field_sales') && pendingFieldVasooliCount > 0
-      ? {
-          key: 'field_vasooli',
-          label: 'Field Vasooli Verification',
-          count: pendingFieldVasooliCount,
-          href: '/admin/crm/field-sales',
-          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
-          badge: 'bg-amber-600 text-white',
-        }
-      : null,
-    can('crm_field_sales') && pendingFieldExpensesCount > 0
-      ? {
-          key: 'field_tada',
-          label: 'Field TA/DA Claims Pending',
-          count: pendingFieldExpensesCount,
-          href: '/admin/crm/field-sales',
-          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
-          badge: 'bg-[#14532D] text-white',
-        }
-      : null,
-    can('erp_raw_materials') && lowRawCount > 0
-      ? {
-          key: 'raw_low',
-          label: 'Low Stock Raw Materials',
-          count: lowRawCount,
-          href: '/admin/erp/raw-materials',
-          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
-          badge: 'bg-amber-600 text-white',
-        }
-      : null,
-    can('erp_machines') && breakdownMachinesCount > 0
-      ? {
-          key: 'machines',
-          label: 'Machines Under Breakdown',
-          count: breakdownMachinesCount,
-          href: '/admin/erp/machines',
-          tone: 'border-rose-200 bg-rose-50/70 text-rose-800',
-          badge: 'bg-rose-600 text-white',
-        }
-      : null,
-    can('erp_payroll') && pendingLeavesCount > 0
-      ? {
-          key: 'leave_requests',
-          label: 'Employee Leave Requests',
-          count: pendingLeavesCount,
-          href: '/admin/erp/payroll',
-          tone: 'border-amber-200 bg-amber-50/70 text-amber-800',
-          badge: 'bg-amber-600 text-white',
-        }
-      : null,
-    can('erp_payroll') && pendingSalariesCount > 0
-      ? {
-          key: 'salary_dues',
-          label: 'Salary Slips Pending Payout',
-          count: pendingSalariesCount,
-          href: '/admin/erp/payroll',
-          tone: 'border-[#CFE0D5] bg-[#F0F7F2] text-[#14532D]',
-          badge: 'bg-[#14532D] text-white',
         }
       : null,
   ].filter(Boolean) as Array<{
@@ -412,549 +244,343 @@ export default async function AdminDashboardPage() {
     badge: string;
   }>;
 
-  const displayName =
-    profileRow?.name || user?.user_metadata?.name || user?.email || user?.phone || 'Team Member';
-  const roleLabel = isSuperAdmin ? 'Super Admin' : ROLE_META[role]?.label || role;
-
-  const permittedGroups = PERMISSION_GROUPS.map((g) => ({
-    ...g,
-    visibleItems: g.items.filter((i) => isSuperAdmin || permSet.has(i.key)),
-  })).filter((g) => g.visibleItems.length > 0);
+  const recentOrders = orders.slice(0, 6);
+  const roleLabel = isSuperAdmin
+    ? 'Super Admin'
+    : ROLE_META[role]?.label || role;
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Dynamic Role Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-              <Sparkles className="w-3.5 h-3.5 text-accent" />
-              <span>TOLAND Operations Hub</span>
-            </div>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-900 text-white">
-              <ShieldCheck className="w-3 h-3 text-emerald-400" />
-              <span>{roleLabel}</span>
-            </span>
-            <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-              {isSuperAdmin ? 'All Modules Active' : `${permissions.length} Assigned Modules`}
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Storefront Dashboard
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F0F7F2] text-[#14532D] border border-[#CFE0D5]">
+              {roleLabel}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Welcome, {displayName}
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
-            Role-personalized overview showing live metrics &amp; shortcuts for your authorized modules.
+          <p className="text-xs text-slate-500 mt-1">
+            Live D2C orders, revenue, stock alerts &amp; customer activity.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {showErp && (
-            <Link
-              href="/admin/erp"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#14532D] text-white text-xs font-semibold hover:bg-[#14532D]/90 shadow-sm transition-all"
-            >
-              <Factory className="w-3.5 h-3.5" />
-              <span>ERP Overview</span>
-            </Link>
-          )}
-          {showCrm && (
-            <Link
-              href="/admin/crm"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shadow-sm transition-all"
-            >
-              <Contact className="w-3.5 h-3.5" />
-              <span>CRM Overview</span>
-            </Link>
-          )}
           {can('products') && (
             <Link
               href="/admin/products/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#14532D] text-white text-xs font-bold hover:bg-[#0F3F22] transition shadow-sm"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Product</span>
+              <Plus className="w-4 h-4" />
+              <span>Add Product</span>
+            </Link>
+          )}
+          {can('coupons') && (
+            <Link
+              href="/admin/coupons"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+            >
+              <Tag className="w-3.5 h-3.5 text-[#14532D]" />
+              <span>Coupons</span>
+            </Link>
+          )}
+          {can('customers') && (
+            <Link
+              href="/admin/customers"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-[#14532D]" />
+              <span>Customers</span>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Priority Action Queue (Urgent Pending Tasks Across Modules) */}
+      {/* Priority Action Queue */}
       {actionQueueItems.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#CFE0D5] p-4 shadow-card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#14532D] flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <span>Action Required Right Now ({actionQueueItems.reduce((s, x) => s + x.count, 0)})</span>
-            </h2>
-            <span className="text-[11px] text-slate-500">
-              Click any priority alert to resolve immediately
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {actionQueueItems.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                className={`p-3 rounded-xl border transition hover:shadow-sm flex items-center justify-between gap-2 ${item.tone}`}
-              >
-                <span className="text-xs font-bold leading-snug">{item.label}</span>
-                <span className={`px-2 py-0.5 rounded-full font-mono text-xs font-black shrink-0 ${item.badge}`}>
-                  {item.count}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 1: Storefront & Orders Overview (Only if permitted) */}
-      {showStorefront && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <ShoppingBag className="w-3.5 h-3.5 text-primary" />
-              <span>D2C Storefront &amp; Orders Overview</span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {can('orders') && (
-              <>
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      Gross Bookings
-                    </span>
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                      <TrendingUp className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="text-2xl font-bold text-slate-900 font-mono">
-                    ₹{totalGrossRevenue.toLocaleString('en-IN')}
-                  </div>
-                  <span className="text-xs text-slate-400 block">Storefront orders total</span>
-                </div>
-
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      Total Orders
-                    </span>
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                      <ShoppingBag className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="text-2xl font-bold text-slate-900">{ordersCount}</div>
-                  <Link href="/admin/orders" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                    <span>Manage Shipments</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
-              </>
-            )}
-
-            {can('products') && (
-              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Catalog Models
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-                    <Package className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="text-2xl font-bold text-slate-900">{productsCount}</div>
-                <Link href="/admin/products" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                  <span>View All Styles</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            )}
-
-            {can('reviews') && (
-              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-card space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Customer Rating
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                    <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  </div>
-                </div>
-                <div className="text-2xl font-bold text-amber-600 flex items-center gap-1">
-                  <span>{avgStoreRating}</span>
-                  <span className="text-xs text-muted font-normal">({reviewsCount} revs)</span>
-                </div>
-                <Link href="/admin/reviews" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                  <span>Moderate Reviews</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 2: ERP & Factory Floor Overview (Only if permitted) */}
-      {showErp && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Factory className="w-3.5 h-3.5 text-[#14532D]" />
-              <span>ERP &amp; Manufacturing Pulse</span>
-            </h2>
-            <Link href="/admin/erp" className="text-xs font-semibold text-[#14532D] hover:underline flex items-center gap-1">
-              <span>Full ERP Overview</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500 uppercase">Raw Stock Value</span>
-                <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
-                  <Boxes className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-bold text-[#14532D] font-mono">
-                ₹{totalRawStockValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </div>
-              <span className="text-xs text-slate-500 block">
-                {rawMaterials.length} lines · {lowRawCount} reorder alerts
-              </span>
-            </div>
-
-            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500 uppercase">Active Batches</span>
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Layers className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-bold text-slate-900">{activeBatches.length}</div>
-              <span className="text-xs text-blue-700 font-semibold block">
-                {activeBatchPcs.toLocaleString('en-IN')} pcs on factory floor
-              </span>
-            </div>
-
-            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500 uppercase">Open POs</span>
-                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-                  <ClipboardList className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="text-2xl font-bold text-slate-900">{openPos.length}</div>
-              <Link href="/admin/erp/purchase-orders" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                <span>View GRN &amp; Bills</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-
-            {can('erp_expenses') ? (
-              <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-500 uppercase">Factory OpEx</span>
-                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
-                    <AlertTriangle className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="text-2xl font-bold text-slate-900 font-mono">
-                  ₹{totalExpenses.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                </div>
-                <Link href="/admin/erp/expenses" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                  <span>Expense Ledger</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            ) : (
-              <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-500 uppercase">Stock Alerts</span>
-                  <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-                    <AlertTriangle className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="text-2xl font-bold text-rose-600">{lowRawCount}</div>
-                <Link href="/admin/erp/raw-materials" className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
-                  <span>Check Raw Stock</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 3: Amazon & Flipkart + CRM Overview Strip */}
-      {(showMarketplaces || showCrm) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {showMarketplaces && (
-            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
-                    <Store className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Amazon &amp; Flipkart Radar</h3>
-                    <p className="text-[11px] text-slate-500">Marketplace bookings &amp; bank payouts</p>
-                  </div>
-                </div>
-                <Link href="/admin/erp/marketplaces" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-                  <span>Open Radar</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-              <div className="grid grid-cols-3 gap-3 pt-1">
-                <div className="p-2.5 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5]">
-                  <span className="text-[11px] font-bold uppercase text-[#14532D] block">Mkt Orders</span>
-                  <span className="text-lg font-black text-slate-900">{mktOrders.length}</span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-[11px] font-bold uppercase text-slate-500 block">Gross Sales</span>
-                  <span className="text-lg font-black text-slate-900 font-mono">
-                    ₹{mktGross.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
-                  <span className="text-[11px] font-bold uppercase text-emerald-700 block">Net Payout</span>
-                  <span className="text-lg font-black text-emerald-700 font-mono">
-                    ₹{mktNet.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {showCrm && (
-            <div className="bg-white p-5 rounded-xl border border-[#CFE0D5] shadow-card space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">
-                    <Contact className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">CRM &amp; B2B Leads Pulse</h3>
-                    <p className="text-[11px] text-slate-500">Wholesale pipeline &amp; pending follow-ups</p>
-                  </div>
-                </div>
-                <Link href="/admin/crm" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-                  <span>CRM Overview</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-              <div className="grid grid-cols-3 gap-3 pt-1">
-                <div className="p-2.5 rounded-lg bg-[#F0F7F2] border border-[#CFE0D5]">
-                  <span className="text-[11px] font-bold uppercase text-[#14532D] block">Open Leads</span>
-                  <span className="text-lg font-black text-slate-900">{activeLeads.length}</span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-[11px] font-bold uppercase text-slate-500 block">Pipeline ₹</span>
-                  <span className="text-lg font-black text-slate-900 font-mono">
-                    ₹{crmPipelineVal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200">
-                  <span className="text-[11px] font-bold uppercase text-amber-800 block">Follow-ups</span>
-                  <span className="text-lg font-black text-amber-700 flex items-center gap-1">
-                    <CalendarClock className="w-4 h-4" />
-                    {pendingFollowupsCount}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* SECTION 4: Permitted Module Directory (Quick Overviews & Shortcuts by Group) */}
-      <div className="space-y-3">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Your Assigned Module Workspaces
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {permittedGroups.map((g) => (
-            <div
-              key={g.id}
-              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {actionQueueItems.map((item) => (
+            <Link
+              key={item.key}
+              href={item.href}
+              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition hover:shadow-sm ${item.tone}`}
             >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                    {g.label}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 line-clamp-1">{g.description}</p>
-                </div>
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                  {g.visibleItems.length}
-                </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span className="text-xs font-bold truncate">{item.label}</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {g.visibleItems.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-primary hover:text-white border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-extrabold shrink-0 ${item.badge}`}>
+                {item.count}
+              </span>
+            </Link>
           ))}
         </div>
+      )}
+
+      {/* Primary KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Today&apos;s Revenue</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+            {formatInr(todayRevenue)}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {todayOrders.length} orders today · Month {formatInr(monthRevenue)}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Total Orders &amp; AOV</span>
+            <ShoppingBag className="w-4 h-4 text-[#14532D]" />
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+            {activeOrders.length}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Avg Order Value: <strong>{formatInr(avgOrderValue)}</strong>
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Active Catalog</span>
+            <Package className="w-4 h-4 text-indigo-600" />
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+            {products.filter((p) => p.is_active !== false).length}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {variants.length} SKUs · {outOfStockCount} out of stock
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Store Rating &amp; WhatsApp</span>
+            <Star className="w-4 h-4 text-amber-500" />
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+            {avgRating} ★
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">
+            WhatsApp:{' '}
+            <span className={isWaConnected ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+              {isWaConnected ? 'Connected' : 'Check Setup'}
+            </span>{' '}
+            ({waMessagesCount} msgs)
+          </p>
+        </div>
       </div>
 
-      {/* SECTION 5: Live Feeds (Orders & WhatsApp — strictly gated by permission) */}
-      {(can('orders') || showWhatsapp) && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {can('orders') && (
-            <div className={`${showWhatsapp ? 'lg:col-span-2' : 'lg:col-span-3'} bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4`}>
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Recent Storefront Bookings</h2>
-                  <p className="text-xs text-slate-400">Latest consumer orders from across India</p>
-                </div>
-                <Link
-                  href="/admin/orders"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                >
-                  <span>View All ({ordersCount})</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+      {/* Order Pipeline Funnel */}
+      {can('orders') && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-bold text-slate-900">Order Fulfillment Pipeline</h2>
+            <Link
+              href="/admin/orders"
+              className="text-xs font-semibold text-[#14532D] hover:underline flex items-center gap-1"
+            >
+              <span>Manage Orders</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Pending</span>
               </div>
+              <div className="text-lg font-extrabold text-amber-900 mt-1">{pendingCount}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200/70">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-800">
+                <Package className="w-3.5 h-3.5" />
+                <span>Packed</span>
+              </div>
+              <div className="text-lg font-extrabold text-blue-900 mt-1">{packedCount}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200/70">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800">
+                <Truck className="w-3.5 h-3.5" />
+                <span>Shipped</span>
+              </div>
+              <div className="text-lg font-extrabold text-indigo-900 mt-1">{shippedCount}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/70">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Delivered</span>
+              </div>
+              <div className="text-lg font-extrabold text-emerald-900 mt-1">{deliveredCount}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200/70 col-span-2 sm:col-span-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-800">
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancelled</span>
+              </div>
+              <div className="text-lg font-extrabold text-rose-900 mt-1">{cancelledCount}</div>
+            </div>
+          </div>
+        </div>
+      )}
 
+      {/* Recent Orders + Low Stock Alerts + Top Products */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Orders */}
+        {can('orders') && (
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-bold text-slate-900">Recent Online Orders</h2>
+              <Link
+                href="/admin/orders"
+                className="text-xs font-semibold text-[#14532D] hover:underline flex items-center gap-1"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            {recentOrders.length === 0 ? (
+              <p className="text-xs text-slate-500 py-8 text-center">No online orders yet.</p>
+            ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
-                      <th className="py-2.5 px-3">Order No</th>
-                      <th className="py-2.5 px-3">Customer</th>
-                      <th className="py-2.5 px-3">Amount</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3 text-right">Action</th>
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                    <tr>
+                      <th className="pb-2 pr-3">Order</th>
+                      <th className="pb-2 pr-3">Customer</th>
+                      <th className="pb-2 pr-3">Amount</th>
+                      <th className="pb-2 pr-3">Payment</th>
+                      <th className="pb-2">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {recentOrders.length > 0 ? (
-                      recentOrders.map((o) => {
-                        const address = o.address_snapshot || {};
-                        return (
-                          <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                              {o.order_no}
-                            </td>
-                            <td className="py-3 px-3 font-medium text-slate-800">
-                              {address.name || 'Anonymous Customer'}
-                              <span className="text-[11px] text-slate-400 block font-normal">
-                                {address.city}, {address.state}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 font-mono font-semibold text-slate-900">
-                              ₹{o.total}
-                            </td>
-                            <td className="py-3 px-3">
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                                {o.status}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              <Link
-                                href={`/admin/orders/${o.id}`}
-                                className="px-2.5 py-1 rounded-md bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors shadow-subtle"
-                              >
-                                Manage
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                          No customer orders yet.
+                    {recentOrders.map((o) => (
+                      <tr key={o.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 pr-3 font-mono font-bold text-slate-900">
+                          <Link href={`/admin/orders/${o.id}`} className="hover:text-[#14532D]">
+                            {o.order_no}
+                          </Link>
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-700 truncate max-w-[140px]">
+                          {o.address_snapshot?.name || o.address_snapshot?.phone || 'Customer'}
+                        </td>
+                        <td className="py-2.5 pr-3 font-bold text-slate-900">
+                          {formatInr(o.total)}
+                        </td>
+                        <td className="py-2.5 pr-3 uppercase text-[10px] font-semibold text-slate-600">
+                          {o.payment_method} · {o.payment_status}
+                        </td>
+                        <td className="py-2.5">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                            {o.status}
+                          </span>
                         </td>
                       </tr>
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Low Stock Alerts + Top Products */}
+        <div className="space-y-6">
+          {can('products') && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold text-slate-900">Low Stock SKUs (≤ 5 pcs)</h2>
+                <Link href="/admin/products" className="text-xs font-semibold text-[#14532D] hover:underline">
+                  Restock
+                </Link>
+              </div>
+              {lowStockVariants.length === 0 ? (
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  All active SKUs have healthy stock (&gt; 5 pcs).
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {lowStockVariants.map((v) => (
+                    <div
+                      key={v.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 truncate">
+                          {v.product?.name || v.sku}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {v.color || 'Standard'} · Size {v.size}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                          Number(v.stock_qty || 0) <= 0
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {Number(v.stock_qty || 0)} left
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {showWhatsapp && (
-            <div className={`${can('orders') ? '' : 'lg:col-span-3'} bg-white rounded-xl border border-slate-200 p-5 shadow-card space-y-4`}>
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <span>WhatsApp Dispatch Feed</span>
-                    {isWaConnected ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                        Live
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">
-                        QR Needed
-                      </span>
-                    )}
-                  </h2>
-                  <p className="text-xs text-slate-400">{waMessagesCount} total logged messages</p>
-                </div>
-                <Link
-                  href="/admin/whatsapp"
-                  className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                >
-                  <span>Bridge Logs</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
-                {recentMessages.length > 0 ? (
-                  recentMessages.map((msg: any) => (
-                    <div
-                      key={msg.id}
-                      className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-semibold text-slate-900 text-xs">
-                          {msg.phone}
-                        </span>
-                        <span
-                          className={`text-[11px] font-semibold px-1.5 py-0.5 rounded uppercase ${
-                            msg.status === 'sent'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : msg.status === 'queued'
-                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {msg.status}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                        {msg.body}
-                      </p>
-                      <span className="text-[11px] text-slate-400 font-mono block">
-                        {new Date(msg.created_at).toLocaleTimeString('en-IN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
+          {can('orders') && topProducts.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-900 mb-3">Top Selling Products</h2>
+              <div className="space-y-2">
+                {topProducts.map((tp, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800 truncate">{tp.name}</p>
+                      <p className="text-[11px] text-slate-500">{tp.qty} pcs sold</p>
                     </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-slate-400 py-6 text-center">
-                    No recent WhatsApp messages queued.
-                  </p>
-                )}
+                    <span className="font-bold text-slate-900 shrink-0">
+                      {formatInr(tp.revenue)}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
         </div>
-      )}
+      </div>
+
+      {/* Quick Admin Shortcuts */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {can('returns') && (
+          <Link
+            href="/admin/returns"
+            className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-[#14532D]/40 flex items-center gap-2.5 text-xs font-semibold text-slate-800 shadow-sm"
+          >
+            <RotateCcw className="w-4 h-4 text-amber-600" />
+            <span>Returns ({pendingReturnsCount} open)</span>
+          </Link>
+        )}
+        {can('wa_inbox') && (
+          <Link
+            href="/admin/whatsapp"
+            className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-[#14532D]/40 flex items-center gap-2.5 text-xs font-semibold text-slate-800 shadow-sm"
+          >
+            <MessageSquare className="w-4 h-4 text-emerald-600" />
+            <span>WhatsApp Inbox</span>
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

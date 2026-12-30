@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { ModuleExportBar } from '@/components/admin/module-export-bar';
+import { QuickStockModal } from '@/components/admin/quick-stock-modal';
 import { askAppConfirm, showAppToast } from '@/components/ui/toast-confirm-provider';
 import { sortByPriorityAndLatest, PRODUCT_ACTIVE_PRIORITY } from '@/lib/admin-sort';
 
@@ -65,6 +66,7 @@ export function ProductsTableClient({
     }
   };
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [quickStockOpen, setQuickStockOpen] = useState(false);
 
   // Client-side filtering + Active-first / Latest-first sorting
   const filtered = sortByPriorityAndLatest(
@@ -162,6 +164,15 @@ export function ProductsTableClient({
             <option value="active">Active Only</option>
             <option value="inactive">Inactive Only</option>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setQuickStockOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs font-bold text-[#14532D] hover:bg-[#E1EFE6] transition shrink-0"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Quick Stock &amp; Price</span>
+          </button>
 
           {uncategorizedCount > 0 && (
             <button
@@ -519,6 +530,13 @@ export function ProductsTableClient({
           </tbody>
         </table>
       </div>
+
+      <QuickStockModal
+        isOpen={quickStockOpen}
+        onClose={() => setQuickStockOpen(false)}
+        products={products}
+        onUpdated={() => router.refresh()}
+      />
     </div>
   );
 }

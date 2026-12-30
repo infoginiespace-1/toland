@@ -3,25 +3,54 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { HeroSlider } from '@/components/storefront/hero-slider';
 import { CategoryCircleSlider } from '@/components/storefront/category-circle-slider';
+import { HomepageProductShowcase } from '@/components/storefront/homepage-product-showcase';
+import { CouponOfferStrip } from '@/components/storefront/coupon-offer-strip';
 import { TestimonialsSection } from '@/components/storefront/testimonials-section';
-import { QuickWishlistButton } from '@/components/storefront/quick-wishlist-button';
+import type { ProductCardItem } from '@/components/storefront/storefront-product-card';
 import { getMediaUrl } from '@/lib/media';
 import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
-  Layers,
   PhoneCall,
-  Percent,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
+function mapProductCard(product: any): ProductCardItem {
+  const sortedImages = Array.isArray(product.images)
+    ? [...product.images].sort((a: any, b: any) => Number(a.sort || 0) - Number(b.sort || 0))
+    : [];
+
+  return {
+    id: String(product.id),
+    name: String(product.name ?? ''),
+    slug: String(product.slug ?? ''),
+    base_price: Number(product.base_price ?? 0),
+    mrp: product.mrp ? Number(product.mrp) : null,
+    categoryName: product.category?.name ? String(product.category.name) : undefined,
+    images: sortedImages
+      .map((img: any) => (img?.path ? getMediaUrl(img.path) : ''))
+      .filter(Boolean),
+    variants: Array.isArray(product.variants)
+      ? product.variants.map((v: any) => ({
+          id: String(v.id),
+          sku: String(v.sku ?? ''),
+          size: String(v.size ?? ''),
+          color: v.color ? String(v.color) : 'Standard',
+          fit: v.fit ? String(v.fit) : null,
+          wash: v.wash ? String(v.wash) : null,
+          price: v.price !== null && v.price !== undefined ? Number(v.price) : null,
+          stock_qty: Number(v.stock_qty ?? 0),
+        }))
+      : [],
+  };
+}
+
 export default async function HomePage() {
   const supabase = createClient();
 
-  // Fetch active categories, featured/active products, banners, and verified reviews in parallel
-  const [categoriesRes, productsRes, bannersRes, reviewsRes] = await Promise.all([
+  const [categoriesRes, featuredRes, newestRes, bannersRes, reviewsRes] = await Promise.all([
     supabase
       .from('categories')
       .select('*')
@@ -40,6 +69,17 @@ export default async function HomePage() {
       .order('created_at', { ascending: false })
       .limit(8),
     supabase
+      .from('products')
+      .select(`
+        *,
+        category:categories(name, slug),
+        variants:product_variants(*),
+        images:product_images(path, sort)
+      `)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(8),
+    supabase
       .from('banners')
       .select('*')
       .eq('is_active', true)
@@ -54,35 +94,34 @@ export default async function HomePage() {
   ]);
 
   const categories = categoriesRes.data || [];
-  const products = productsRes.data || [];
+  const featuredProducts = (featuredRes.data || []).map(mapProductCard);
+  const newestProducts = (newestRes.data || []).map(mapProductCard);
   const banners = (bannersRes.data || []) as any[];
   const reviews = (reviewsRes.data || []) as any[];
 
   return (
     <div className="flex flex-col">
-      {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-surface-alt via-white to-white border-b border-border py-10 sm:py-16">
+      {/* 1. MOBILE-FIRST HERO SECTION */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-surface-alt via-white to-white border-b border-border py-6 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             {/* Left Content */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5 order-last lg:order-first">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
                 <Sparkles className="w-3.5 h-3.5 text-accent" />
-                <span>Direct From Nalanda Manufacturing Facility</span>
+                <span>Direct-to-Wardrobe Denim &amp; Apparel</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]">
                 Heavyweight Denim. <br />
-                <span className="text-primary">
-                  Factory Direct Value.
-                </span>
+                <span className="text-primary">Factory Direct Value.</span>
               </h1>
 
               <p className="text-sm sm:text-base text-muted max-w-xl leading-relaxed">
-                We cut, stitch, stone-wash, and finish 100% ring-spun cotton denim jeans at our factory in Nalanda (Bihar). Authentic manufacturer pricing with zero middleman markups.
+                Premium 100% ring-spun cotton jeans, cargos, and casual wear tailored for everyday comfort — delivered across India with zero middleman markups.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href="/products"
                   className="px-6 py-3 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3F22] shadow-card hover:shadow-card-hover transition-all flex items-center gap-2"
@@ -99,25 +138,25 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              {/* Quick Guarantees */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 border-t border-border text-xs font-medium text-muted">
+              {/* D2C Shopper Guarantees */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-5 border-t border-border text-xs font-medium text-muted">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>13.5oz Ring-Spun Cotton</span>
+                  <span>Cash on Delivery</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>In-House Stone Wash</span>
+                  <span>7-Day Size Exchange</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                  <span>GST Invoicing Ready</span>
+                  <span>Free Shipping ₹999+</span>
                 </div>
               </div>
             </div>
 
-            {/* Right Hero Visual Showcase - Interactive Multi-Media Carousel */}
-            <div className="lg:col-span-5 relative">
+            {/* Right Hero Visual Showcase - Appears first on mobile */}
+            <div className="lg:col-span-5 relative order-first lg:order-last">
               <HeroSlider banners={banners} />
             </div>
           </div>
@@ -136,133 +175,16 @@ export default async function HomePage() {
         }))}
       />
 
-      {/* 3. FEATURED PRODUCTS GRID */}
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-12 sm:pb-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-accent">Signature Styles</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">Featured Denim</h2>
-            <p className="text-xs text-muted mt-1">Built to withstand years of hard wear. Factory direct pricing.</p>
-          </div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full border border-primary/20 w-fit">
-            <Percent className="w-3.5 h-3.5" />
-            <span>Up to 50% Off Retail Prices</span>
-          </div>
-        </div>
+      {/* 3. FEATURED / NEW ARRIVALS / UNDER ₹999 PRODUCT SHOWCASE */}
+      <HomepageProductShowcase
+        featuredProducts={featuredProducts}
+        newestProducts={newestProducts}
+      />
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-          {products && products.length > 0 ? (
-            products.map((product: any) => {
-              const discountPercent = product.mrp
-                ? Math.round(((product.mrp - product.base_price) / product.mrp) * 100)
-                : 0;
-              const variants = product.variants || [];
-              const availableSizes = Array.from(new Set(variants.map((v: any) => v.size))).slice(0, 4);
+      {/* 4. D2C TRUST STRIP & 1-CLICK COUPON COPY */}
+      <CouponOfferStrip />
 
-              return (
-                <div
-                  key={product.id}
-                  className="group rounded-2xl bg-white border border-border hover:border-slate-300 hover:shadow-card-hover transition-all flex flex-col justify-between overflow-hidden shadow-subtle"
-                >
-                  {/* Image Visual Container (Universal 1:1 Square Standard) */}
-                  <div className="relative aspect-square bg-white border-b border-border overflow-hidden">
-                    {/* Badge */}
-                    {discountPercent > 0 && (
-                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-[11px] font-bold uppercase bg-danger text-white shadow-subtle pointer-events-none">
-                        {discountPercent}% OFF
-                      </span>
-                    )}
-
-                    <QuickWishlistButton
-                      item={{
-                        productId: product.id,
-                        name: product.name,
-                        slug: product.slug,
-                        price: Number(product.base_price),
-                        mrp: product.mrp ? Number(product.mrp) : undefined,
-                        image: product.images?.[0]?.path ? getMediaUrl(product.images[0].path) : undefined,
-                        category: product.category?.name,
-                      }}
-                      className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20"
-                    />
-
-                    <Link
-                      href={`/products/${product.slug}`}
-                      className="block w-full h-full"
-                    >
-                      {product.images && product.images.length > 0 ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={getMediaUrl(product.images[0].path)}
-                          alt={product.name}
-                          className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center bg-gradient-to-br from-surface-alt to-white">
-                          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-2 sm:mb-3 group-hover:scale-105 transition-transform">
-                            <Layers className="w-6 h-6 sm:w-8 sm:h-8" />
-                          </div>
-                          <span className="text-3xs sm:text-xs font-semibold text-text line-clamp-1">{product.name}</span>
-                          <span className="text-[11px] sm:text-[11px] text-muted font-normal mt-0.5 sm:mt-1">100% Cotton</span>
-                        </div>
-                      )}
-                    </Link>
-                  </div>
-
-                  {/* Details */}
-                  <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2 sm:space-y-3">
-                    <div>
-                      <span className="text-[11px] sm:text-[11px] font-bold uppercase tracking-wider text-primary block mb-0.5 truncate">
-                        {product.category?.name || 'Denim'}
-                      </span>
-                      <Link href={`/products/${product.slug}`} className="block">
-                        <h3 className="text-xs sm:text-sm font-semibold text-text line-clamp-1 group-hover:text-primary transition-colors">
-                          {product.name}
-                        </h3>
-                      </Link>
-
-                      {/* Sizes */}
-                      <div className="flex flex-wrap gap-1 mt-1.5 sm:mt-2">
-                        {availableSizes.map((size: any) => (
-                          <span
-                            key={size}
-                            className="px-1.5 py-0.5 rounded bg-surface-alt border border-border text-[11px] sm:text-[11px] font-mono font-medium text-muted"
-                          >
-                            {size}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="pt-2 sm:pt-3 border-t border-border flex items-center justify-between gap-1">
-                      <div className="min-w-0">
-                        <div className="text-sm sm:text-base font-bold text-slate-900 truncate">₹{product.base_price}</div>
-                        {product.mrp && (
-                          <div className="text-[11px] sm:text-xs text-muted line-through truncate">MRP ₹{product.mrp}</div>
-                        )}
-                      </div>
-
-                      <Link
-                        href={`/products/${product.slug}`}
-                        className="px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-slate-900 text-white text-[11px] sm:text-xs font-medium hover:bg-slate-800 transition-colors shadow-subtle shrink-0"
-                      >
-                        View
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="col-span-full py-12 text-center text-muted">
-              Loading featured denim products...
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. VERIFIED CUSTOMER RATINGS & REVIEWS */}
+      {/* 5. VERIFIED CUSTOMER RATINGS & REVIEWS */}
       <TestimonialsSection reviews={reviews} />
 
       {/* 6. B2B WHOLESALE BANNER */}
@@ -277,7 +199,7 @@ export default async function HomePage() {
             </h2>
             <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
               Order bulk denim lots (50 to 5,000+ pieces) with tiered wholesale pricing, custom tags, and guaranteed
-              dispatch timelines directly from our Nalanda factory.
+              dispatch timelines.
             </p>
           </div>
 

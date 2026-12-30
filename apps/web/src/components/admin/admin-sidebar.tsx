@@ -1,190 +1,96 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   Package,
-  Layers,
-  Image as ImageIcon,
-  Tag,
   ShoppingBag,
+  Users,
   MessageSquare,
-  ExternalLink,
-  LogOut,
   Menu,
   X,
+  LogOut,
+  ExternalLink,
   Shield,
-  Users,
-  Boxes,
-  Factory,
-  FileSpreadsheet,
-  ClipboardList,
-  Activity,
-  Database,
-  Percent,
-  Contact,
-  CalendarClock,
-  Radio,
-  Bot,
-  Sliders,
-  Star,
+  Tag,
+  Layers,
+  Image as ImageIcon,
   RotateCcw,
-  ShieldCheck,
-  ClipboardCheck,
-  Wrench,
-  Receipt,
-  Banknote,
-  FileText,
-  Disc,
-  Grid,
-  Calculator,
-  Truck,
-  Sparkles,
+  Star,
+  Bot,
+  Send,
   Settings,
-  QrCode,
-  Ruler,
-  TrendingUp,
-  Store,
-  ChevronDown,
-  ChevronRight,
+  FileText,
+  ShieldCheck,
   Search,
-  ChevronsUpDown,
-  BookOpen,
-  Landmark,
-  FileCheck2,
-  MapPin,
+  UserCheck,
 } from 'lucide-react';
 import {
-  AdminModule,
-  PERMISSION_GROUPS,
   ROLE_META,
-  getRoleDefaultPermissions,
-  normalizeRoleValue,
+  type AdminModule,
+  type AppRole,
 } from '@/lib/rbac';
 
-const MODULE_ICON_MAP: Record<AdminModule, any> = {
-  dashboard: LayoutDashboard,
-  products: Package,
-  categories: Layers,
-  banners: ImageIcon,
-  reviews: Star,
-  coupons: Tag,
-  orders: ShoppingBag,
-  returns: RotateCcw,
-  erp_overview: LayoutDashboard,
-  erp_raw_materials: Boxes,
-  erp_suppliers: Factory,
-  erp_boms: FileSpreadsheet,
-  erp_purchase_orders: ClipboardList,
-  erp_production: Layers,
-  erp_stock_ledger: Activity,
-  erp_b2b_tiers: Percent,
-  erp_qc: ClipboardCheck,
-  erp_job_work: Wrench,
-  erp_payroll: Banknote,
-  erp_wholesale: Receipt,
-  erp_invoices: FileText,
-  erp_fabric_rolls: Disc,
-  erp_warehouse_bins: Grid,
-  erp_costing: Calculator,
-  erp_transporters: Truck,
-  erp_washing_recipes: Sparkles,
-  erp_machines: Settings,
-  erp_bundles: QrCode,
-  erp_tech_packs: Ruler,
-  erp_expenses: Receipt,
-  erp_sales_analytics: TrendingUp,
-  erp_marketplaces: Store,
-  erp_accounting: BookOpen,
-  erp_cash_bank: Landmark,
-  erp_payables: FileSpreadsheet,
-  erp_gst_reports: FileCheck2,
-  crm_customers: Users,
-  crm_leads: Contact,
-  crm_field_sales: MapPin,
-  crm_followups: CalendarClock,
-  crm_activities: Activity,
-  wa_inbox: MessageSquare,
-  wa_templates: FileSpreadsheet,
-  wa_campaigns: Radio,
-  wa_autoreplies: Bot,
-  wa_settings: Sliders,
-  users: ShieldCheck,
-};
-
-interface SidebarLinkItem {
+interface FlatNavLink {
   key: string;
+  permissionKey: AdminModule;
   label: string;
   href: string;
   icon: any;
-  subGroup?: string;
-  stepCode?: string;
 }
 
-interface SidebarSection {
-  id: string;
-  group: string;
-  icon: any;
-  directLinks: SidebarLinkItem[];
-  subGroups: Array<{
-    name: string;
-    stageNumber?: number;
-    links: SidebarLinkItem[];
-  }>;
-  totalCount: number;
-}
-
-const GROUP_ICON_MAP: Record<string, any> = {
-  command: LayoutDashboard,
-  sales: ShoppingBag,
-  crm: Contact,
-  storefront: Store,
-  production: Factory,
-  hr: Users,
-  admin_ops: ShieldCheck,
-};
-
-interface DepartmentSpec {
+interface FlatNavSection {
   id: string;
   label: string;
-  directKeys?: string[];
-  subGroups?: Array<{
-    name: string;
-    stageNumber?: number;
-    keys: string[];
-  }>;
+  items: FlatNavLink[];
 }
 
-const SIDEBAR_DEPARTMENTS: DepartmentSpec[] = [
+const FLAT_NAV_SECTIONS: FlatNavSection[] = [
   {
-    id: 'command',
-    label: 'Dashboard',
-    directKeys: ['dashboard'],
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      { key: 'dashboard', permissionKey: 'dashboard', label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+    ],
   },
   {
-    id: 'storefront',
-    label: 'Storefront & Catalog',
-    directKeys: ['products', 'categories', 'banners', 'reviews'],
+    id: 'catalog',
+    label: 'Catalog & Content',
+    items: [
+      { key: 'products', permissionKey: 'products', label: 'Products & Stock', href: '/admin/products', icon: Package },
+      { key: 'categories', permissionKey: 'categories', label: 'Categories', href: '/admin/categories', icon: Layers },
+      { key: 'banners', permissionKey: 'banners', label: 'Hero Banners', href: '/admin/banners', icon: ImageIcon },
+      { key: 'reviews', permissionKey: 'reviews', label: 'Customer Reviews', href: '/admin/reviews', icon: Star },
+    ],
   },
   {
     id: 'sales',
-    label: 'Sales & Orders',
-    directKeys: ['orders', 'returns', 'coupons'],
+    label: 'Sales & Customers',
+    items: [
+      { key: 'orders', permissionKey: 'orders', label: 'Online Orders', href: '/admin/orders', icon: ShoppingBag },
+      { key: 'returns', permissionKey: 'returns', label: 'Returns & Exchanges', href: '/admin/returns', icon: RotateCcw },
+      { key: 'coupons', permissionKey: 'coupons', label: 'Discount Coupons', href: '/admin/coupons', icon: Tag },
+      { key: 'customers', permissionKey: 'customers', label: 'Customers', href: '/admin/customers', icon: UserCheck },
+    ],
   },
   {
-    id: 'admin_ops',
-    label: 'WhatsApp & Admin',
-    subGroups: [
-      {
-        name: 'WhatsApp & Toland AI',
-        keys: ['wa_inbox', 'wa_templates', 'wa_campaigns', 'wa_autoreplies', 'wa_settings'],
-      },
-      {
-        name: 'Admin Control',
-        keys: ['users'],
-      },
+    id: 'whatsapp',
+    label: 'WhatsApp & AI',
+    items: [
+      { key: 'wa_inbox', permissionKey: 'wa_inbox', label: 'Live Chat Inbox', href: '/admin/whatsapp', icon: MessageSquare },
+      { key: 'wa_templates', permissionKey: 'wa_templates', label: 'Templates', href: '/admin/whatsapp/templates', icon: FileText },
+      { key: 'wa_campaigns', permissionKey: 'wa_campaigns', label: 'Campaigns', href: '/admin/whatsapp/campaigns', icon: Send },
+      { key: 'wa_autoreplies', permissionKey: 'wa_autoreplies', label: 'Auto-Replies', href: '/admin/whatsapp/auto-replies', icon: Bot },
+      { key: 'wa_settings', permissionKey: 'wa_settings', label: 'WhatsApp Setup', href: '/admin/whatsapp/settings', icon: Settings },
+    ],
+  },
+  {
+    id: 'admin',
+    label: 'Team & Access',
+    items: [
+      { key: 'users', permissionKey: 'users', label: 'Users & Roles', href: '/admin/users', icon: ShieldCheck },
     ],
   },
 ];
@@ -197,235 +103,50 @@ interface AdminSidebarProps {
   pendingApprovalsCount?: number;
 }
 
-interface QuickAccessItem {
-  key: string;
-  permissionKey: AdminModule;
-  label: string;
-  href: string;
-  icon: any;
-}
-
-const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
-  { key: 'qa_dashboard', permissionKey: 'dashboard', label: 'Main Dashboard', href: '/admin', icon: LayoutDashboard },
-  { key: 'qa_online_orders', permissionKey: 'orders', label: 'Online Orders', href: '/admin/orders', icon: ShoppingBag },
-  { key: 'qa_products', permissionKey: 'products', label: 'Products Catalog', href: '/admin/products', icon: Package },
-  { key: 'qa_wa_inbox', permissionKey: 'wa_inbox', label: 'Live Chat Inbox', href: '/admin/whatsapp', icon: MessageSquare },
-  { key: 'qa_users', permissionKey: 'users', label: 'Team & Permissions', href: '/admin/users', icon: ShieldCheck },
-];
-
 export function AdminSidebar({
   userPhone = 'Admin',
   userRole = 'admin',
   isSuperAdmin = false,
   permissions,
-  pendingApprovalsCount = 0,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
-  const [navMode, setNavMode] = useState<'daily' | 'all'>('all');
-
-  const currentRole = normalizeRoleValue(userRole);
-  const roleLabel = isSuperAdmin
-    ? 'Super Admin'
-    : ROLE_META[currentRole]?.shortLabel || userRole;
 
   const allowedSet = useMemo(() => {
-    const list =
-      permissions !== undefined
-        ? permissions
-        : getRoleDefaultPermissions(currentRole);
-    return new Set<AdminModule>(list);
-  }, [permissions, currentRole]);
-
-  const navSections: SidebarSection[] = useMemo(() => {
-    const itemByKey = new Map<string, SidebarLinkItem>();
-    let hasAnyCrm = false;
-
-    for (const group of PERMISSION_GROUPS) {
-      for (const item of group.items) {
-        if (!isSuperAdmin && !allowedSet.has(item.key)) continue;
-        if (group.id === 'crm') hasAnyCrm = true;
-        itemByKey.set(item.key, {
-          key: item.key,
-          label: item.label,
-          href: item.href,
-          icon: MODULE_ICON_MAP[item.key] || LayoutDashboard,
-        });
-      }
-    }
-
-    if (hasAnyCrm || isSuperAdmin) {
-      itemByKey.set('crm_overview', {
-        key: 'crm_overview',
-        label: 'CRM Overview',
-        href: '/admin/crm',
-        icon: LayoutDashboard,
-      });
-    }
-
-    if (isSuperAdmin || allowedSet.has('dashboard')) {
-      itemByKey.set('approvals', {
-        key: 'approvals',
-        label: 'Director Approvals',
-        href: '/admin/approvals',
-        icon: ShieldCheck,
-      });
-    }
-
     if (isSuperAdmin) {
-      itemByKey.set('users', {
-        key: 'users',
-        label: 'Team & Permissions',
-        href: '/admin/users',
-        icon: ShieldCheck,
-      });
-      itemByKey.set('master_data', {
-        key: 'master_data',
-        label: 'Data Reset & Sync',
-        href: '/admin/master-data',
-        icon: Database,
-      });
+      return new Set<AdminModule>(
+        FLAT_NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.permissionKey))
+      );
     }
+    return new Set<AdminModule>(permissions || []);
+  }, [isSuperAdmin, permissions]);
 
+  const roleLabel = isSuperAdmin
+    ? 'Super Admin'
+    : ROLE_META[userRole as AppRole]?.label || userRole;
+
+  const visibleSections = useMemo(() => {
     const q = navSearch.trim().toLowerCase();
-    const matchesQuery = (item: SidebarLinkItem, groupLabel: string, subName?: string) =>
-      !q ||
-      item.label.toLowerCase().includes(q) ||
-      groupLabel.toLowerCase().includes(q) ||
-      (subName ? subName.toLowerCase().includes(q) : false);
-
-    return SIDEBAR_DEPARTMENTS.map((dept) => {
-      const directLinks = (dept.directKeys || [])
-        .map((k) => itemByKey.get(k))
-        .filter((item): item is SidebarLinkItem => Boolean(item) && matchesQuery(item!, dept.label));
-
-      const subGroups = (dept.subGroups || [])
-        .map((sg) => {
-          const links = sg.keys
-            .map((k) => itemByKey.get(k))
-            .filter(
-              (item): item is SidebarLinkItem =>
-                Boolean(item) && matchesQuery(item!, dept.label, sg.name)
-            );
-          return {
-            name: sg.name,
-            stageNumber: sg.stageNumber,
-            links,
-          };
-        })
-        .filter((sg) => sg.links.length > 0);
-
-      const totalCount =
-        directLinks.length + subGroups.reduce((sum, sg) => sum + sg.links.length, 0);
-
-      return {
-        id: dept.id,
-        group: dept.label,
-        icon: GROUP_ICON_MAP[dept.id] || LayoutDashboard,
-        directLinks,
-        subGroups,
-        totalCount,
-      };
-    }).filter((sec) => sec.totalCount > 0);
+    return FLAT_NAV_SECTIONS.map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => {
+        const hasPerm = isSuperAdmin || allowedSet.has(item.permissionKey);
+        if (!hasPerm) return false;
+        if (!q) return true;
+        return (
+          item.label.toLowerCase().includes(q) ||
+          sec.label.toLowerCase().includes(q)
+        );
+      }),
+    })).filter((sec) => sec.items.length > 0);
   }, [allowedSet, isSuperAdmin, navSearch]);
 
-  const quickAccessLinks = useMemo(
-    () =>
-      QUICK_ACCESS_ITEMS.filter(
-        (item) => isSuperAdmin || allowedSet.has(item.permissionKey)
-      ),
-    [allowedSet, isSuperAdmin]
-  );
-
   const isLinkActive = (href: string) => {
-    const [targetPath, targetQuery] = href.split('?');
-    if (targetQuery) {
-      if (pathname !== targetPath) return false;
-      const expected = new URLSearchParams(targetQuery);
-      for (const [k, v] of Array.from(expected.entries())) {
-        if (searchParams?.get(k) !== v) return false;
-      }
-      return true;
+    if (href === '/admin' || href === '/admin/whatsapp') {
+      return pathname === href;
     }
-    if (
-      (targetPath === '/admin/erp/invoices' &&
-        searchParams?.get('tab') === 'ledger') ||
-      (targetPath === '/admin/erp/payables' &&
-        searchParams?.get('tab') === 'purchase_invoices')
-    ) {
-      return false;
-    }
-    if (
-      targetPath === '/admin' ||
-      targetPath === '/admin/erp' ||
-      targetPath === '/admin/crm' ||
-      targetPath === '/admin/whatsapp'
-    ) {
-      return pathname === targetPath;
-    }
-    return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
-  };
-
-  // Track expanded groups and nested cascade sub-groups
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    command: true,
-    sales: false,
-    crm: false,
-    storefront: false,
-    production: false,
-    hr: false,
-    admin_ops: false,
-  });
-
-  const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
-
-  // Auto-expand the section & sub-group containing the current active route
-  useEffect(() => {
-    for (const sec of navSections) {
-      const hasDirectActive = sec.directLinks.some((l) => isLinkActive(l.href));
-      const activeSub = sec.subGroups.find((sg) =>
-        sg.links.some((l) => isLinkActive(l.href))
-      );
-      if (hasDirectActive || activeSub) {
-        setExpandedGroups((prev) => ({ ...prev, [sec.id]: true }));
-        if (activeSub) {
-          setExpandedSubGroups((prev) => ({
-            ...prev,
-            [`${sec.id}:${activeSub.name}`]: true,
-          }));
-        }
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  const toggleGroup = (id: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const toggleSubGroup = (key: string) => {
-    setExpandedSubGroups((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const allExpanded = useMemo(
-    () => navSections.length > 0 && navSections.every((s) => expandedGroups[s.id]),
-    [navSections, expandedGroups]
-  );
-
-  const handleToggleAll = () => {
-    const nextState = !allExpanded;
-    const nextGroups: Record<string, boolean> = {};
-    const nextSubs: Record<string, boolean> = {};
-    for (const sec of navSections) {
-      nextGroups[sec.id] = nextState;
-      for (const sg of sec.subGroups) {
-        nextSubs[`${sec.id}:${sg.name}`] = nextState;
-      }
-    }
-    setExpandedGroups(nextGroups);
-    setExpandedSubGroups(nextSubs);
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   const sidebarContent = (
@@ -437,12 +158,8 @@ export function AdminSidebar({
             T
           </div>
           <div>
-            <div className="font-bold text-sm tracking-wide uppercase">
-              TOLAND
-            </div>
-            <div className="text-[11px] text-slate-400 font-normal">
-              Desk
-            </div>
+            <div className="font-bold text-sm tracking-wide uppercase">TOLAND</div>
+            <div className="text-[11px] text-slate-400 font-normal">Storefront Admin</div>
           </div>
         </Link>
         <button
@@ -454,295 +171,67 @@ export function AdminSidebar({
         </button>
       </div>
 
-      {/* Quick Module Filter & Daily / All Toggle */}
-      <div className="px-3 pt-3 pb-2.5 border-b border-white/5 space-y-2">
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={navSearch}
-              onChange={(e) => setNavSearch(e.target.value)}
-              placeholder="Find module..."
-              className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
-            />
-            {navSearch && (
-              <button
-                type="button"
-                onClick={() => setNavSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                title="Clear search"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-          {navMode === 'all' && (
+      {/* Quick Filter */}
+      <div className="px-3 pt-3 pb-2 border-b border-white/5">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={navSearch}
+            onChange={(e) => setNavSearch(e.target.value)}
+            placeholder="Find page..."
+            className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
+          />
+          {navSearch && (
             <button
               type="button"
-              onClick={handleToggleAll}
-              title={allExpanded ? 'Collapse all menus' : 'Expand all menus'}
-              className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+              onClick={() => setNavSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              title="Clear search"
             >
-              <ChevronsUpDown className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           )}
         </div>
-
-        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => setNavMode('all')}
-            className={`py-1 rounded-md transition-colors cursor-pointer ${
-              navMode === 'all'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Grouped Menus
-          </button>
-          <button
-            type="button"
-            onClick={() => setNavMode('daily')}
-            className={`py-1 rounded-md transition-colors cursor-pointer ${
-              navMode === 'daily'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Quick Access
-          </button>
-        </div>
       </div>
 
-      {/* Navigation List (Flat Daily Mode OR Cascade All Mode) */}
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
-        {navMode === 'daily' && !navSearch.trim() ? (
-          <div className="space-y-1">
-            {quickAccessLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = isLinkActive(link.href);
-              return (
-                <Link
-                  key={link.key}
-                  href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                    isActive
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate flex-1">{link.label}</span>
-                  {link.href === '/admin/approvals' && pendingApprovalsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black leading-none shrink-0">
-                      {pendingApprovalsCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ) : navSections.length === 0 ? (
+      {/* Flat Direct Navigation */}
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+        {visibleSections.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-slate-500">
-            No matching modules found.
+            No matching pages found.
           </div>
         ) : (
-          navSections.map((sec) => {
-            const GroupIcon = sec.icon;
-            const isSearching = navSearch.trim().length > 0;
-            const hasActiveInside =
-              sec.directLinks.some((l) => isLinkActive(l.href)) ||
-              sec.subGroups.some((sg) => sg.links.some((l) => isLinkActive(l.href)));
-            const isExpanded = isSearching || Boolean(expandedGroups[sec.id]);
-
-            return (
-              <div
-                key={sec.id}
-                className={`rounded-xl transition-colors ${
-                  hasActiveInside ? 'bg-white/[0.04]' : ''
-                }`}
-              >
-                {/* Top-Level Accordion Trigger */}
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(sec.id)}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left hover:bg-white/5 transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <GroupIcon
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        hasActiveInside
-                          ? 'text-emerald-400'
-                          : 'text-slate-400 group-hover:text-slate-200'
-                      }`}
-                    />
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wider truncate ${
-                        hasActiveInside
-                          ? 'text-emerald-300'
-                          : 'text-slate-300 group-hover:text-white'
-                      }`}
-                    >
-                      {sec.group}
-                    </span>
-                    {hasActiveInside && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[11px] font-mono text-slate-500 bg-white/5 px-1.5 py-0.5 rounded">
-                      {sec.totalCount}
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
-                        isExpanded ? 'rotate-0' : '-rotate-90'
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                {/* Group Links + Cascade Sub-Groups */}
-                {isExpanded && (
-                  <div className="px-1.5 pb-2 pt-0.5 space-y-1">
-                    {sec.directLinks.map((link) => {
-                      const Icon = link.icon;
-                      const isActive = isLinkActive(link.href);
-
-                      return (
-                        <Link
-                          key={link.href}
-                          href={link.href}
-                          onClick={() => setMobileOpen(false)}
-                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all ${
-                            isActive
-                              ? 'bg-primary text-white font-semibold shadow-sm'
-                              : 'text-slate-400 hover:bg-white/5 hover:text-slate-100 font-medium'
-                          }`}
-                        >
-                          {link.stepCode && (
-                            <span
-                              className={`text-[10px] font-mono font-bold px-1 rounded shrink-0 ${
-                                isActive
-                                  ? 'bg-white/20 text-white'
-                                  : 'bg-white/5 text-slate-400'
-                              }`}
-                            >
-                              {link.stepCode}
-                            </span>
-                          )}
-                          <Icon
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              isActive ? 'text-white' : 'text-slate-400'
-                            }`}
-                          />
-                          <span className="truncate">{link.label}</span>
-                        </Link>
-                      );
-                    })}
-
-                    {/* Nested Cascade Sub-Dropdowns */}
-                    {sec.subGroups.map((sg) => {
-                      const subKey = `${sec.id}:${sg.name}`;
-                      const subHasActive = sg.links.some((l) => isLinkActive(l.href));
-                      const subOpen = isSearching || Boolean(expandedSubGroups[subKey]);
-
-                      return (
-                        <div
-                          key={subKey}
-                          className="mt-1 pl-2 border-l border-white/10 space-y-0.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleSubGroup(subKey)}
-                            className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left hover:bg-white/5 transition-colors cursor-pointer"
-                          >
-                            <span
-                              className={`text-[11px] font-semibold flex items-center gap-1.5 truncate ${
-                                subHasActive ? 'text-emerald-300' : 'text-slate-300'
-                              }`}
-                            >
-                              {sg.stageNumber ? (
-                                <span
-                                  className={`w-4 h-4 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
-                                    subHasActive
-                                      ? 'bg-emerald-500 text-[#0B1120]'
-                                      : 'bg-white/10 text-emerald-300'
-                                  }`}
-                                >
-                                  {sg.stageNumber}
-                                </span>
-                              ) : subOpen ? (
-                                <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
-                              ) : (
-                                <ChevronRight className="w-3 h-3 text-slate-500 shrink-0" />
-                              )}
-                              <span className="truncate">{sg.name}</span>
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <span className="text-[11px] font-mono text-slate-500">
-                                {sg.links.length}
-                              </span>
-                              <ChevronDown
-                                className={`w-3 h-3 text-slate-500 transition-transform ${
-                                  subOpen ? 'rotate-0' : '-rotate-90'
-                                }`}
-                              />
-                            </div>
-                          </button>
-
-                          {subOpen && (
-                            <div className="pl-2 space-y-0.5 border-l border-emerald-500/20 ml-2">
-                              {sg.links.map((link) => {
-                                const Icon = link.icon;
-                                const isActive = isLinkActive(link.href);
-
-                                return (
-                                  <Link
-                                    key={link.href}
-                                    href={link.href}
-                                    onClick={() => setMobileOpen(false)}
-                                    className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11.5px] transition-all ${
-                                      isActive
-                                        ? 'bg-primary text-white font-semibold shadow-sm'
-                                        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100 font-medium'
-                                    }`}
-                                  >
-                                    {link.stepCode && (
-                                      <span
-                                        className={`text-[10px] font-mono font-bold px-1 rounded shrink-0 ${
-                                          isActive
-                                            ? 'bg-white/20 text-white'
-                                            : 'bg-white/5 text-slate-400'
-                                        }`}
-                                      >
-                                        {link.stepCode}
-                                      </span>
-                                    )}
-                                    <Icon
-                                      className={`w-3.5 h-3.5 shrink-0 ${
-                                        isActive ? 'text-white' : 'text-slate-400'
-                                      }`}
-                                    />
-                                    <span className="truncate">{link.label}</span>
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+          visibleSections.map((sec) => (
+            <div key={sec.id} className="space-y-1">
+              <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {sec.label}
               </div>
-            );
-          })
+              {sec.items.map((item) => {
+                const Icon = item.icon;
+                const active = isLinkActive(item.href);
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))
         )}
 
         {/* External Quick Link */}
-        <div className="pt-2 mt-2 border-t border-white/10">
+        <div className="pt-2 border-t border-white/10">
           <Link
             href="/"
             target="_blank"
@@ -778,7 +267,7 @@ export function AdminSidebar({
         <form action="/auth/signout" method="post">
           <button
             type="submit"
-            title="Sign out of Admin ERP"
+            title="Sign out of Admin"
             className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
@@ -790,13 +279,12 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* Mobile top toggle bar */}
       <div className="lg:hidden bg-[#0B1120] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40 border-b border-white/10">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-primary/20 border border-primary/40 flex items-center justify-center font-bold text-emerald-400 text-xs">
             T
           </div>
-          <span className="font-bold text-sm tracking-wide">TOLAND Desk</span>
+          <span className="font-bold text-sm tracking-wide">TOLAND Admin</span>
         </div>
         <button
           type="button"
@@ -807,7 +295,6 @@ export function AdminSidebar({
         </button>
       </div>
 
-      {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
@@ -820,7 +307,6 @@ export function AdminSidebar({
         </div>
       )}
 
-      {/* Desktop Sticky Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0 border-r border-white/10">
         {sidebarContent}
       </aside>
