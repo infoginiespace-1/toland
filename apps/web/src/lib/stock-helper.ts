@@ -96,7 +96,7 @@ export async function adjustVariantStock(
         `SKU: *${label}*\n` +
         `Remaining Stock: *${nextStock} pcs* (dropped from ${previousStock})\n` +
         `Reason: ${reason}\n\n` +
-        `Please plan cutting/production batch soon.`,
+        `Please restock this SKU soon.`,
       { type: 'low_stock_variant', variant_id: variantId, next_stock: nextStock }
     );
   }

@@ -9,7 +9,6 @@ import {
   resolveUserPermissions,
   resolveUserRole,
 } from '@/lib/rbac';
-import { listDirectorApprovals } from '@/lib/director-approvals';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,13 +57,7 @@ export default async function AdminLayout({
   const displayName =
     profileRow?.name || user.user_metadata?.name || user.email || user.phone || 'Admin';
 
-  let pendingApprovalsCount = 0;
-  try {
-    const allApprovals = await listDirectorApprovals();
-    pendingApprovalsCount = allApprovals.filter((r) => r.status === 'pending').length;
-  } catch {
-    pendingApprovalsCount = 0;
-  }
+  const pendingApprovalsCount = 0;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row font-sans text-slate-900">

@@ -4,8 +4,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { isPrimarySuperAdmin, isCopilotAuthorizedPhone, isDirectorUser } from '@/lib/rbac';
 import { getMediaUrl } from '@/lib/media';
 import { generateRequestedDocuments } from '@/lib/copilot-report-generator';
-import { listDirectorApprovals } from '@/lib/director-approvals';
-import { decodeStageMeta } from '@/lib/production-stages-helper';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -779,35 +777,6 @@ export async function POST(request: NextRequest) {
         recent_leads: leads.slice(0, 15),
       },
       dynamic_modules: dynamicModules,
-      director_approvals: await listDirectorApprovals()
-        .then((reqs) => ({
-          pending_count: reqs.filter((r) => r.status === 'pending').length,
-          pending_requests: reqs
-            .filter((r) => r.status === 'pending')
-            .slice(0, 10)
-            .map((r) => ({
-              title: r.title,
-              module: r.module,
-              amount: r.amount,
-              required_count: r.required_count,
-              approved_by: r.votes.filter((v) => v.decision === 'approved').map((v) => v.director_name),
-            })),
-        }))
-        .catch(() => ({ pending_count: 0, pending_requests: [] })),
-      cutting_stage_details: (prodBatches || []).slice(0, 20).map((b: any) => {
-        const cutSt = Array.isArray(b.stages)
-          ? b.stages.find((s: any) => s.stage === 'cutting')
-          : null;
-        const { masterName, meta } = cutSt ? decodeStageMeta(cutSt) : { masterName: '', meta: {} };
-        return {
-          order_no: b.order_no,
-          master: masterName || null,
-          fabric: meta.fabric_name || null,
-          roll_no: meta.roll_no || null,
-          net_used_meters: meta.net_used_meters ?? null,
-          meters_per_piece: meta.meters_per_piece ?? null,
-        };
-      }),
       media_images_found: mediaImages.length,
     };
 

@@ -9,7 +9,6 @@ import {
   ROLE_META,
   type AdminModule,
 } from '@/lib/rbac';
-import { EmployeeSelfDesk } from '@/components/admin/employee-self-desk';
 import {
   Package,
   ShoppingBag,
@@ -73,30 +72,9 @@ export default async function AdminDashboardPage() {
   const canAny = (mods: AdminModule[]) => isSuperAdmin || mods.some((m) => permSet.has(m));
 
   const showStorefront = canAny(['orders', 'products', 'reviews', 'returns', 'coupons', 'categories', 'banners']);
-  const showErp = canAny([
-    'erp_overview',
-    'erp_raw_materials',
-    'erp_suppliers',
-    'erp_purchase_orders',
-    'erp_production',
-    'erp_qc',
-    'erp_job_work',
-    'erp_payroll',
-    'erp_expenses',
-    'erp_wholesale',
-    'erp_invoices',
-    'erp_fabric_rolls',
-    'erp_warehouse_bins',
-    'erp_transporters',
-    'erp_costing',
-    'erp_sales_analytics',
-    'erp_accounting',
-    'erp_cash_bank',
-    'erp_payables',
-    'erp_gst_reports',
-  ]);
-  const showMarketplaces = can('erp_marketplaces');
-  const showCrm = canAny(['crm_leads', 'crm_customers', 'crm_followups', 'crm_activities']);
+  const showErp = false;
+  const showMarketplaces = false;
+  const showCrm = false;
   const showWhatsapp = canAny(['wa_inbox', 'wa_campaigns', 'wa_templates', 'wa_autoreplies', 'wa_settings']);
 
   // Fetch ONLY data for modules the logged-in user has access to
@@ -499,9 +477,6 @@ export default async function AdminDashboardPage() {
           )}
         </div>
       </div>
-
-      {/* Self-Service Employee Desk (Punch In/Out, Leave & Payslips if linked) */}
-      <EmployeeSelfDesk />
 
       {/* Priority Action Queue (Urgent Pending Tasks Across Modules) */}
       {actionQueueItems.length > 0 && (

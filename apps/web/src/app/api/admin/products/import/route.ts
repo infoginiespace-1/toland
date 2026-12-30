@@ -30,7 +30,7 @@ function slugify(val: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await verifyApiPermission(['products', 'erp_overview']);
+    const auth = await verifyApiPermission(['products']);
     if (!auth.allowed) {
       return NextResponse.json(
         { error: auth.status === 401 ? 'Unauthorized' : 'Forbidden: Missing permission' },

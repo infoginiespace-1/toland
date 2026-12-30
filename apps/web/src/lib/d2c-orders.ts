@@ -5,7 +5,14 @@
  */
 
 import { revalidatePath } from 'next/cache';
-import { getApparelGstRate, postAccountingVoucher, round2 } from '@/lib/accounting';
+
+function round2(n: number): number {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function getApparelGstRate(unitPrice: number): number {
+  return Number(unitPrice || 0) <= 1000 ? 5 : 12;
+}
 
 export class OrderValidationError extends Error {
   status: number;
@@ -375,55 +382,10 @@ export async function createD2cOrder(supabase: any, params: CreateD2cOrderParams
  * Idempotently syncs paid D2C order receipts & return refunds into Accounting Day Book.
  */
 export async function postD2cOrderAccounting(
-  supabase: any,
-  order: any,
-  kind: 'receipt' | 'refund'
+  _supabase: any,
+  _order: any,
+  _kind: 'receipt' | 'refund'
 ): Promise<void> {
-  try {
-    if (!order?.id || !Number(order.total || 0)) return;
-    const voucherType = kind === 'receipt' ? 'receipt' : 'payment';
-    const sourceModule = kind === 'receipt' ? 'd2c_order' : 'd2c_refund';
-
-    const { data: existing } = await supabase
-      .from('erp_accounting_vouchers')
-      .select('id')
-      .eq('source_module', sourceModule)
-      .eq('source_id', order.id)
-      .limit(1)
-      .maybeSingle();
-
-    if (existing?.id) return; // Idempotent guard
-
-    const total = round2(Number(order.total || 0));
-    const gstAmount = round2(Number(order.tax || Math.round((total * 12) / 112)));
-    const taxableAmount = round2(Math.max(0, total - gstAmount));
-    const partyState = String(order.address_snapshot?.state || 'Bihar').trim().toLowerCase();
-    const isBihar = !partyState || partyState === 'bihar';
-    const pm = String(order.payment_method || 'upi').toLowerCase();
-    const mode = pm === 'cod' || pm === 'cash' ? 'cash' : pm === 'upi' ? 'upi' : 'bank_transfer';
-
-    await postAccountingVoucher(supabase, {
-      voucher_type: voucherType,
-      party_type: 'customer',
-      party_name: order.address_snapshot?.name || `Customer (${order.order_no})`,
-      taxable_amount: taxableAmount,
-      gst_rate: total > 0 ? round2((gstAmount / Math.max(1, taxableAmount)) * 100) : 12,
-      cgst_amount: isBihar ? round2(gstAmount / 2) : 0,
-      sgst_amount: isBihar ? round2(gstAmount / 2) : 0,
-      igst_amount: isBihar ? 0 : gstAmount,
-      gst_amount: gstAmount,
-      total_amount: total,
-      payment_mode: mode,
-      utr_ref: order.address_snapshot?.upi_utr || order.order_no,
-      source_module: sourceModule,
-      source_id: order.id,
-      is_reconciled: pm !== 'cod',
-      notes:
-        kind === 'receipt'
-          ? `D2C Storefront Sale Receipt for ${order.order_no} (${pm.toUpperCase()})`
-          : `D2C Return Refund Voucher for ${order.order_no}`,
-    });
-  } catch (err) {
-    console.warn('[D2C Accounting Sync Warning]:', err);
-  }
+  // ERP accounting removed in storefront-only mode
+  return;
 }

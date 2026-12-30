@@ -262,64 +262,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. MANUFACTURING FACILITY SPOTLIGHT */}
-      <section className="bg-surface-alt border-y border-border py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-accent">Vertical Manufacturing</span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-              Nalanda In-House Production Process
-            </h2>
-            <p className="text-xs sm:text-sm text-muted mt-2">
-              Every pair of TOLAND jeans undergoes a strict 5-stage quality audit at our Bihar manufacturing unit.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                1
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Pattern Cutting</h3>
-              <p className="text-xs text-muted leading-relaxed">Precision computer-guided fabric cutting to avoid warp and bias twist.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                2
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Heavy Stitching</h3>
-              <p className="text-xs text-muted leading-relaxed">Core-spun poly-cotton thread with reinforced double-needle chainstitch.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                3
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Stone Washing</h3>
-              <p className="text-xs text-muted leading-relaxed">Natural pumice and eco-enzymes creating authentic vintage fades.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                4
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Hardware &amp; Rivets</h3>
-              <p className="text-xs text-muted leading-relaxed">Solid brass shanks, heavy-duty zippers, and stress-point bar-tacks.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-border shadow-subtle space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                5
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Final QC &amp; Dispatch</h3>
-              <p className="text-xs text-muted leading-relaxed">100% individual inspection before boxed dispatch from our warehouse.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. VERIFIED CUSTOMER RATINGS & REVIEWS */}
+      {/* 4. VERIFIED CUSTOMER RATINGS & REVIEWS */}
       <TestimonialsSection reviews={reviews} />
 
       {/* 6. B2B WHOLESALE BANNER */}

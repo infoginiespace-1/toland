@@ -160,32 +160,8 @@ interface DepartmentSpec {
 const SIDEBAR_DEPARTMENTS: DepartmentSpec[] = [
   {
     id: 'command',
-    label: 'Dashboard & Reports',
-    directKeys: ['dashboard', 'erp_overview', 'erp_sales_analytics'],
-  },
-  {
-    id: 'sales',
-    label: 'Sales & Orders',
-    subGroups: [
-      { name: 'Online Store (D2C)', keys: ['orders', 'returns', 'coupons'] },
-      {
-        name: 'Wholesale (B2B)',
-        keys: ['erp_wholesale', 'erp_b2b_tiers', 'erp_invoices', 'erp_transporters'],
-      },
-      { name: 'Marketplaces', keys: ['erp_marketplaces'] },
-    ],
-  },
-  {
-    id: 'crm',
-    label: 'CRM & Field Sales',
-    directKeys: [
-      'crm_overview',
-      'crm_leads',
-      'crm_field_sales',
-      'crm_followups',
-      'crm_customers',
-      'crm_activities',
-    ],
+    label: 'Dashboard',
+    directKeys: ['dashboard'],
   },
   {
     id: 'storefront',
@@ -193,59 +169,21 @@ const SIDEBAR_DEPARTMENTS: DepartmentSpec[] = [
     directKeys: ['products', 'categories', 'banners', 'reviews'],
   },
   {
-    id: 'production',
-    label: 'Production & Inventory',
-    subGroups: [
-      {
-        name: 'Materials & Stock',
-        stageNumber: 1,
-        keys: [
-          'erp_suppliers',
-          'erp_raw_materials',
-          'erp_purchase_orders',
-          'erp_fabric_rolls',
-          'erp_stock_ledger',
-          'erp_warehouse_bins',
-        ],
-      },
-      {
-        name: 'Design & Planning',
-        stageNumber: 2,
-        keys: ['erp_tech_packs', 'erp_boms', 'erp_washing_recipes', 'erp_machines'],
-      },
-      {
-        name: 'Manufacturing & QC',
-        stageNumber: 3,
-        keys: ['erp_production', 'erp_bundles', 'erp_qc', 'erp_costing'],
-      },
-    ],
-  },
-  {
-    id: 'hr',
-    label: 'HR, Staff & Karigars',
-    directKeys: ['erp_payroll', 'erp_job_work'],
+    id: 'sales',
+    label: 'Sales & Orders',
+    directKeys: ['orders', 'returns', 'coupons'],
   },
   {
     id: 'admin_ops',
-    label: 'Accounts, WhatsApp & Admin',
+    label: 'WhatsApp & Admin',
     subGroups: [
-      {
-        name: 'Accounts & GST',
-        keys: [
-          'erp_cash_bank',
-          'erp_expenses',
-          'erp_payables',
-          'erp_accounting',
-          'erp_gst_reports',
-        ],
-      },
       {
         name: 'WhatsApp & Toland AI',
         keys: ['wa_inbox', 'wa_templates', 'wa_campaigns', 'wa_autoreplies', 'wa_settings'],
       },
       {
         name: 'Admin Control',
-        keys: ['approvals', 'users', 'master_data'],
+        keys: ['users'],
       },
     ],
   },
@@ -269,24 +207,8 @@ interface QuickAccessItem {
 
 const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
   { key: 'qa_dashboard', permissionKey: 'dashboard', label: 'Main Dashboard', href: '/admin', icon: LayoutDashboard },
-  { key: 'qa_approvals', permissionKey: 'dashboard', label: 'Director Approvals', href: '/admin/approvals', icon: ShieldCheck },
-  { key: 'qa_sales_order', permissionKey: 'erp_wholesale', label: 'Sales Order', href: '/admin/erp/wholesale', icon: Receipt },
-  { key: 'qa_sales_invoice', permissionKey: 'erp_invoices', label: 'Sales Invoice', href: '/admin/erp/invoices', icon: FileText },
-  { key: 'qa_karigar_work', permissionKey: 'erp_job_work', label: 'Karigar Work', href: '/admin/erp/job-work', icon: Wrench },
-  { key: 'qa_purchase_order', permissionKey: 'erp_purchase_orders', label: 'Purchase Order', href: '/admin/erp/purchase-orders', icon: ClipboardList },
-  { key: 'qa_purchase_invoice', permissionKey: 'erp_payables', label: 'Purchase Invoice', href: '/admin/erp/payables?tab=purchase_invoices', icon: FileSpreadsheet },
-  { key: 'qa_leads', permissionKey: 'crm_leads', label: 'Leads', href: '/admin/crm/leads', icon: Contact },
-  { key: 'qa_party_ledger', permissionKey: 'erp_invoices', label: 'Party Ledger', href: '/admin/erp/invoices?tab=ledger', icon: BookOpen },
-  { key: 'qa_rokad', permissionKey: 'erp_cash_bank', label: 'Rokad', href: '/admin/erp/cash-bank?tab=rokad', icon: Landmark },
-  { key: 'qa_expenses', permissionKey: 'erp_expenses', label: 'Expenses', href: '/admin/erp/expenses', icon: Banknote },
   { key: 'qa_online_orders', permissionKey: 'orders', label: 'Online Orders', href: '/admin/orders', icon: ShoppingBag },
   { key: 'qa_products', permissionKey: 'products', label: 'Products Catalog', href: '/admin/products', icon: Package },
-  { key: 'qa_raw_materials', permissionKey: 'erp_raw_materials', label: 'Raw Materials', href: '/admin/erp/raw-materials', icon: Boxes },
-  { key: 'qa_fabric_rolls', permissionKey: 'erp_fabric_rolls', label: 'Fabric Rolls', href: '/admin/erp/fabric-rolls', icon: Disc },
-  { key: 'qa_production', permissionKey: 'erp_production', label: 'Production Batches', href: '/admin/erp/production', icon: Layers },
-  { key: 'qa_payroll', permissionKey: 'erp_payroll', label: 'Staff, Attendance & Salary', href: '/admin/erp/payroll', icon: Users },
-  { key: 'qa_accounting', permissionKey: 'erp_accounting', label: 'Day Book & P&L', href: '/admin/erp/accounting', icon: Calculator },
-  { key: 'qa_customers', permissionKey: 'crm_customers', label: 'Customer Directory', href: '/admin/crm/customers', icon: Users },
   { key: 'qa_wa_inbox', permissionKey: 'wa_inbox', label: 'Live Chat Inbox', href: '/admin/whatsapp', icon: MessageSquare },
   { key: 'qa_users', permissionKey: 'users', label: 'Team & Permissions', href: '/admin/users', icon: ShieldCheck },
 ];
