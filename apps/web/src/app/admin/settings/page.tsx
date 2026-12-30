@@ -65,13 +65,13 @@ export default function AdminStoreSettingsPage() {
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-10 text-center text-xs text-slate-500">
           Loading store settings...
         </div>
       ) : (
         <form
           onSubmit={handleSave}
-          className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5"
+          className="bg-white rounded-2xl border border-[#DCE7E0] p-5 sm:p-6 shadow-sm space-y-5"
         >
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1.5">

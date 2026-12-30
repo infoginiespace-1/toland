@@ -60,7 +60,7 @@ export default async function AdminLayout({
   const pendingApprovalsCount = 0;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row font-sans text-slate-900">
+    <div className="min-h-screen bg-[#F7F9F8] flex flex-col lg:flex-row font-sans text-slate-900">
       <AdminSidebar
         userPhone={displayName}
         userRole={role}

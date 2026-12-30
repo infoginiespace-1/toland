@@ -87,7 +87,7 @@ export default async function AdminCustomersPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Total Unique Buyers</span>
             <UserCheck className="w-4 h-4 text-[#14532D]" />
@@ -97,20 +97,20 @@ export default async function AdminCustomersPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Repeat Buyers (2+ Orders)</span>
-            <Repeat className="w-4 h-4 text-emerald-600" />
+            <Repeat className="w-4 h-4 text-[#059669]" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
             {repeatBuyers}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Total Customer Spend</span>
-            <ShoppingBag className="w-4 h-4 text-indigo-600" />
+            <ShoppingBag className="w-4 h-4 text-[#14532D]" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1.5">
             {formatInr(totalCustomerRevenue)}
@@ -119,7 +119,7 @@ export default async function AdminCustomersPage() {
       </div>
 
       {/* Customer Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#DCE7E0] shadow-sm overflow-hidden">
         {customers.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-500">
             No customer orders recorded yet.

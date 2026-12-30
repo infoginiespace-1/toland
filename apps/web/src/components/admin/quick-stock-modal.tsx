@@ -128,7 +128,7 @@ export function QuickStockModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#DCE7E0] w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#F0F7F2] text-[#14532D] flex items-center justify-center">

@@ -321,10 +321,10 @@ export default async function AdminDashboardPage() {
 
       {/* Primary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Today&apos;s Revenue</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <TrendingUp className="w-4 h-4 text-[#14532D]" />
           </div>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
             {formatInr(todayRevenue)}
@@ -334,7 +334,7 @@ export default async function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Total Orders &amp; AOV</span>
             <ShoppingBag className="w-4 h-4 text-[#14532D]" />
@@ -347,10 +347,10 @@ export default async function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Active Catalog</span>
-            <Package className="w-4 h-4 text-indigo-600" />
+            <Package className="w-4 h-4 text-[#14532D]" />
           </div>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
             {products.filter((p) => p.is_active !== false).length}
@@ -360,7 +360,7 @@ export default async function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Store Rating &amp; WhatsApp</span>
             <Star className="w-4 h-4 text-amber-500" />
@@ -380,7 +380,7 @@ export default async function AdminDashboardPage() {
 
       {/* Order Pipeline Funnel */}
       {can('orders') && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#DCE7E0] p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-slate-900">Order Fulfillment Pipeline</h2>
             <Link
@@ -435,7 +435,7 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Orders */}
         {can('orders') && (
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#DCE7E0] p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-slate-900">Recent Online Orders</h2>
               <Link
@@ -494,7 +494,7 @@ export default async function AdminDashboardPage() {
         {/* Low Stock Alerts + Top Products */}
         <div className="space-y-6">
           {can('products') && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div className="bg-white rounded-2xl border border-[#DCE7E0] p-5 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold text-slate-900">Low Stock SKUs (≤ 5 pcs)</h2>
                 <Link href="/admin/products" className="text-xs font-semibold text-[#14532D] hover:underline">
@@ -537,7 +537,7 @@ export default async function AdminDashboardPage() {
           )}
 
           {can('orders') && topProducts.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div className="bg-white rounded-2xl border border-[#DCE7E0] p-5 shadow-sm">
               <h2 className="text-sm font-bold text-slate-900 mb-3">Top Selling Products</h2>
               <div className="space-y-2">
                 {topProducts.map((tp, idx) => (

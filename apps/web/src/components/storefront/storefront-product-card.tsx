@@ -268,10 +268,10 @@ export function StorefrontProductCard({
                     onClick={() => setSelectedVariantId(v.id)}
                     className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-mono font-semibold border transition-colors ${
                       isSelected
-                        ? 'bg-slate-900 text-white border-slate-900'
+                        ? 'bg-[#14532D] text-white border-[#14532D]'
                         : noStock
                         ? 'bg-slate-100 text-slate-400 border-slate-200 line-through cursor-not-allowed'
-                        : 'bg-surface-alt text-slate-700 border-border hover:border-primary/50'
+                        : 'bg-surface-alt text-slate-700 border-border hover:border-[#14532D]/50'
                     }`}
                   >
                     {v.size}
