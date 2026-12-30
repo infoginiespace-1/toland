@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyApiPermission, triggerBridgeEndpoint } from '@/lib/admin-auth';
 import { ALL_GRANULAR_PERMISSIONS } from '@/lib/rbac';
+import { getEvolutionConfig, sendWhatsAppText } from '@/lib/whatsapp-provider';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,6 +94,13 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    const evo = getEvolutionConfig();
+    let initialStatus = 'queued';
+    if (evo.enabled && Object.keys(metadataPayload).length === 0) {
+      const sentOk = await sendWhatsAppText(normalizedPhone, String(message));
+      initialStatus = sentOk ? 'sent' : 'failed';
+    }
+
     const adminDb = createAdminClient();
     const { data: queuedMsg, error } = await (adminDb.from('wa_messages') as any)
       .insert({
@@ -101,7 +109,7 @@ export async function POST(request: NextRequest) {
         body: message,
         priority: Number(priority) || 2,
         template_key: template_key || null,
-        status: 'queued',
+        status: initialStatus,
         ...(Object.keys(metadataPayload).length > 0 ? { metadata: metadataPayload } : {}),
       })
       .select('*')
@@ -109,8 +117,10 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
-    // Wake bridge worker immediately so admin report/message delivers quickly
-    await triggerBridgeEndpoint('/trigger-queue');
+    if (initialStatus === 'queued') {
+      // Wake bridge worker if Evolution API wasn't used
+      await triggerBridgeEndpoint('/trigger-queue');
+    }
 
     return NextResponse.json({ success: true, message: queuedMsg });
   } catch (err: any) {

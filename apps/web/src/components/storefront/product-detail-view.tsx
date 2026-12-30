@@ -516,7 +516,7 @@ export function ProductDetailView({
         <div className="space-y-3 sm:space-y-4 min-w-0 w-full">
           {/* Main Visual Display (Universal 1:1 Square Studio Canvas) */}
           <div
-            className="relative aspect-square max-w-[260px] sm:max-w-[300px] max-h-[260px] sm:max-h-[300px] rounded-2xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
+            className="relative aspect-square max-w-[320px] sm:max-w-[380px] max-h-[320px] sm:max-h-[380px] rounded-2xl bg-white border border-border shadow-sm overflow-hidden group mx-auto w-full select-none cursor-pointer"
             onClick={toggleAutoPlay}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -586,28 +586,6 @@ export function ProductDetailView({
                 <Scale className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isCompared(product.id) ? 'text-white' : 'text-slate-600'}`} />
               </button>
             </div>
-
-            {/* Left & Right Chevron Navigation Controls (Visible on hover & mobile) */}
-            {images && images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={handlePrevImage}
-                  className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-text border border-border shadow-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 sm:group-hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer"
-                  aria-label="Previous Image"
-                >
-                  <ChevronLeft className="w-4 h-4 text-slate-800" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextImage}
-                  className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-text border border-border shadow-md flex items-center justify-center transition-all opacity-85 sm:opacity-0 sm:group-hover:opacity-100 hover:scale-105 active:scale-95 cursor-pointer"
-                  aria-label="Next Image"
-                >
-                  <ChevronRight className="w-4 h-4 text-slate-800" />
-                </button>
-              </>
-            )}
 
             {currentImage ? (
               isCurrentVideo ? (
