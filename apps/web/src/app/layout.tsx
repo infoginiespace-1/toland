@@ -26,15 +26,15 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#14532D',
+  themeColor: '#082917',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
 };
 
 export const metadata: Metadata = {
-  title: 'TOLAND | Premium Denim Jeans & Casual Outfits',
-  description: 'TOLAND — Manufacturer and wholesale retailer of premium denim jeans and casual outfits. Nalanda, Bihar.',
+  title: 'TOLAND | A brand specially designed for Bihar',
+  description: 'TOLAND — A brand specially designed for Bihar. Premium denim jeans, cotton jeans, shirts, trousers & 3 quarter pants.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -42,8 +42,13 @@ export const metadata: Metadata = {
     title: 'TOLAND',
   },
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [
+      { url: '/icon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/favicon-32x32.png?v=2', sizes: '32x32', type: 'image/png' },
+      { url: '/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+    ],
+    shortcut: ['/favicon.ico?v=2'],
+    apple: [{ url: '/apple-touch-icon.png?v=2', sizes: '180x180', type: 'image/png' }],
   },
 };
 

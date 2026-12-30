@@ -1,18 +1,30 @@
 {
-  "name": "TOLAND Premium Denim",
+  "name": "TOLAND | A brand specially designed for Bihar",
   "short_name": "TOLAND",
-  "description": "Manufacturer and direct retailer of premium denim jeans and apparel. Nalanda, Bihar.",
+  "description": "TOLAND — A brand specially designed for Bihar. Premium denim jeans, cotton jeans, shirts, trousers, and 3 quarter pants.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
-  "theme_color": "#14532D",
+  "theme_color": "#082917",
   "orientation": "portrait-primary",
   "categories": ["shopping", "lifestyle", "fashion"],
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/icon.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
