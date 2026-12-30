@@ -29,39 +29,34 @@ import { isTeamRole, resolveUserPermissions, resolveUserRole } from '@/lib/rbac'
 
 const CATEGORY_LINKS = [
   {
-    name: 'All Denim Collection',
-    desc: 'Complete Nalanda factory catalog',
+    name: 'All Collection',
+    desc: 'Complete TOLAND apparel catalog',
     href: '/products',
   },
   {
-    name: "Men's Jeans",
-    desc: 'Classic everyday denim staples',
-    href: '/products?category=mens-jeans',
+    name: 'Denim Jeans',
+    desc: 'Browse Denim Jeans',
+    href: '/products?category=denim-jeans',
   },
   {
-    name: 'Slim Fit Denim',
-    desc: 'Tailored modern tapered silhouette',
-    href: '/products?category=slim-fit-denim',
+    name: 'Cotton Jeans',
+    desc: 'Browse Cotton Jeans',
+    href: '/products?category=cotton-jeans',
   },
   {
-    name: 'Regular Straight',
-    desc: 'Classic comfort everyday wear',
-    href: '/products?category=regular-straight',
+    name: 'Shirts',
+    desc: 'Browse Shirts',
+    href: '/products?category=shirts',
   },
   {
-    name: 'Baggy & Relaxed Jeans',
-    desc: 'Wide-leg streetwear denim fits',
-    href: '/products?category=baggy-jeans',
+    name: 'Trousers',
+    desc: 'Browse Trousers',
+    href: '/products?category=trousers',
   },
   {
-    name: 'Cargo & Utility Jeans',
-    desc: 'Multi-pocket heavy twill & denim',
-    href: '/products?category=cargo-jeans',
-  },
-  {
-    name: 'Denim Half Pants & Shorts',
-    desc: 'Summer-ready washed denim shorts',
-    href: '/products?category=half-pants',
+    name: '3 Quarter Pants',
+    desc: 'Browse 3 Quarter Pants',
+    href: '/products?category=3-quarter-pants',
   },
 ];
 
