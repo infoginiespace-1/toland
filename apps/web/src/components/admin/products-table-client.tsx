@@ -66,7 +66,10 @@ export function ProductsTableClient({
     }
   };
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [quickStockOpen, setQuickStockOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Client-side filtering + Active-first / Latest-first sorting
   const filtered = sortByPriorityAndLatest(
@@ -79,10 +82,20 @@ export function ProductsTableClient({
       const matchesCategory =
         !selectedCategory || p.category_id === selectedCategory;
 
+      const totalStock = (p.variants || []).reduce(
+        (s: number, v: any) => s + Number(v.stock_qty || 0),
+        0
+      );
+      const hasLowVariant = (p.variants || []).some(
+        (v: any) => Number(v.stock_qty || 0) <= 5
+      );
+
       const matchesStatus =
         selectedStatus === 'all' ||
         (selectedStatus === 'active' && p.is_active) ||
-        (selectedStatus === 'inactive' && !p.is_active);
+        (selectedStatus === 'inactive' && !p.is_active) ||
+        (selectedStatus === 'low_stock' && hasLowVariant) ||
+        (selectedStatus === 'out_of_stock' && totalStock === 0);
 
       return matchesSearch && matchesCategory && matchesStatus;
     }),
@@ -91,6 +104,87 @@ export function ProductsTableClient({
       priorityMap: PRODUCT_ACTIVE_PRIORITY,
     }
   );
+
+  const toggleActiveOrFeatured = async (
+    product: any,
+    patch: { is_active?: boolean; is_featured?: boolean }
+  ) => {
+    setTogglingId(product.id);
+    try {
+      const res = await fetch('/api/admin/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: product.id,
+          action: 'toggle_active',
+          is_active: patch.is_active ?? product.is_active,
+          is_featured: patch.is_featured ?? product.is_featured,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update product');
+      showAppToast('Product updated!', 'success');
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Update failed', 'error');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filtered.length && filtered.length > 0) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filtered.map((p) => p.id));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const runBulkAction = async (mode: 'publish' | 'archive' | 'delete') => {
+    if (selectedIds.length === 0) return;
+    if (
+      mode === 'delete' &&
+      !(await askAppConfirm({
+        title: 'Bulk Delete Products',
+        message: `Delete ${selectedIds.length} selected products permanently?`,
+        confirmLabel: 'Delete All',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      for (const id of selectedIds) {
+        if (mode === 'delete') {
+          await fetch(`/api/admin/products?id=${id}`, { method: 'DELETE' });
+        } else {
+          await fetch('/api/admin/products', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id,
+              action: 'toggle_active',
+              is_active: mode === 'publish',
+            }),
+          });
+        }
+      }
+      showAppToast(`Updated ${selectedIds.length} products`, 'success');
+      setSelectedIds([]);
+      router.refresh();
+    } catch (err: any) {
+      showAppToast(err?.message || 'Bulk action failed', 'error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const handleDelete = async (id: string, name: string) => {
     if (!(await askAppConfirm({ title: 'Confirm Delete', message: `Are you sure you want to delete "${name}"? This will also remove its variants and images.`, confirmLabel: 'Delete', danger: true }))) {
@@ -162,7 +256,9 @@ export function ProductsTableClient({
           >
             <option value="all">All Status</option>
             <option value="active">Active Only</option>
-            <option value="inactive">Inactive Only</option>
+            <option value="inactive">Inactive / Draft</option>
+            <option value="low_stock">Low Stock (&le; 5)</option>
+            <option value="out_of_stock">Out of Stock (0)</option>
           </select>
 
           <button
@@ -326,15 +422,58 @@ export function ProductsTableClient({
             );
           })
         ) : (
-          <div className="py-8 text-center text-xs text-muted">No manufactured products found matching your search.</div>
+          <div className="py-8 text-center text-xs text-muted">No products found matching your search.</div>
         )}
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#F0F7F2] border border-[#CFE0D5] text-xs">
+          <span className="font-bold text-[#14532D]">
+            {selectedIds.length} product(s) selected
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => runBulkAction('publish')}
+              className="px-3 py-1 rounded-lg bg-[#14532D] text-white font-bold hover:bg-[#0F3F22] disabled:opacity-50"
+            >
+              Publish
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => runBulkAction('archive')}
+              className="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 disabled:opacity-50"
+            >
+              Archive
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => runBulkAction('delete')}
+              className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Desktop Products Table (hidden md:block) */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[#CFE0D5] bg-[#F0F7F2] text-primary font-bold text-3xs uppercase tracking-wider">
+              <th className="py-3 pl-4 pr-2 w-8">
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && selectedIds.length === filtered.length}
+                  onChange={toggleSelectAll}
+                  className="rounded border-slate-300"
+                />
+              </th>
               <th className="py-3 px-4">Product</th>
               <th className="py-3 px-3">Category</th>
               <th className="py-3 px-3">Base Price</th>
@@ -356,6 +495,14 @@ export function ProductsTableClient({
 
                 return (
                   <tr key={product.id} className="hover:bg-[#F0F7F2]/40 transition-colors">
+                    <td className="py-3 pl-4 pr-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(product.id)}
+                        onChange={() => toggleSelectOne(product.id)}
+                        className="rounded border-slate-300"
+                      />
+                    </td>
                     {/* Product Media + Info */}
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
@@ -470,18 +617,40 @@ export function ProductsTableClient({
                       </span>
                     </td>
 
-                    {/* Status Badge */}
+                    {/* Status Badge (1-Click Toggle) */}
                     <td className="py-3 px-3">
-                      {product.is_active ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-bold bg-success/15 text-success border border-success/20">
+                      <div className="flex flex-col items-start gap-1">
+                        <button
+                          type="button"
+                          disabled={togglingId === product.id}
+                          onClick={() =>
+                            toggleActiveOrFeatured(product, { is_active: !product.is_active })
+                          }
+                          title="Click to toggle Active / Archived"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-bold border transition cursor-pointer disabled:opacity-50 ${
+                            product.is_active
+                              ? 'bg-success/15 text-success border-success/20 hover:bg-success/25'
+                              : 'bg-muted/15 text-muted border-border hover:bg-slate-200'
+                          }`}
+                        >
                           <CheckCircle2 className="w-3 h-3" />
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-bold bg-muted/15 text-muted border border-border">
-                          Archived
-                        </span>
-                      )}
+                          <span>{product.is_active ? 'Active' : 'Archived'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={togglingId === product.id}
+                          onClick={() =>
+                            toggleActiveOrFeatured(product, { is_featured: !product.is_featured })
+                          }
+                          className={`text-[10px] font-semibold px-1.5 py-0.2 rounded cursor-pointer ${
+                            product.is_featured
+                              ? 'text-amber-700 bg-amber-100'
+                              : 'text-slate-400 hover:text-slate-700'
+                          }`}
+                        >
+                          {product.is_featured ? '★ Featured' : '☆ Feature'}
+                        </button>
+                      </div>
                     </td>
 
                     {/* Action Buttons */}

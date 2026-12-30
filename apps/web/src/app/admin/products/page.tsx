@@ -15,7 +15,6 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { ProductsTableClient } from '@/components/admin/products-table-client';
-import { ProductLotImportButton } from '@/components/admin/product-lot-import-modal';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,15 +90,14 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
             <span>Catalog Management</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-text tracking-tight mt-1">
-            Manufactured Products
+            Products &amp; Inventory
           </h1>
           <p className="text-xs text-muted">
-            Manage factory models, pricing, Supabase Storage media, and stock levels.
+            Manage storefront styles, pricing, photos, and variant stock levels.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <ProductLotImportButton />
           <Link
             href="/admin/products/new"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-wider hover:bg-primary-hover shadow-sm transition-all shrink-0"
@@ -130,21 +128,24 @@ export default async function AdminProductsPage({ searchParams }: ProductsAdminP
 
         <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
-            Finished Stock
+            Total Inventory
           </span>
           <div className="text-2xl font-black text-primary mt-1">{totalStockUnits}</div>
-          <span className="text-3xs text-muted">Total units in Nalanda</span>
+          <span className="text-3xs text-muted">Total units in stock</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm">
+        <Link
+          href="/admin/products?status=low_stock"
+          className="bg-white p-5 rounded-2xl border border-[#CFE0D5] shadow-sm hover:border-danger/40 transition-colors block"
+        >
           <span className="text-3xs font-mono font-bold uppercase tracking-wider text-muted">
             Low Stock Alerts
           </span>
           <div className={`text-2xl font-black mt-1 ${lowStockCount > 0 ? 'text-danger' : 'text-text'}`}>
             {lowStockCount}
           </div>
-          <span className="text-3xs text-muted">&le; 5 units remaining</span>
-        </div>
+          <span className="text-3xs text-muted">&le; 5 units remaining · Click to filter</span>
+        </Link>
       </div>
 
       {/* Interactive Products Table Component */}

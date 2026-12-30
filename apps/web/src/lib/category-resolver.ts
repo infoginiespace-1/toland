@@ -18,30 +18,24 @@ export async function resolveOrCreateProductCategoryId(
   const text = `${opts.name || ''} ${opts.garmentType || ''}`.toLowerCase();
   const isHalfPant =
     opts.garmentType === 'half_pant' ||
-    /half[\s-]*pant|short|capri|bermuda/.test(text);
+    /3[\s-]*quarter|half[\s-]*pant|short|capri|bermuda/.test(text);
   const isShirt =
     opts.garmentType === 'shirt' || /\bshirts?\b|shirting|overshirt/.test(text);
-  const isCottonLinen =
+  const isTrouser =
+    /\blinen\b|\blenin\b|\bchino\b|\btrouser\b/.test(text);
+  const isCottonJeans =
     opts.garmentType === 'cotton_linen' ||
-    /\blinen\b|\blenin\b|\bchino\b|\btrouser\b|\bkhaki\b|non[\s-]*denim/.test(text) ||
-    (/\bcotton\b/.test(text) && !/\bdenim\b|\bjeans\b/.test(text));
-  const isCargo = /cargo|6[\s-]*pocket/.test(text);
-  const isBaggy = /baggy|wide|loose|relaxed/.test(text);
-  const isSlim = /slim|skinny|narrow|taper/.test(text);
+    /\bkhaki\b|non[\s-]*denim|\bcotton\b/.test(text);
 
   const keywordGroups: string[][] = isHalfPant
-    ? [['half', 'short', 'capri'], ['denim', 'jeans', 'men']]
+    ? [['3 quarter', '3-quarter', 'half', 'short', 'capri'], ['denim']]
     : isShirt
-    ? [['shirt'], ['men']]
-    : isCottonLinen
-    ? [['cotton', 'linen', 'chino', 'trouser'], ['men']]
-    : isCargo
-    ? [['cargo'], ['denim', 'jeans', 'men']]
-    : isBaggy
-    ? [['baggy', 'wide', 'loose', 'relaxed'], ['denim', 'jeans', 'men']]
-    : isSlim
-    ? [['slim', 'skinny', 'taper'], ['denim', 'jeans', 'men']]
-    : [['denim', 'jeans', 'regular', 'men']];
+    ? [['shirt'], ['denim']]
+    : isTrouser
+    ? [['trouser', 'linen', 'chino'], ['cotton']]
+    : isCottonJeans
+    ? [['cotton'], ['trouser']]
+    : [['denim', 'jeans']];
 
   for (const keywords of keywordGroups) {
     const matched = list.find((c) => {
@@ -57,18 +51,22 @@ export async function resolveOrCreateProductCategoryId(
 
   // Create default category if table is completely empty
   const defaultName = isHalfPant
-    ? 'Half Pants & Shorts'
+    ? '3 Quarter Pants'
     : isShirt
     ? 'Shirts'
-    : isCottonLinen
-    ? 'Cotton & Linen Pants'
+    : isTrouser
+    ? 'Trousers'
+    : isCottonJeans
+    ? 'Cotton Jeans'
     : 'Denim Jeans';
   const defaultSlug = isHalfPant
-    ? 'half-pants-shorts'
+    ? '3-quarter-pants'
     : isShirt
     ? 'shirts'
-    : isCottonLinen
-    ? 'cotton-linen-pants'
+    : isTrouser
+    ? 'trousers'
+    : isCottonJeans
+    ? 'cotton-jeans'
     : 'denim-jeans';
   const { data: created } = await supabase
     .from('categories')
