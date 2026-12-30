@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { COPILOT_AUTHORIZED_LAST10 } from '@/lib/rbac';
-import { triggerBridgeEndpoint } from '@/lib/admin-auth';
+import { sendWhatsAppText } from '@/lib/whatsapp-provider';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,86 +23,49 @@ export async function POST(request: NextRequest) {
     const adminDb = createAdminClient() as any;
     const todayIso = new Date().toISOString().split('T')[0];
 
-    const [
-      { data: pendingFollowups },
-      { data: unpaidWholesale },
-      { data: unpaidInvoices },
-      { data: lowVariants },
-      { data: lowRaw },
-    ] = await Promise.all([
+    const [{ data: orders }, { data: pendingReturns }, { data: lowVariants }] = await Promise.all([
       adminDb
-        .from('followups')
-        .select('id, status, due_date')
-        .neq('status', 'completed')
-        .lte('due_date', todayIso),
+        .from('orders')
+        .select('id, total, status, payment_method, payment_status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(500),
       adminDb
-        .from('erp_wholesale_orders')
-        .select('id, total_amount, paid_amount, payment_status')
-        .neq('status', 'cancelled')
-        .neq('payment_status', 'paid'),
-      adminDb
-        .from('erp_b2b_invoices')
-        .select('id, grand_total, paid_amount, status')
-        .neq('status', 'paid'),
+        .from('order_returns')
+        .select('id, status')
+        .ilike('status', '%_requested'),
       adminDb
         .from('product_variants')
         .select('id, sku, stock_qty')
         .lte('stock_qty', 5)
-        .limit(50),
-      adminDb
-        .from('raw_materials')
-        .select('id, name, stock_qty, reorder_level'),
+        .limit(100),
     ]);
 
-    const wsPendingAmt = (unpaidWholesale || []).reduce(
-      (s: number, w: any) => s + Math.max(0, Number(w.total_amount || 0) - Number(w.paid_amount || 0)),
-      0
-    );
-    const invPendingAmt = (unpaidInvoices || []).reduce(
-      (s: number, i: any) => s + Math.max(0, Number(i.grand_total || 0) - Number(i.paid_amount || 0)),
-      0
-    );
-    const lowRawCount = (lowRaw || []).filter(
-      (r: any) => Number(r.stock_qty || 0) <= Number(r.reorder_level || 10)
+    const activeOrders = (orders || []).filter((o: any) => o.status !== 'cancelled');
+    const pendingOrdersCount = activeOrders.filter((o: any) => o.status === 'pending').length;
+    const pendingUpiCount = activeOrders.filter(
+      (o: any) => o.payment_method === 'upi' && o.payment_status === 'pending'
     ).length;
+    const todayOrders = activeOrders.filter((o: any) => String(o.created_at || '').startsWith(todayIso));
+    const todayRev = todayOrders.reduce((s: number, o: any) => s + Number(o.total || 0), 0);
 
     const digestText =
-      `🌅 *TOLAND MORNING BRIEFING* (${todayIso})\n\n` +
-      `📞 *Pending CRM Follow-ups:* ${(pendingFollowups || []).length}\n` +
-      `💰 *Pending Wholesale Vasooli:* ₹${Math.round(wsPendingAmt).toLocaleString('en-IN')} (${(unpaidWholesale || []).length} orders)\n` +
-      `🧾 *Unpaid B2B Invoices:* ₹${Math.round(invPendingAmt).toLocaleString('en-IN')} (${(unpaidInvoices || []).length} bills)\n` +
-      `📦 *Low Stock SKUs (<=5):* ${(lowVariants || []).length}\n` +
-      `🧵 *Low Raw Materials:* ${lowRawCount}\n\n` +
+      `🌅 *TOLAND STOREFRONT BRIEFING* (${todayIso})\n\n` +
+      `🛒 *Today's D2C Orders:* ${todayOrders.length} (₹${Math.round(todayRev).toLocaleString('en-IN')})\n` +
+      `⏳ *Pending Orders to Pack:* ${pendingOrdersCount}\n` +
+      `💳 *Pending UPI Verification:* ${pendingUpiCount}\n` +
+      `🔄 *Open Return Tickets:* ${(pendingReturns || []).length}\n` +
+      `📦 *Low Stock SKUs (≤5 pcs):* ${(lowVariants || []).length}\n\n` +
       `_Reply with "orders pdf" or "stock excel" anytime for full reports!_`;
 
-    const waRows = COPILOT_AUTHORIZED_LAST10.map((last10) => ({
-      direction: 'outbound',
-      phone: `91${last10}`,
-      body: digestText,
-      priority: 2,
-      template_key: 'daily_morning_digest',
-      status: 'queued',
-      metadata: { date: todayIso },
-    }));
-
-    if (waRows.length > 0) {
-      await adminDb.from('wa_messages').insert(waRows);
-      await triggerBridgeEndpoint('/trigger-queue');
+    let sent = 0;
+    for (const last10 of COPILOT_AUTHORIZED_LAST10) {
+      const ok = await sendWhatsAppText(`91${last10}`, digestText);
+      if (ok) sent++;
     }
 
-    return NextResponse.json({
-      success: true,
-      date: todayIso,
-      metrics: {
-        pending_followups: (pendingFollowups || []).length,
-        wholesale_pending_inr: Math.round(wsPendingAmt),
-        invoices_pending_inr: Math.round(invPendingAmt),
-        low_stock_variants: (lowVariants || []).length,
-        low_raw_materials: lowRawCount,
-      },
-    });
+    return NextResponse.json({ success: true, sent, recipients: COPILOT_AUTHORIZED_LAST10.length });
   } catch (err: any) {
     console.error('[Daily Digest Cron Error]:', err);
-    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
+    return NextResponse.json({ error: err?.message || 'Failed to send daily digest' }, { status: 500 });
   }
 }

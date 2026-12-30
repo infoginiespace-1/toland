@@ -332,7 +332,7 @@ export function ProductForm({
               )}
             </div>
             <p className="text-xs text-muted">
-              Configure manufacturing specs, image gallery, BOM costing, and inventory variants.
+              Configure product details, photo gallery, pricing, and size/color stock variants.
             </p>
           </div>
         </div>
@@ -366,53 +366,6 @@ export function ProductForm({
             )}
             <span>{isEdit ? 'Save Changes' : 'Publish Product'}</span>
           </button>
-        </div>
-      </div>
-
-      {/* Manufacturing-to-Storefront Pipeline Stepper */}
-      <div className="bg-white rounded-2xl p-5 border border-[#CFE0D5] shadow-sm">
-        <div className="flex items-center justify-between mb-3 border-b border-[#CFE0D5] pb-2">
-          <div className="flex items-center gap-2">
-            <Scissors className="w-4 h-4 text-primary" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-text">
-              Manufacturing to Storefront Lifecycle
-            </h2>
-          </div>
-          <span className="text-3xs font-mono text-muted">
-            Factory Unit: Nalanda, Bihar
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-          {pipelineSteps.map((step, idx) => {
-            const isDone = step.status === 'done';
-            return (
-              <div
-                key={idx}
-                className={`p-3 rounded-xl border transition-all ${
-                  isDone
-                    ? 'bg-emerald-50/50 border-emerald-200'
-                    : 'bg-[#F0F7F2]/40 border-[#CFE0D5]'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span
-                    className={`text-3xs font-black uppercase tracking-wider ${
-                      isDone ? 'text-emerald-800' : 'text-muted'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                  {isDone ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#CFE0D5]" />
-                  )}
-                </div>
-                <p className="text-3xs text-muted leading-tight">{step.desc}</p>
-              </div>
-            );
-          })}
         </div>
       </div>
 

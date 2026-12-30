@@ -4,19 +4,36 @@ import React, { useState } from 'react';
 import { Check, Copy, RefreshCw, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import { showAppToast } from '@/components/ui/toast-confirm-provider';
 
-export function CouponOfferStrip() {
+export interface ActiveCouponBanner {
+  code: string;
+  discount_type: string;
+  discount_value: number;
+}
+
+export function CouponOfferStrip({
+  activeCoupon,
+}: {
+  activeCoupon?: ActiveCouponBanner | null;
+}) {
   const [copied, setCopied] = useState(false);
 
   const copyCode = async () => {
+    if (!activeCoupon?.code) return;
     try {
-      await navigator.clipboard.writeText('TOLAND10');
+      await navigator.clipboard.writeText(activeCoupon.code);
       setCopied(true);
-      showAppToast('Coupon code TOLAND10 copied!');
+      showAppToast(`Coupon code ${activeCoupon.code} copied!`);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      showAppToast('Use code TOLAND10 at checkout');
+      showAppToast(`Use code ${activeCoupon.code} at checkout`);
     }
   };
+
+  const offerLabel = activeCoupon
+    ? activeCoupon.discount_type === 'percentage'
+      ? `Extra ${activeCoupon.discount_value}% OFF on your Order`
+      : `Flat ₹${activeCoupon.discount_value} OFF on your Order`
+    : '';
 
   return (
     <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-10 space-y-6">
@@ -63,26 +80,26 @@ export function CouponOfferStrip() {
         </div>
       </div>
 
-      {/* 1-Click Copy Coupon Banner */}
-      <div className="rounded-2xl bg-[#F0F7F2] border border-[#CFE0D5] px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="text-center sm:text-left">
-          <p className="text-xs sm:text-sm font-bold text-[#14532D]">
-            Extra 10% OFF on your Denim Order
-          </p>
-          <p className="text-[11px] sm:text-xs text-slate-600">
-            Apply code at checkout for instant savings on all jeans &amp; apparel.
-          </p>
-        </div>
+      {/* Only show coupon banner when an active coupon exists in Admin -> Coupons */}
+      {activeCoupon?.code && (
+        <div className="rounded-2xl bg-[#F0F7F2] border border-[#CFE0D5] px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-center sm:text-left">
+            <p className="text-xs sm:text-sm font-bold text-[#14532D]">{offerLabel}</p>
+            <p className="text-[11px] sm:text-xs text-slate-600">
+              Apply code at checkout for instant savings on all jeans &amp; apparel.
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={copyCode}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-dashed border-[#14532D] text-xs font-extrabold text-[#14532D] hover:bg-[#14532D] hover:text-white transition-colors shrink-0"
-        >
-          <span className="tracking-wider">TOLAND10</span>
-          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={copyCode}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-dashed border-[#14532D] text-xs font-extrabold text-[#14532D] hover:bg-[#14532D] hover:text-white transition-colors shrink-0"
+          >
+            <span className="tracking-wider">{activeCoupon.code}</span>
+            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

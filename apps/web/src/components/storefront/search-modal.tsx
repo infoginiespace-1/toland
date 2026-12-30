@@ -92,11 +92,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   if (!isOpen) return null;
 
   const popularSearches = [
-    { label: 'Slim Fit', href: '/products?category=slim-fit-denim' },
-    { label: 'Straight Leg', href: '/products?category=regular-straight' },
-    { label: 'Trucker Jackets', href: '/products?category=casual-jackets-shirts' },
-    { label: 'Size 32', href: '/products?size=32' },
-    { label: 'Raw Denim', href: '/products?wash=Raw' },
+    { label: 'Denim Jeans', href: '/products?category=denim-jeans' },
+    { label: 'Cotton Jeans', href: '/products?category=cotton-jeans' },
+    { label: 'Shirts', href: '/products?category=shirts' },
+    { label: 'Trousers', href: '/products?category=trousers' },
+    { label: '3 Quarter Pants', href: '/products?category=3-quarter-pants' },
   ];
 
   return (

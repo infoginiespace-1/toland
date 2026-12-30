@@ -50,7 +50,7 @@ function mapProductCard(product: any): ProductCardItem {
 export default async function HomePage() {
   const supabase = createClient();
 
-  const [categoriesRes, featuredRes, newestRes, bannersRes, reviewsRes] = await Promise.all([
+  const [categoriesRes, featuredRes, newestRes, bannersRes, reviewsRes, couponsRes] = await Promise.all([
     supabase
       .from('categories')
       .select('*')
@@ -91,6 +91,12 @@ export default async function HomePage() {
       .order('is_featured', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(8),
+    supabase
+      .from('coupons')
+      .select('code, discount_type, discount_value')
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const categories = categoriesRes.data || [];
@@ -98,6 +104,7 @@ export default async function HomePage() {
   const newestProducts = (newestRes.data || []).map(mapProductCard);
   const banners = (bannersRes.data || []) as any[];
   const reviews = (reviewsRes.data || []) as any[];
+  const activeCoupon = (couponsRes.data || null) as any;
 
   return (
     <div className="flex flex-col">
@@ -181,8 +188,8 @@ export default async function HomePage() {
         newestProducts={newestProducts}
       />
 
-      {/* 4. D2C TRUST STRIP & 1-CLICK COUPON COPY */}
-      <CouponOfferStrip />
+      {/* 4. D2C TRUST STRIP & DYNAMIC COUPON BANNER */}
+      <CouponOfferStrip activeCoupon={activeCoupon} />
 
       {/* 5. VERIFIED CUSTOMER RATINGS & REVIEWS */}
       <TestimonialsSection reviews={reviews} />

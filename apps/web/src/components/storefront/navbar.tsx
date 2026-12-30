@@ -215,7 +215,7 @@ export function StorefrontNavbar() {
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">
-              <span>🏷️</span> USE CODE <strong className="bg-white/20 px-1.5 py-0.5 rounded text-white font-semibold">TOLAND10</strong> FOR 10% OFF
+              <span>💳</span> CASH ON DELIVERY AVAILABLE
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">
@@ -236,7 +236,7 @@ export function StorefrontNavbar() {
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">
-              <span>🏷️</span> USE CODE <strong className="bg-white/20 px-1.5 py-0.5 rounded text-white font-semibold">TOLAND10</strong> FOR 10% OFF
+              <span>💳</span> CASH ON DELIVERY AVAILABLE
             </span>
             <span className="text-white/40">✦</span>
             <span className="flex items-center gap-1.5">

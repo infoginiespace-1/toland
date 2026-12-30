@@ -364,10 +364,10 @@ export function WishlistDrawer({ isOpen: propIsOpen, onClose: propOnClose }: Wis
 
               <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-xs">
                 {[
-                  { label: 'Slim Fit', href: '/products?fit=Slim' },
-                  { label: 'Straight Leg', href: '/products?fit=Regular' },
-                  { label: 'Raw Denim', href: '/products?wash=Raw' },
-                  { label: 'Jackets', href: '/products?category=casual-jackets-shirts' },
+                  { label: 'Denim Jeans', href: '/products?category=denim-jeans' },
+                  { label: 'Cotton Jeans', href: '/products?category=cotton-jeans' },
+                  { label: 'Shirts', href: '/products?category=shirts' },
+                  { label: 'Trousers', href: '/products?category=trousers' },
                 ].map((tag) => (
                   <Link
                     key={tag.label}

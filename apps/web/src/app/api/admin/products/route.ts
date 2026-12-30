@@ -256,7 +256,7 @@ export async function PUT(request: NextRequest) {
       (body?.is_active !== undefined && !body?.name && !body?.base_price);
 
     const auth = await verifyApiPermission(
-      isQuickToggle ? ['products', 'erp_production'] : 'products'
+      'products'
     );
     if (!auth.allowed) {
       return NextResponse.json(

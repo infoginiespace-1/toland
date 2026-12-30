@@ -29,164 +29,89 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: 'welcome',
     stageBadge: 'START · OVERVIEW',
-    titleEn: 'Welcome to TOLAND Denim ERP & Storefront',
-    titleHi: 'TOLAND Denim ERP & Storefront me Swagat Hai!',
+    titleEn: 'Welcome to TOLAND Storefront Admin',
+    titleHi: 'TOLAND Storefront Admin me Swagat Hai!',
     descEn:
-      'This 9-step walkthrough explains how data flows end-to-end — from raw fabric inward to factory cutting, stitching, QC, wholesale dispatch, storefront D2C sales, and accounting.',
+      'Manage your entire online clothing store from one clean dashboard — products, stock, categories, hero banners, orders, returns, coupons, customers, and WhatsApp.',
     descHi:
-      'Ye 9-step guide aapko dikhayega ki kaise raw fabric aane se lekar cutting, stitching, QC, wholesale dispatch, D2C storefront aur accounting tak poora data live connect hota hai.',
-    flowHintEn: 'Tip: Use "Seed Full Demo Pipeline" in Master Data Studio to populate sample data across all stages.',
-    flowHintHi: 'Tip: Demo dikhane ke liye Master Data Studio me "Seed Full Demo Pipeline" button use karein.',
+      'Yahan se aap poori website manage kar sakte hain — products, stock, categories, banners, online orders, returns, coupons, customers aur WhatsApp.',
+    flowHintEn: 'Tip: Check the Dashboard Priority Queue daily for pending UPI orders, low-stock SKUs, and return tickets.',
+    flowHintHi: 'Tip: Roz Dashboard par pending orders, low-stock SKUs aur return tickets check karein.',
     links: [
-      { label: 'Command Dashboard', href: '/admin' },
-      { label: 'Master Data Studio', href: '/admin/master-data' },
+      { label: 'Storefront Dashboard', href: '/admin' },
+      { label: 'View Live Storefront', href: '/' },
     ],
   },
   {
-    id: 'stage1',
-    stageBadge: 'STAGE 1 · MATERIALS & STOCK',
-    titleEn: 'Suppliers → Purchase Orders → Raw Materials & Rolls',
-    titleHi: 'Suppliers → Purchase Orders → Raw Materials & Fabric Rolls',
+    id: 'catalog',
+    stageBadge: 'STEP 1 · CATALOG & STOCK',
+    titleEn: 'Products, Quick Stock & Categories',
+    titleHi: 'Products, Quick Stock & Categories',
     descEn:
-      'Start by adding Suppliers and raising a Purchase Order (PO). When GRN is received, Raw Material stock increases, Supplier Ledger updates, and Fabric Rolls track meters & shrinkage.',
+      'Add products with size/color variants and flat photos. Use the "Quick Stock & Price" button on the Products page for 1-click inline stock updates.',
     descHi:
-      'Sabse pehle Suppliers aur Purchase Order (PO) banayein. Maal receive (GRN) hote hi Raw Material stock, Supplier Ledger, aur Fabric Rolls automatically update ho jate hain.',
-    flowHintEn: 'Data Flow: PO Receipt (GRN) ➔ Raw Materials (+Stock) ➔ Supplier Ledger ➔ Stock Ledger.',
-    flowHintHi: 'Data Flow: PO GRN ➔ Raw Materials (+Stock) ➔ Supplier Ledger ➔ Stock Ledger.',
+      'Products page par naye items add karein ya "Quick Stock & Price" button se kisi bhi size/color ka stock aur price 1-click me update karein.',
+    flowHintEn: 'Categories you update in Admin automatically appear in the homepage circle slider and navbar.',
+    flowHintHi: 'Admin me update ki gayi categories homepage ke circle slider aur navbar me automatic dikhti hain.',
     links: [
-      { label: 'Suppliers', href: '/admin/erp/suppliers' },
-      { label: 'Purchase Orders', href: '/admin/erp/purchase-orders' },
-      { label: 'Raw Materials', href: '/admin/erp/raw-materials' },
-      { label: 'Fabric Rolls', href: '/admin/erp/fabric-rolls' },
+      { label: 'Products & Quick Stock', href: '/admin/products' },
+      { label: 'Categories', href: '/admin/categories' },
     ],
   },
   {
-    id: 'stage2',
-    stageBadge: 'STAGE 2 · DESIGN & SPECS',
-    titleEn: 'Tech Packs, BOMs, Washing Recipes & Machines',
-    titleHi: 'Tech Packs, BOM (Formula), Washing Recipes & Machines',
+    id: 'merchandising',
+    stageBadge: 'STEP 2 · BANNERS & REVIEWS',
+    titleEn: 'Hero Banners, Reviews & Discount Coupons',
+    titleHi: 'Hero Banners, Reviews & Discount Coupons',
     descEn:
-      'Define each jeans style formula in BOM (e.g., 1.35m Denim + 1 Zipper per piece), set Washing Recipes, and register floor sewing/laser machines.',
+      'Upload homepage hero banners, approve verified customer reviews, and create active coupon codes (e.g. TOLAND10) that customers can apply at checkout.',
     descHi:
-      'Yahan har jeans style ka BOM formula set hota hai (jaise 1 jeans me kitna meter kapda + zipper lagega), Washing Recipe aur Floor Machines register hoti hain.',
-    flowHintEn: 'Data Flow: Product Style + BOM Formula ➔ Auto-calculates Raw Material needed per Batch.',
-    flowHintHi: 'Data Flow: Product Style + BOM ➔ Production Batch me automatic raw material deduct hota hai.',
+      'Homepage ke liye Hero Banners upload karein, customer reviews approve karein, aur checkout ke liye active coupon codes banayein.',
+    flowHintEn: 'Active coupons created here automatically appear on the homepage offer banner.',
+    flowHintHi: 'Yahan banaya gaya active coupon homepage ke offer banner par automatic show hota hai.',
     links: [
-      { label: 'Tech Packs', href: '/admin/erp/tech-packs' },
-      { label: 'BOMs', href: '/admin/erp/boms' },
-      { label: 'Washing Recipes', href: '/admin/erp/washing-recipes' },
-      { label: 'Machines', href: '/admin/erp/machines' },
+      { label: 'Hero Banners', href: '/admin/banners' },
+      { label: 'Discount Coupons', href: '/admin/coupons' },
+      { label: 'Customer Reviews', href: '/admin/reviews' },
     ],
   },
   {
-    id: 'stage3',
-    stageBadge: 'STAGE 3 · PRODUCTION & QC',
-    titleEn: 'Production Batches → Bundles → Karigar Challans → QC Gate',
-    titleHi: 'Production Batch → Bundles → Karigar Challan → QC Gate',
+    id: 'sales',
+    stageBadge: 'STEP 3 · ORDERS & CUSTOMERS',
+    titleEn: 'Online Orders, Returns & Customer Insights',
+    titleHi: 'Online Orders, Returns & Customer Insights',
     descEn:
-      'Creating a Production Batch deducts BOM raw materials. Track floor bundles, issue Job Work Challans to Karigars, pass QC Gate inspection, and pack finished pieces into SKU stock.',
+      'Verify UPI payments, update order status (Packed → Shipped → Delivered), handle 7-day exchanges, and view repeat buyers in Storefront Customers.',
     descHi:
-      'Production Batch start hote hi raw material deduct hota hai. Bundles track karein, Karigar Challan issue karein, QC Pass hone par Packing complete karein — finished SKU stock badh jayega!',
-    flowHintEn: 'Data Flow: Batch Start (-Raw Material) ➔ Karigar/QC ➔ Packing Complete (+Finished Stock).',
-    flowHintHi: 'Data Flow: Batch Start (-Kapda) ➔ Karigar/QC Pass ➔ Packing Complete (+Finished Jeans Stock).',
+      'UPI payments verify karein, order status update karein, 7-day exchange tickets handle karein, aur Customers page par repeat buyers dekhein.',
+    flowHintEn: 'Every order status update automatically sends a WhatsApp notification to the customer.',
+    flowHintHi: 'Har order status update par customer ko automatic WhatsApp message jata hai.',
     links: [
-      { label: 'Production Batches', href: '/admin/erp/production' },
-      { label: 'Bundles (WIP)', href: '/admin/erp/bundles' },
-      { label: 'Job Work Challans', href: '/admin/erp/job-work' },
-      { label: 'QC Lab', href: '/admin/erp/qc' },
+      { label: 'Online Orders', href: '/admin/orders' },
+      { label: 'Returns & Exchanges', href: '/admin/returns' },
+      { label: 'Customers', href: '/admin/customers' },
     ],
   },
   {
-    id: 'stage4a',
-    stageBadge: 'STAGE 4A · STOREFRONT & D2C',
-    titleEn: 'Catalog Products, Stock Ledger & Customer D2C Orders',
-    titleHi: 'Storefront Products, Stock Ledger & Customer D2C Orders',
+    id: 'whatsapp',
+    stageBadge: 'STEP 4 · WHATSAPP & TEAM',
+    titleEn: 'WhatsApp Setup, AI Copilot & Team Roles',
+    titleHi: 'WhatsApp Setup, AI Copilot & Team Roles',
     descEn:
-      'Finished stock appears live on the customer Storefront (/products). Every D2C order deducts SKU stock automatically and logs into Stock Ledger; cancellations/returns restore stock.',
+      'Keep your Evolution WhatsApp connected for Login OTPs, order alerts, and Storefront AI Copilot queries, and manage team permissions under Users & Roles.',
     descHi:
-      'Packing ke baad stock Storefront (/products) par live dikhta hai. Har customer order par stock automatically deduct hota hai aur Stock Ledger me entry banti hai.',
-    flowHintEn: 'Data Flow: Live Product (/products) ➔ D2C Order (-SKU Stock) ➔ Cancel/Return (+SKU Stock).',
-    flowHintHi: 'Data Flow: Storefront (/products) ➔ Order (-Stock) ➔ Cancel/Return (+Stock Restore).',
+      'Login OTPs, order alerts aur AI Copilot ke liye WhatsApp connection active rakhein, aur Users & Roles se team permissions manage karein.',
+    flowHintEn: 'You are ready! Reopen this guide anytime from the bottom-right button.',
+    flowHintHi: 'Tour complete! Aap jab chahein niche right button se ye guide dobara khol sakte hain.',
     links: [
-      { label: 'Catalog Products', href: '/admin/products' },
-      { label: 'Stock Ledger', href: '/admin/erp/stock-ledger' },
-      { label: 'D2C Orders', href: '/admin/orders' },
-      { label: 'View Live Storefront', href: '/products' },
-    ],
-  },
-  {
-    id: 'stage4b',
-    stageBadge: 'STAGE 4B · B2B, INVOICES & BILTY',
-    titleEn: 'Wholesale Orders → GST Tax Invoices → Transporter Bilty',
-    titleHi: 'Wholesale Orders → GST Tax Invoices → Transporter Bilty (LR)',
-    descEn:
-      'Manage bulk B2B orders, generate GST Tax Invoices (syncs Party Khata & Accounting), book Transporter Bilty with WhatsApp LR alerts, and reconcile Amazon/Flipkart orders.',
-    descHi:
-      'Bulk B2B orders se GST Tax Invoice banayein (Party Khata & Accounting auto-update), Transporter Bilty book karke WhatsApp par LR bhejein, aur Marketplace orders sync karein.',
-    flowHintEn: 'Data Flow: Wholesale Dispatch (-Stock) ➔ GST Invoice (Party Khata) ➔ Bilty Freight Expense.',
-    flowHintHi: 'Data Flow: Wholesale Dispatch (-Stock) ➔ GST Invoice (Khata) ➔ Bilty Freight Voucher.',
-    links: [
-      { label: 'Wholesale Orders', href: '/admin/erp/wholesale' },
-      { label: 'B2B GST Invoices', href: '/admin/erp/invoices' },
-      { label: 'Transporters & Bilty', href: '/admin/erp/transporters' },
-      { label: 'Marketplaces', href: '/admin/erp/marketplaces' },
-    ],
-  },
-  {
-    id: 'stage5',
-    stageBadge: 'STAGE 5 · ACCOUNTS & STAFF',
-    titleEn: 'Payroll, Expenses, Cash/Bank & Accounting Day Book',
-    titleHi: 'Staff Attendance/Payroll, Expenses, Cash/Bank & Accounting',
-    descEn:
-      'Every salary payout, factory expense, wholesale receipt, and PO payment posts directly into Accounting Day Book & updates live Cash/Bank balances.',
-    descHi:
-      'Staff attendance/salary, factory expenses, wholesale vasooli aur PO payments sabhi automatically Accounting Day Book aur live Cash/Bank balance me reflect hote hain.',
-    flowHintEn: 'Data Flow: Payroll / Expenses / Invoices ➔ Accounting Day Book ➔ Live Cash & Bank Balance.',
-    flowHintHi: 'Data Flow: Salary / Kharch / Vasooli ➔ Accounting Day Book ➔ Live Cash & Bank Balance.',
-    links: [
-      { label: 'HR & Payroll', href: '/admin/erp/payroll' },
-      { label: 'Expenses', href: '/admin/erp/expenses' },
-      { label: 'Cash, Bank & Daily Rokad', href: '/admin/erp/cash-bank?tab=rokad' },
-      { label: 'Accounting Day Book', href: '/admin/erp/accounting' },
-    ],
-  },
-  {
-    id: 'crm_wa',
-    stageBadge: 'CRM & WHATSAPP AI COPILOT',
-    titleEn: 'Leads, Field Sales (FSE) & WhatsApp AI Copilot',
-    titleHi: 'CRM Leads, Field Sales (FSE) & WhatsApp AI Copilot',
-    descEn:
-      'Track market visits & vasooli via Field Sales, automate customer WhatsApp updates, and ask TOLAND Admin Copilot on WhatsApp for instant PDF/Excel/PNG reports.',
-    descHi:
-      'Field Sales reps ke market visits & vasooli track karein, aur WhatsApp par TOLAND Admin Copilot se kisi bhi data ka instant PDF, Excel ya Summary Image mangwayein.',
-    flowHintEn: 'Try on WhatsApp: "Total finished stock ka Excel bhejo" or "Aaj ke orders ka PDF bhejo".',
-    flowHintHi: 'WhatsApp par puchhein: "Total finished stock ka Excel bhejo" ya "Aaj ke orders ka PDF bhejo".',
-    links: [
-      { label: 'CRM Leads', href: '/admin/crm/leads' },
-      { label: 'Field Sales (FSE)', href: '/admin/crm/field-sales' },
-      { label: 'WhatsApp Hub', href: '/admin/whatsapp' },
-      { label: 'AI Copilot Test', href: '/admin/whatsapp/settings' },
-    ],
-  },
-  {
-    id: 'audit',
-    stageBadge: 'GOVERNANCE · AUDIT & PROOFS',
-    titleEn: 'User Activity Attribution & Reference Proof Docs',
-    titleHi: 'Kisne Kya Entry Ki + Reference Bill/Slip Proof Docs',
-    descEn:
-      'Every data entry records the logged-in User/Employee name ("By: ...") and attaches any uploaded Image or PDF proof in the Global Activity Audit Log.',
-    descHi:
-      'Har data entry par user/employee ka naam ("By: ...") aur upload ki gayi bill/challan photo ya PDF proof permanently save hota hai — audit ke liye 100% transparent.',
-    flowHintEn: 'You are ready! You can reopen this Tour Guide anytime from the bottom-right button.',
-    flowHintHi: 'Tour complete! Aap jab chahein niche right button se ye Tour Guide dobara khol sakte hain.',
-    links: [
-      { label: 'Global Activity & Proof Log', href: '/admin/crm/activities' },
-      { label: 'Master Data Studio', href: '/admin/master-data' },
+      { label: 'WhatsApp Inbox', href: '/admin/whatsapp' },
+      { label: 'WhatsApp Setup', href: '/admin/whatsapp/settings' },
+      { label: 'Users & Roles', href: '/admin/users' },
     ],
   },
 ];
 
-const TOUR_STORAGE_KEY = 'toland_admin_tour_done_v1';
+const TOUR_STORAGE_KEY = 'toland_admin_tour_done_v2';
 
 export function AdminTourGuide() {
   const router = useRouter();
@@ -221,23 +146,20 @@ export function AdminTourGuide() {
 
   return (
     <>
-      {/* Floating Launcher Pill */}
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#14532D] hover:bg-[#0F3E22] text-white text-xs font-black shadow-xl border border-emerald-400/30 transition cursor-pointer"
-          title="Open Interactive App Tour Guide"
+          title="Open Storefront Admin Guide"
         >
           <Compass className="w-4 h-4 text-emerald-300" />
-          <span>Tour Guide</span>
+          <span>Admin Guide</span>
         </button>
       )}
 
-      {/* Interactive Floating Tour Card */}
       {open && (
         <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-md bg-white rounded-2xl shadow-2xl border-2 border-[#14532D]/20 overflow-hidden">
-          {/* Header */}
           <div className="bg-[#14532D] text-white px-4 py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
@@ -266,7 +188,6 @@ export function AdminTourGuide() {
             </div>
           </div>
 
-          {/* Progress Bar */}
           <div className="h-1 bg-emerald-100 w-full">
             <div
               className="h-full bg-emerald-600 transition-all duration-300"
@@ -274,7 +195,6 @@ export function AdminTourGuide() {
             />
           </div>
 
-          {/* Body */}
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800">
               <span>
@@ -295,7 +215,6 @@ export function AdminTourGuide() {
               {lang === 'hi' ? step.flowHintHi : step.flowHintEn}
             </div>
 
-            {/* Quick Jump Module Buttons */}
             <div className="space-y-1.5">
               <div className="text-[10px] font-black uppercase tracking-wider text-gray-400">
                 Open Module Live
@@ -323,7 +242,6 @@ export function AdminTourGuide() {
             </div>
           </div>
 
-          {/* Footer Navigation */}
           <div className="px-4 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-2">
             <button
               type="button"

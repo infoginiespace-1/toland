@@ -40,8 +40,6 @@ export default async function AdminWhatsAppPage() {
     { data: settingsData },
     { data: recentMessagesData },
     { data: templatesData },
-    { data: crmCustomers },
-    { data: crmLeads },
     { data: recentOrders },
     { count: queuedCount },
     { count: sentTodayCount },
@@ -64,8 +62,6 @@ export default async function AdminWhatsAppPage() {
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: true }),
-    supabase.from('customers_crm').select('phone, name, stage'),
-    supabase.from('leads').select('phone, name'),
     supabase
       .from('orders')
       .select('order_no, status, total, address_snapshot, created_at')
@@ -107,24 +103,6 @@ export default async function AdminWhatsAppPage() {
     }
   > = {};
 
-  (crmLeads || []).forEach((l: any) => {
-    const p10 = String(l.phone || '').replace(/\D/g, '').slice(-10);
-    if (p10.length === 10 && l.name) {
-      contactNames[p10] = l.name;
-      contactContexts[p10] = { ...(contactContexts[p10] || {}), name: l.name, stage: 'lead' };
-    }
-  });
-  (crmCustomers || []).forEach((c: any) => {
-    const p10 = String(c.phone || '').replace(/\D/g, '').slice(-10);
-    if (p10.length === 10) {
-      if (c.name) contactNames[p10] = c.name;
-      contactContexts[p10] = {
-        ...(contactContexts[p10] || {}),
-        name: c.name || contactContexts[p10]?.name,
-        stage: c.stage || contactContexts[p10]?.stage,
-      };
-    }
-  });
   (recentOrders || []).forEach((o: any) => {
     const p10 = String(o.address_snapshot?.phone || '').replace(/\D/g, '').slice(-10);
     if (p10.length === 10) {

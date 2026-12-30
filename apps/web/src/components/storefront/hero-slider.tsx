@@ -19,39 +19,8 @@ interface HeroSliderProps {
   banners?: BannerSlide[];
 }
 
-const DEFAULT_SLIDES: BannerSlide[] = [
-  {
-    id: 'default-1',
-    title: 'Heavyweight Raw Selvedge Denim',
-    subtitle: '13.5oz ring-spun combed cotton woven for lifetime durability',
-    image_path: 'https://images.unsplash.com/photo-1542272604-780c96856592?auto=format&fit=crop&w=1600&q=85',
-    link: '/products?category=slim-fit-denim',
-    media_type: 'image',
-  },
-  {
-    id: 'default-2',
-    title: 'Nalanda In-House Stonewashing',
-    subtitle: 'Authentic vintage fades crafted using natural pumice stones',
-    image_path: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=1600&q=85',
-    link: '/products',
-    media_type: 'image',
-  },
-  {
-    id: 'default-3',
-    title: 'Heavyweight Trucker Jacket Series',
-    subtitle: 'Reinforced chainstitching, solid brass hardware & classic silhouette',
-    image_path: 'https://images.unsplash.com/photo-1578932750294-f5075e85f44a?auto=format&fit=crop&w=1600&q=85',
-    link: '/products?category=casual-jackets-shirts',
-    media_type: 'image',
-  },
-];
-
 export function HeroSlider({ banners = [] }: HeroSliderProps) {
-  const activeBanners = banners && banners.length > 0
-    ? banners.filter((b) => b.is_active !== false)
-    : DEFAULT_SLIDES;
-
-  const slides = activeBanners.length > 0 ? activeBanners : DEFAULT_SLIDES;
+  const slides = (banners || []).filter((b) => b.is_active !== false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
@@ -66,6 +35,36 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
 
     return () => clearInterval(timer);
   }, [slides.length, isPaused]);
+
+  if (slides.length === 0) {
+    return (
+      <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/3] rounded-3xl overflow-hidden shadow-card border border-[#CFE0D5] bg-gradient-to-br from-[#0F3F22] via-[#14532D] to-[#1E293B] flex flex-col justify-between p-6 sm:p-8 text-white">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-white text-[11px] font-semibold uppercase tracking-wider w-fit border border-white/20">
+          <Sparkles className="w-3 h-3 text-emerald-300" />
+          <span>TOLAND Storefront</span>
+        </div>
+
+        <div className="space-y-2 max-w-md">
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight">
+            Denim Jeans, Cotton Jeans, Shirts &amp; More
+          </h3>
+          <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+            Explore our latest collection with Cash on Delivery and 7-day easy size exchange.
+          </p>
+        </div>
+
+        <div>
+          <Link
+            href="/products"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-bold hover:bg-slate-100 transition-colors shadow-sm"
+          >
+            <span>Explore Collection</span>
+            <ArrowRight className="w-3.5 h-3.5 text-primary" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // Handle slide change
   const goToNext = () => {
@@ -126,7 +125,7 @@ export function HeroSlider({ banners = [] }: HeroSliderProps) {
               {/* Badge */}
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-mono text-[11px] sm:text-xs font-semibold uppercase tracking-wider w-fit mb-2 sm:mb-3 border border-white/25">
                 <Sparkles className="w-3 h-3 text-emerald-400" />
-                <span>Nalanda 803101 · Direct Mill</span>
+                <span>TOLAND Collection</span>
               </div>
 
               {/* Title & Subtitle */}
